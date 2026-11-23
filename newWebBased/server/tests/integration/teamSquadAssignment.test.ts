@@ -137,6 +137,66 @@ describe('Team squad assignment', () => {
     expect((await prisma.tfx_wertungen.findUniqueOrThrow({ where: { int_wertungenid: score.int_wertungenid } })).int_wettkaempfeid).toBe(competition.int_wettkaempfeid);
   });
 
+  it('creates member evaluations when a team squad is set from the team API', async () => {
+    const event = await TestUtils.createTestEvent();
+    const competition = await TestUtils.createTestCompetition({ int_veranstaltungenid: event.int_veranstaltungenid });
+    const club = await prisma.tfx_vereine.findFirstOrThrow();
+    const participant = await TestUtils.createTestParticipant({ clubId: club.int_vereineid });
+    const team = await prisma.tfx_mannschaften.create({
+      data: { int_wettkaempfeid: competition.int_wettkaempfeid, int_vereineid: club.int_vereineid, var_riege: null }
+    });
+    TestUtils.trackCreated('teams', team.int_mannschaftenid);
+    await prisma.tfx_man_x_teilnehmer.create({
+      data: { int_mannschaftenid: team.int_mannschaftenid, int_teilnehmerid: participant.int_teilnehmerid, int_runde: 1 }
+    });
+
+    await request(app).put(`/api/teams/${team.int_mannschaftenid}`).send({ riege: 'A' }).expect(200);
+
+    const evaluation = await prisma.tfx_wertungen.findFirstOrThrow({
+      where: { int_mannschaftenid: team.int_mannschaftenid, int_teilnehmerid: participant.int_teilnehmerid }
+    });
+    expect(evaluation).toMatchObject({
+      int_wettkaempfeid: competition.int_wettkaempfeid,
+      int_runde: 1,
+      var_riege: 'A'
+    });
+    const squads = await request(app).get(`/api/squad-management?eventId=${event.int_veranstaltungenid}`).expect(200);
+    expect(squads.body.squads).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: 'A', participants: expect.arrayContaining([expect.objectContaining({ id: participant.int_teilnehmerid })]) })
+    ]));
+  });
+
+  it('creates a team in a selected squad and carries that squad to newly added members', async () => {
+    const event = await TestUtils.createTestEvent();
+    const competition = await TestUtils.createTestCompetition({ int_veranstaltungenid: event.int_veranstaltungenid });
+    const club = await prisma.tfx_vereine.findFirstOrThrow();
+    const participant = await TestUtils.createTestParticipant({ clubId: club.int_vereineid });
+
+    const created = await request(app).post('/api/teams').send({
+      clubId: club.int_vereineid,
+      competitionId: competition.int_wettkaempfeid,
+      number: 1,
+      riege: 'A'
+    }).expect(201);
+    const teamId = created.body.int_mannschaftenid as number;
+    TestUtils.trackCreated('teams', teamId);
+    await request(app).post(`/api/teams/${teamId}/members`)
+      .send({ participantId: participant.int_teilnehmerid }).expect(201);
+
+    expect(await prisma.tfx_wertungen.findFirstOrThrow({
+      where: { int_mannschaftenid: teamId, int_teilnehmerid: participant.int_teilnehmerid }
+    })).toMatchObject({ var_riege: 'A', int_wettkaempfeid: competition.int_wettkaempfeid });
+
+    const listedTeams = await request(app).get(`/api/teams?eventId=${event.int_veranstaltungenid}`).expect(200);
+    expect(listedTeams.body.teams).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: teamId, riege: 'A' })
+    ]));
+    const squads = await request(app).get(`/api/squad-management?eventId=${event.int_veranstaltungenid}`).expect(200);
+    expect(squads.body.squads).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: 'A', participants: expect.arrayContaining([expect.objectContaining({ id: participant.int_teilnehmerid })]) })
+    ]));
+  });
+
   it('can enter a score for a team member after assigning its squad', async () => {
     const event = await TestUtils.createTestEvent();
     const competition = await TestUtils.createTestCompetition({ int_veranstaltungenid: event.int_veranstaltungenid });

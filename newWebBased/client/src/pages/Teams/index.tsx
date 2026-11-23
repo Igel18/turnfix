@@ -68,6 +68,7 @@ const Teams: React.FC = () => {
     teams,
     clubs,
     competitions,
+    squads,
     isLoading: teamsLoading,
     fetchTeams,
     saveTeam,
@@ -332,6 +333,7 @@ const Teams: React.FC = () => {
             setFormData={setFormData}
             clubs={clubs}
             competitions={competitions}
+            squads={squads}
             isEditing={!!editingTeam}
           />
         )}

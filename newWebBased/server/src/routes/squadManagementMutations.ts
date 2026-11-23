@@ -4,6 +4,7 @@ import { authenticateToken, AuthRequest } from '../middleware/authBypass';
 import prisma from '../lib/prisma';
 import { findStatusByName } from '../utils/squadStatusUtils';
 import { lockTeam } from '../utils/teamLock';
+import { synchronizeTeamSquadScores } from '../utils/teamSquadAssignment';
 
 const router = Router();
 
@@ -42,11 +43,7 @@ router.put('/team', authenticateToken, async (req: AuthRequest, res) => {
     const result = await prisma.$transaction(async tx => {
       await lockTeam(tx, teamId);
       const team = await tx.tfx_mannschaften.findFirst({
-        where: { int_mannschaftenid: teamId, tfx_wettkaempfe: { int_veranstaltungenid: eventId } },
-        include: {
-          tfx_man_x_teilnehmer: true,
-          tfx_wettkaempfe: { include: { tfx_veranstaltungen: true } }
-        }
+        where: { int_mannschaftenid: teamId, tfx_wettkaempfe: { int_veranstaltungenid: eventId } }
       });
       if (!team) return 'team-not-found' as const;
       if (squadName !== null && !virtualSquads.has(virtualKey!)) {
@@ -67,34 +64,7 @@ router.put('/team', authenticateToken, async (req: AuthRequest, res) => {
         where: { int_mannschaftenid: teamId },
         data: { var_riege: squadName }
       });
-      await tx.tfx_wertungen.updateMany({
-        where: { int_mannschaftenid: teamId },
-        data: { var_riege: squadName }
-      });
-      for (const member of team.tfx_man_x_teilnehmer) {
-        const round = member.int_runde ?? team.tfx_wettkaempfe.tfx_veranstaltungen.int_runde ?? 1;
-        const score = await tx.tfx_wertungen.findFirst({
-          where: {
-            int_mannschaftenid: teamId,
-            int_teilnehmerid: member.int_teilnehmerid,
-            int_wettkaempfeid: team.int_wettkaempfeid,
-            OR: [{ int_runde: round }, ...(round === 1 ? [{ int_runde: null }] : [])]
-          },
-          select: { int_wertungenid: true }
-        });
-        if (!score) {
-          await tx.tfx_wertungen.create({
-            data: {
-              int_mannschaftenid: teamId,
-              int_teilnehmerid: member.int_teilnehmerid,
-              int_wettkaempfeid: team.int_wettkaempfeid,
-              int_runde: round,
-              int_statusid: 1,
-              var_riege: squadName
-            }
-          });
-        }
-      }
+      await synchronizeTeamSquadScores(tx, teamId, squadName);
       return 'ok' as const;
     });
 

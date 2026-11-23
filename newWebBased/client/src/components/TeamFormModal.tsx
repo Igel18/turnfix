@@ -15,6 +15,10 @@ interface Competition {
   competitionType: number;
 }
 
+interface Squad {
+  name: string;
+}
+
 interface FormData {
   clubId: string;
   competitionId: string;
@@ -31,6 +35,7 @@ interface TeamFormModalProps {
   setFormData: React.Dispatch<React.SetStateAction<FormData>>;
   clubs: Club[];
   competitions: Competition[];
+  squads?: Squad[];
   isEditing: boolean;
 }
 
@@ -42,11 +47,13 @@ const TeamFormModal: React.FC<TeamFormModalProps> = ({
   setFormData,
   clubs,
   competitions,
+  squads = [],
   isEditing
 }) => {
   const { t } = useTranslation();
   const hasTeamCompetition = competitions.some(comp => comp.competitionType === 1);
   const hasExistingCompetition = isEditing && competitions.some(comp => String(comp.id) === formData.competitionId);
+  const hasCurrentSquad = formData.riege && squads.some(squad => squad.name === formData.riege);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -135,7 +142,28 @@ const TeamFormModal: React.FC<TeamFormModalProps> = ({
           />
         </div>
 
-        <p className="text-sm text-gray-500">{t('teams.form.assignSquadInManagement')}</p>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            {t('teams.form.squad')}
+          </label>
+          <select
+            aria-label={t('teams.form.squad')}
+            value={formData.riege || ''}
+            onChange={(e) => setFormData({ ...formData, riege: e.target.value || null })}
+            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md
+                     bg-white dark:bg-gray-700 text-gray-900 dark:text-white
+                     focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            <option value="">{t('teams.form.squadPlaceholder')}</option>
+            {formData.riege && !hasCurrentSquad && (
+              <option value={formData.riege}>{formData.riege}</option>
+            )}
+            {squads.map(squad => (
+              <option key={squad.name} value={squad.name}>{squad.name}</option>
+            ))}
+          </select>
+          <p className="text-xs text-gray-500 mt-1">{t('teams.form.assignSquadInManagement')}</p>
+        </div>
         <div className="grid grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import prisma from '../lib/prisma';
 import memberRouter from './teamMembers';
 import { lockTeam } from '../utils/teamLock';
+import { synchronizeTeamSquadScores } from '../utils/teamSquadAssignment';
 
 const router = Router();
 
@@ -398,10 +399,7 @@ router.put('/:id', async (req, res) => {
         }
       });
       if (validatedData.riege !== undefined) {
-        await tx.tfx_wertungen.updateMany({
-          where: { int_mannschaftenid: id },
-          data: { var_riege: validatedData.riege }
-        });
+        await synchronizeTeamSquadScores(tx, id, validatedData.riege);
       }
       return updated;
     });

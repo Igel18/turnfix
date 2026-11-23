@@ -16,6 +16,18 @@ describe('Team competition selection', () => {
     expect(screen.getByRole('option', { name: '102 – Turnen' })).toBeTruthy();
   });
 
+  it('lets the team be assigned to an existing event squad directly in the form', () => {
+    render(
+      <TeamFormModal isOpen onClose={vi.fn()} onSubmit={vi.fn()} setFormData={vi.fn()} isEditing={false}
+        formData={{ clubId: '1', competitionId: '2', number: '1', riege: 'A', startNumber: '' }}
+        clubs={[{ int_vereineid: 1, var_name: 'TV' }]}
+        competitions={[{ id: 2, number: '102', name: 'Team', competitionType: 1 }]}
+        squads={[{ name: 'A' }, { name: 'B' }]} />
+    );
+    expect(screen.getByLabelText('teams.form.squad')).toHaveValue('A');
+    expect(screen.getByRole('option', { name: 'B' })).toBeTruthy();
+  });
+
   it('shows individual competitions as unavailable instead of hiding them', () => {
     render(
       <TeamFormModal isOpen onClose={vi.fn()} onSubmit={vi.fn()} setFormData={vi.fn()} isEditing={false}

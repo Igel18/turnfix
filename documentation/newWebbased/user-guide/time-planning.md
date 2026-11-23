@@ -69,6 +69,17 @@ interface Competition {
 - Gemeinsame Rotation spart Zeit
 - Übersichtlichere Zeitplanung
 
+### Mannschaften einer Riege zuordnen
+
+Der Ablauf für Mannschaften ist:
+
+1. Legen Sie den Wettkampf mit dem Typ **Mannschaft** an.
+2. Ordnen Sie die Teilnehmer dem Wettkampf zu.
+3. Erstellen Sie die Mannschaft und fügen Sie die Teilnehmer als Mitglieder hinzu.
+4. Wählen Sie die Riege entweder direkt im Mannschaftsformular aus oder ordnen Sie die Mannschaft in der **Riegenverwaltung** einer Riege zu.
+
+Die direkte Auswahl im Mannschaftsformular verwendet vorhandene Riegen der Veranstaltung. Eine neue, noch leere Riege können Sie zuerst in der Riegenverwaltung anlegen und dort der Mannschaft zuweisen. Die Riegenverwaltung zeigt Mannschaften samt Mitgliedern; Umbenennen oder Entfernen einer Riege wird auch auf die Mannschaft und ihre Mannschaftswertungen übertragen. Individuelle Wertungen der Teilnehmer bleiben davon unberührt.
+
 ### 4. Rotation
 
 **Was ist Rotation?**

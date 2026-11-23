@@ -1420,7 +1420,7 @@
       "noClubsAvailable": "Keine Vereine verfügbar. Bitte zuerst Vereine erstellen.",
       "noCompetitionsAvailable": "Keine Mannschaftswettkämpfe verfügbar. Bitte einen Wettkampf mit dem Typ Mannschaft erstellen oder den Wettkampftyp prüfen.",
       "notTeamCompetition": "kein Mannschaftswettkampf",
-      "assignSquadInManagement": "Die Riege wird anschließend in der Riegenverwaltung zugewiesen.",
+      "assignSquadInManagement": "Die Riege kann auch in der Riegenverwaltung zugewiesen und bearbeitet werden.",
       "save": "Speichern",
       "cancel": "Abbrechen"
     },

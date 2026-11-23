@@ -8,6 +8,12 @@ import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Team, Club, Competition, TeamFormData } from '../Teams.types';
 import { useServerSyncedSelection } from '@/hooks';
+import { apiGet } from '@/utils/api';
+
+interface SquadOption {
+  name: string;
+  isVirtual?: boolean;
+}
 
 export const useTeams = (
   eventId?: string | null,
@@ -20,6 +26,7 @@ export const useTeams = (
   const [teams, setTeams] = useState<Team[]>([]);
   const [clubs, setClubs] = useState<Club[]>([]);
   const [competitions, setCompetitions] = useState<Competition[]>([]);
+  const [squads, setSquads] = useState<SquadOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   // Server-synced selection update (like Groups)
@@ -115,6 +122,23 @@ export const useTeams = (
     }
   }, [eventId]);
 
+  const fetchSquads = useCallback(async () => {
+    if (!eventId) {
+      setSquads([]);
+      return;
+    }
+
+    try {
+      const data = await apiGet(`/squad-management?eventId=${eventId}&_t=${Date.now()}`);
+      setSquads((data.squads || [])
+        .filter((squad: SquadOption) => !squad.isVirtual)
+        .map((squad: SquadOption) => ({ name: squad.name })));
+    } catch (error) {
+      console.error('Error fetching squads:', error);
+      setSquads([]);
+    }
+  }, [eventId]);
+
   // Create or update team
   const saveTeam = useCallback(async (
     formData: TeamFormData,
@@ -131,7 +155,7 @@ export const useTeams = (
         clubId: parseInt(formData.clubId),
         competitionId: parseInt(formData.competitionId),
         number: parseInt(formData.number),
-        riege: editingTeam ? undefined : null,
+        riege: formData.riege,
         startNumber: formData.startNumber ? parseInt(formData.startNumber) : null
       };
 
@@ -147,7 +171,7 @@ export const useTeams = (
       }
 
       // Reload teams after save
-      await fetchTeams();
+      await Promise.all([fetchTeams(), fetchSquads()]);
       
       return true;
     } catch (error) {
@@ -155,7 +179,7 @@ export const useTeams = (
       alert(error instanceof Error ? error.message : 'Failed to save team');
       return false;
     }
-  }, [fetchTeams]);
+  }, [fetchTeams, fetchSquads]);
 
   // Delete team — confirmation is handled by UnifiedConfirmModal in Teams/index.tsx
   const deleteTeam = useCallback(async (team: Team): Promise<void> => {
@@ -181,6 +205,7 @@ export const useTeams = (
     fetchTeams();
     fetchClubs();
     fetchCompetitions();
+    fetchSquads();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventId]); // Only eventId dependency to prevent infinite loop
 
@@ -188,6 +213,7 @@ export const useTeams = (
     teams,
     clubs,
     competitions,
+    squads,
     isLoading,
     fetchTeams,
     saveTeam,
