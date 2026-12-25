@@ -47,6 +47,7 @@ export function useDatabaseSetupWizard({
 
   const [newDatabaseName, setNewDatabaseName] = useState('');
   const [activeDbConfig, setActiveDbConfig] = useState<any>(null);
+  const [usingExistingDatabase, setUsingExistingDatabase] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveCompleted, setSaveCompleted] = useState(false);
 
@@ -158,6 +159,7 @@ export function useDatabaseSetupWizard({
     if (isOpen) {
       setNewDatabaseName('');
       setActiveDbConfig(null);
+      setUsingExistingDatabase(false);
       setIsSaving(false);
       setSaveCompleted(false);
       setSteps(prev =>
@@ -176,6 +178,7 @@ export function useDatabaseSetupWizard({
 
   const canExecuteStep = useCallback(
     (stepIndex: number): boolean => {
+      if (usingExistingDatabase && stepIndex < 3) return false;
       if (stepIndex === 0) return true;
 
       for (let i = 0; i < stepIndex; i++) {
@@ -188,7 +191,7 @@ export function useDatabaseSetupWizard({
       // Production statuses, standard countries, GymNet preset, disciplines, groups, and sample data require schema
       if (stepIndex >= 3 && stepIndex <= 8) {
         const schemaStep = steps[2];
-        if (schemaStep.status !== 'success') {
+        if (schemaStep.status !== 'success' && !(usingExistingDatabase && schemaStep.status === 'skipped')) {
           return false;
         }
       }
@@ -203,7 +206,7 @@ export function useDatabaseSetupWizard({
 
       return true;
     },
-    [steps],
+    [steps, usingExistingDatabase],
   );
 
   const executeStep = useCallback(
@@ -443,6 +446,7 @@ export function useDatabaseSetupWizard({
   const resetWizard = useCallback(() => {
     setNewDatabaseName('');
     setActiveDbConfig(null);
+    setUsingExistingDatabase(false);
     setIsSaving(false);
     setSaveCompleted(false);
     setSteps(prev =>
@@ -453,6 +457,17 @@ export function useDatabaseSetupWizard({
         error: undefined,
       })),
     );
+  }, []);
+
+  const useExistingDatabase = useCallback(() => {
+    setActiveDbConfig(null);
+    setUsingExistingDatabase(true);
+    setSteps(prev => prev.map((step, index) => ({
+      ...step,
+      status: index < 3 ? 'skipped' : 'pending',
+      output: [],
+      error: undefined,
+    })));
   }, []);
 
   // Save configuration and reconnect to the new database
@@ -474,7 +489,7 @@ export function useDatabaseSetupWizard({
 
   const allRequiredStepsComplete = steps
     .filter(s => !s.optional)
-    .every(s => s.status === 'success');
+    .every(s => s.status === 'success' || (usingExistingDatabase && s.status === 'skipped'));
 
   // Check if critical optional steps (GymNet preset, production disciplines) were skipped
   // This affects GymNet import mapping, gender assignments, and various features
@@ -491,6 +506,8 @@ export function useDatabaseSetupWizard({
     skipStep,
     retryStep,
     resetWizard,
+    useExistingDatabase,
+    usingExistingDatabase,
     allRequiredStepsComplete,
     skippedCriticalSteps,
     isSaving,

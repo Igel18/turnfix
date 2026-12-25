@@ -50,6 +50,10 @@ export default function DatabaseSetupWizard(props: DatabaseSetupWizardProps) {
 
   const [currentPhase, setCurrentPhase] = useState<Phase>('database');
   const [showRestore, setShowRestore] = useState(false);
+  const [existingDatabaseName, setExistingDatabaseName] = useState('');
+  const [existingDatabaseError, setExistingDatabaseError] = useState('');
+  const [checkingDatabase, setCheckingDatabase] = useState(false);
+  const [importWarningAccepted, setImportWarningAccepted] = useState(false);
 
   const {
     steps,
@@ -60,6 +64,8 @@ export default function DatabaseSetupWizard(props: DatabaseSetupWizardProps) {
     skipStep,
     retryStep,
     resetWizard,
+    useExistingDatabase,
+    usingExistingDatabase,
     allRequiredStepsComplete,
     skippedCriticalSteps,
     isSaving,
@@ -83,7 +89,12 @@ export default function DatabaseSetupWizard(props: DatabaseSetupWizardProps) {
 
   // Reset to first page whenever the dialog is opened.
   useEffect(() => {
-    if (isOpen) setCurrentPhase('database');
+    if (isOpen) {
+      setCurrentPhase('database');
+      setExistingDatabaseName('');
+      setExistingDatabaseError('');
+      setImportWarningAccepted(false);
+    }
     else setShowRestore(false);
   }, [isOpen]);
 
@@ -95,13 +106,39 @@ export default function DatabaseSetupWizard(props: DatabaseSetupWizardProps) {
   /** Wraps the hook's resetWizard so the page also returns to the first step. */
   const handleReset = () => {
     resetWizard();
+    setExistingDatabaseName('');
+    setExistingDatabaseError('');
+    setImportWarningAccepted(false);
     setCurrentPhase('database');
+  };
+
+  const handleUseExistingDatabase = async () => {
+    setCheckingDatabase(true);
+    setExistingDatabaseError('');
+    try {
+      const response = await fetch('/api/configuration/connected-database', { cache: 'no-store' });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      if (typeof data.connectedDatabase !== 'string' || !data.connectedDatabase.trim()) {
+        throw new Error(t('configuration.wizard.existingConnectionFailed'));
+      }
+      setExistingDatabaseName(data.connectedDatabase);
+      setImportWarningAccepted(false);
+      useExistingDatabase();
+      setCurrentPhase('import');
+    } catch (error) {
+      console.error('Failed to check the connected database:', error);
+      setExistingDatabaseError(t('configuration.wizard.existingConnectionFailed'));
+    } finally {
+      setCheckingDatabase(false);
+    }
   };
 
   // Required steps (indices 0-2) live on the "database" page.
   const requiredSteps = steps.slice(0, 3);
   // Optional import steps (indices 3-8) live on the "import" page.
   const importSteps = steps.slice(3);
+  const importRunning = importSteps.some(step => step.status === 'running');
 
   // ─── Shared button styles ────────────────────────────────────────────────────
   const btnSecondary =
@@ -133,6 +170,14 @@ export default function DatabaseSetupWizard(props: DatabaseSetupWizardProps) {
           <button type="button" onClick={() => setShowRestore(true)} className={btnSecondary}>
             {t('configuration.restore.open')}
           </button>
+          <div className="bg-white border border-gray-300 rounded-lg p-4">
+            <p className="text-sm text-gray-700 mb-3">{t('configuration.wizard.existingDatabaseIntro')}</p>
+            <button type="button" onClick={handleUseExistingDatabase} className={btnSecondary}
+              disabled={checkingDatabase || steps.some(step => step.status === 'running')}>
+              {checkingDatabase ? t('configuration.wizard.existingChecking') : t('configuration.wizard.existingUse')}
+            </button>
+            {existingDatabaseError && <p role="alert" className="mt-2 text-sm text-red-600">{existingDatabaseError}</p>}
+          </div>
           {/* Database Name Input */}
           <div className="bg-white border border-gray-300 rounded-lg p-4">
             <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -233,6 +278,17 @@ export default function DatabaseSetupWizard(props: DatabaseSetupWizardProps) {
       ═══════════════════════════════════════════════════════════════════════ */}
       {currentPhase === 'import' && (
         <div className="space-y-6">
+          {usingExistingDatabase && (
+            <div className="bg-amber-50 border border-amber-300 rounded-lg p-4 text-sm text-amber-900">
+              <p className="font-semibold">{t('configuration.wizard.existingSelected', { name: existingDatabaseName })}</p>
+              <p className="mt-2">{t('configuration.wizard.existingWarning')}</p>
+              <label className="flex items-start gap-2 mt-3">
+                <input type="checkbox" checked={importWarningAccepted} disabled={importRunning}
+                  onChange={event => setImportWarningAccepted(event.target.checked)} />
+                <span>{t('configuration.wizard.existingAccept')}</span>
+              </label>
+            </div>
+          )}
           {/* Intro */}
           <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
             <div className="flex">
@@ -256,7 +312,7 @@ export default function DatabaseSetupWizard(props: DatabaseSetupWizardProps) {
                 key={step.id}
                 step={step}
                 index={i + 3}
-                canExecute={canExecuteStep(i + 3)}
+                canExecute={canExecuteStep(i + 3) && (!usingExistingDatabase || (importWarningAccepted && !importRunning))}
                 onExecute={executeStep}
                 onSkip={skipStep}
                 onRetry={retryStep}
@@ -304,18 +360,18 @@ export default function DatabaseSetupWizard(props: DatabaseSetupWizardProps) {
           {/* Footer */}
           <div className="flex justify-between items-center pt-4 border-t">
             <div className="flex gap-2">
-              <button onClick={() => setCurrentPhase('database')} className={btnSecondary}>
+              <button onClick={() => setCurrentPhase('database')} disabled={importRunning} className={btnSecondary}>
                 <ArrowLeftIcon className="h-4 w-4 inline mr-1" />
                 {t('configuration.wizard.back') || 'Zurück'}
               </button>
-              <button onClick={handleReset} className={btnSecondary}>
+              <button onClick={handleReset} disabled={importRunning} className={btnSecondary}>
                 {t('configuration.wizard.reset') || 'Zurücksetzen'}
               </button>
-              <button onClick={onClose} className={btnSecondary}>
+              <button onClick={onClose} disabled={importRunning} className={btnSecondary}>
                 {t('common.close') || 'Schließen'}
               </button>
             </div>
-            <button onClick={() => setCurrentPhase('complete')} className={btnPrimary}>
+            <button onClick={() => setCurrentPhase('complete')} disabled={importRunning} className={btnPrimary}>
               {t('configuration.wizard.finish') || 'Abschließen'}
               <ArrowRightIcon className="h-4 w-4" />
             </button>
@@ -335,11 +391,11 @@ export default function DatabaseSetupWizard(props: DatabaseSetupWizardProps) {
                 <CheckCircleIcon className="h-5 w-5 text-green-600 mr-2 flex-shrink-0" />
                 <div className="text-sm text-green-800">
                   <p className="font-medium">
-                    {t('configuration.wizard.complete') ||
+                    {usingExistingDatabase ? t('configuration.wizard.existingCompleteTitle') : t('configuration.wizard.complete') ||
                       'Datenbank-Setup erfolgreich abgeschlossen!'}
                   </p>
                   <p className="mt-1">
-                    {t('configuration.wizard.completeDetail') ||
+                    {usingExistingDatabase ? t('configuration.wizard.existingComplete') : t('configuration.wizard.completeDetail') ||
                       'Ihre Datenbank ist nun einsatzbereit. Klicken Sie auf "Neue DB verwenden & Speichern" um die Konfiguration zu übernehmen und den Server neu zu verbinden.'}
                   </p>
                 </div>
@@ -399,7 +455,7 @@ export default function DatabaseSetupWizard(props: DatabaseSetupWizardProps) {
               </button>
             </div>
             <div className="flex gap-2">
-              {!saveCompleted && (
+              {!saveCompleted && !usingExistingDatabase && (
                 <button
                   onClick={handleSaveAndReconnect}
                   disabled={isSaving}

@@ -48,6 +48,7 @@ vi.mock('@/pages/Configuration/DatabaseSetupWizard', () => ({
         <button onClick={run(() => props.onTestConnection({ db_host: 'db-host' }))}>wizard-test-connection</button>
         <button onClick={run(() => props.onCreateSchema({ db_name: 'next' }))}>wizard-create-schema</button>
         <button onClick={run(() => props.onApplyGymNetPreset({ db_name: 'next' }))}>wizard-gymnet-preset</button>
+        <button onClick={run(() => props.onApplyGymNetPreset(null))}>wizard-current-gymnet-preset</button>
         <button onClick={run(() => props.onImportProductionDisciplines({ db_name: 'next' }))}>wizard-production-disciplines</button>
         <button onClick={run(() => props.onImportProductionStatuses({ db_name: 'next' }))}>wizard-production-statuses</button>
         <button onClick={run(() => props.onImportSampleData({ db_name: 'next' }))}>wizard-sample-data</button>
@@ -299,6 +300,20 @@ describe('Configuration page', () => {
       expect(apiPostMock).toHaveBeenCalledWith('/configuration/gymnet-preset', { dbConfig: { db_name: 'next' } })
       expect(screen.getByTestId('wizard-callback-result')).toHaveTextContent('"success":false')
       expect(screen.getByTestId('wizard-callback-result')).toHaveTextContent('Preset rejected')
+    })
+  })
+
+  it('imports GymNet presets into the connected database and exposes the returned statistics', async () => {
+    const user = userEvent.setup()
+    render(<Configuration />)
+    await screen.findByDisplayValue('turnfix')
+    apiPostMock.mockResolvedValueOnce({ success: true, result: { createdDevices: 3 } })
+
+    await user.click(screen.getByRole('button', { name: 'wizard-current-gymnet-preset' }))
+
+    await waitFor(() => {
+      expect(apiPostMock).toHaveBeenCalledWith('/configuration/gymnet-preset', { dbConfig: null })
+      expect(screen.getByTestId('wizard-callback-result')).toHaveTextContent('"stats":{"createdDevices":3}')
     })
   })
 

@@ -431,6 +431,70 @@ describe('DatabaseSetupWizard (integration)', () => {
     currentDbConfig: defaultDbConfig,
   });
 
+  describe('using the connected database', () => {
+    let previousLanguage: string;
+
+    beforeEach(async () => {
+      previousLanguage = i18n.language;
+      await act(async () => { await i18n.changeLanguage('de'); });
+    });
+
+    afterEach(async () => {
+      vi.unstubAllGlobals();
+      await act(async () => { await i18n.changeLanguage(previousLanguage); });
+    });
+
+    it('imports only after confirmation, without creating or reconnecting a database', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+        ok: true, json: async () => ({ connectedDatabase: 'render_demo' }),
+      }));
+      cbs.onApplyGymNetPreset.mockResolvedValueOnce({ success: false, error: 'Import fehlgeschlagen' });
+      const user = userEvent.setup();
+      render(<DatabaseSetupWizard {...defaultProps()} />, { wrapper: i18nWrapper });
+
+      await user.click(screen.getByRole('button', { name: /aktuell verbundene datenbank verwenden/i }));
+      expect(await screen.findByText(/Aktuell verbundene Datenbank: render_demo/)).toBeInTheDocument();
+      expect(cbs.onCreateDatabase).not.toHaveBeenCalled();
+      expect(cbs.onCreateSchema).not.toHaveBeenCalled();
+
+      const gymnet = screen.getByText(/6\. GymNet-Voreinstellungen/).closest('.border.rounded-lg') as HTMLElement;
+      expect(within(gymnet).queryByRole('button', { name: 'Ausführen' })).not.toBeInTheDocument();
+      const checkbox = screen.getByRole('checkbox', { name: /hinweise gelesen/i });
+      await user.click(checkbox);
+      await user.click(within(gymnet).getByRole('button', { name: 'Ausführen' }));
+      expect(await within(gymnet).findByText('Import fehlgeschlagen')).toBeInTheDocument();
+      expect(cbs.onApplyGymNetPreset).toHaveBeenCalledWith(null);
+
+      await user.click(checkbox);
+      expect(within(gymnet).getByRole('button', { name: 'Wiederholen' })).toBeDisabled();
+      await user.click(checkbox);
+      await user.click(within(gymnet).getByRole('button', { name: 'Wiederholen' }));
+      await waitFor(() => expect(cbs.onApplyGymNetPreset).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(within(gymnet).queryByRole('button', { name: 'Wiederholen' })).not.toBeInTheDocument());
+
+      await user.click(screen.getByRole('button', { name: 'Zurück' }));
+      expect(screen.getByTestId('wizard-next-btn')).toBeEnabled();
+      await user.click(screen.getByTestId('wizard-next-btn'));
+      await user.click(screen.getByRole('button', { name: 'Abschließen' }));
+      expect(screen.getByText(/kein Speichern oder Neuverbinden nötig/i)).toBeInTheDocument();
+      expect(cbs.onSaveAndReconnect).not.toHaveBeenCalled();
+      expect(screen.queryByRole('button', { name: /Neue DB verwenden/i })).not.toBeInTheDocument();
+    });
+
+    it('does not open imports when the connected database cannot be identified', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+        ok: true, json: async () => ({ connectedDatabase: null }),
+      }));
+      const user = userEvent.setup();
+      render(<DatabaseSetupWizard {...defaultProps()} />, { wrapper: i18nWrapper });
+
+      await user.click(screen.getByRole('button', { name: /aktuell verbundene datenbank verwenden/i }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(/konnte nicht ermittelt werden/i);
+      expect(screen.getByText('Neuer Datenbankname')).toBeInTheDocument();
+      expect(cbs.onApplyGymNetPreset).not.toHaveBeenCalled();
+    });
+  });
+
   describe('restore wizard', () => {
     let previousLanguage: string;
 
