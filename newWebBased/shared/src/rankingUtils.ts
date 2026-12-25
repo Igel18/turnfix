@@ -1,3 +1,5 @@
+import { normalizeTotalScore } from './scoreFormatter';
+
 /**
  * Ranking Utilities (Shared)
  *
@@ -14,6 +16,8 @@
 // ---------------------------------------------------------------------------
 // assignRanks
 // ---------------------------------------------------------------------------
+
+const RANK_TIE_TOLERANCE = 1e-9;
 
 /**
  * Assigns 1224 (Olympic / standard competition) ranks to a pre-sorted array.
@@ -35,7 +39,7 @@ export function assignRanks<T extends { totalScore: number }>(
 ): (T & { rank: number })[] {
   let currentRank = 1;
   return sorted.map((item, i) => {
-    if (i > 0 && item.totalScore !== sorted[i - 1].totalScore) {
+    if (i > 0 && Math.abs(item.totalScore - sorted[i - 1].totalScore) > RANK_TIE_TOLERANCE) {
       currentRank = i + 1;
     }
     return { ...item, rank: currentRank };
@@ -100,4 +104,69 @@ export function sortAndRank<T extends { totalScore: number }>(
     sortAscending ? a.totalScore - b.totalScore : b.totalScore - a.totalScore
   );
   return assignRanks(sorted);
+}
+
+// ---------------------------------------------------------------------------
+// rankCompetition
+// ---------------------------------------------------------------------------
+
+export interface CompetitionRankingOptions {
+  sortAscending?: boolean;
+  dropWorstScore?: boolean;
+  dropCount?: number;
+  totalScoreDecimalPlaces?: number;
+}
+
+export interface CompetitionRankingEntry<K> {
+  key: K;
+  scores: Array<number | null | undefined>;
+  /** Out of competition / absent: gets a total but no rank */
+  excluded?: boolean;
+  /** Precomputed total, used instead of summing `scores` */
+  totalScore?: number | null;
+}
+
+export interface CompetitionRankingResult {
+  totalScore: number | null;
+  /** 0 = not ranked */
+  rank: number;
+}
+
+/**
+ * Single entry point for totals and placements of one competition.
+ * Every export and view must use this instead of summing and ranking itself.
+ */
+export function rankCompetition<K>(
+  entries: CompetitionRankingEntry<K>[],
+  {
+    sortAscending = false,
+    dropWorstScore = false,
+    dropCount = 0,
+    totalScoreDecimalPlaces = 2,
+  }: CompetitionRankingOptions = {}
+): Map<K, CompetitionRankingResult> {
+  const withTotals = entries.map(entry => {
+    const values = entry.scores.filter((s): s is number => typeof s === 'number' && !Number.isNaN(s));
+    const rawTotalScore = entry.totalScore ?? (values.length === 0
+      ? null
+      : computeTotalScore(Object.fromEntries(values.map((v, i) => [String(i), v])), dropWorstScore, dropCount));
+    const totalScore = rawTotalScore === null
+      ? null
+      : normalizeTotalScore(rawTotalScore, totalScoreDecimalPlaces);
+    return { key: entry.key, totalScore, excluded: entry.excluded === true };
+  });
+
+  const results = new Map<K, CompetitionRankingResult>(
+    withTotals.map(e => [e.key, { totalScore: e.totalScore, rank: 0 }])
+  );
+
+  const rankable = withTotals
+    .filter(e => e.totalScore !== null && !e.excluded)
+    .map(e => ({ key: e.key, totalScore: e.totalScore as number }));
+
+  sortAndRank(rankable, sortAscending).forEach(e => {
+    results.set(e.key, { totalScore: e.totalScore, rank: e.rank });
+  });
+
+  return results;
 }

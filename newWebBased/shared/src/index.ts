@@ -9,14 +9,18 @@
  */
 
 export * from './ageCheckUtils';
+export * from './competitionAge';
 export * from './formulaUtils';
 export * from './builtInFormulaHelper';
 export * from './genderHelpers';
 export * from './iconUtils';
 export * from './rankingUtils';
+export * from './effectiveScore';
 export * from './socketConfig';
 export * from './eventDateUtils';
 export * from './scoringInputMode';
+export * from './evaluationSelection';
+export { formatTotalScore, getTotalScoreDecimalPlaces, normalizeTotalScore } from './scoreFormatter';
 
 // React components (separate export to avoid bundler issues)
 export { BuiltInFormulaInput, type BuiltInFormulaInputProps } from './components/BuiltInFormulaInput';

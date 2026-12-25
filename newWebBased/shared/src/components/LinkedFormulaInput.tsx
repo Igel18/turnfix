@@ -40,6 +40,9 @@ export interface LinkedFormulaInputProps {
   /** Disable all inputs (e.g. while saving) */
   disabled?: boolean;
 
+  /** Disable formula symbols that have no corresponding configured input field. */
+  disableMissingFields?: boolean;
+
   /**
    * Positional field metadata. field[0] is for the first symbol, field[1]
    * for the second, and so on. Only `name` is used for the label.
@@ -74,6 +77,7 @@ export const LinkedFormulaInput: React.FC<LinkedFormulaInputProps> = ({
   formula,
   decimals = 2,
   disabled = false,
+  disableMissingFields = false,
   disciplineFields = [],
   initialValues = {},
   autoFocusFirst = false,
@@ -114,17 +118,38 @@ export const LinkedFormulaInput: React.FC<LinkedFormulaInputProps> = ({
   const onScoreChangeRef = React.useRef(onScoreChange);
   onScoreChangeRef.current = onScoreChange;
 
-  // ── Sync initialValues (e.g. when parent keys a new participant) ──────────
+  // ── Sync initialValues (e.g. saved values arriving after mount) ───────────
+  // Fields the user already edited are never overwritten: saved values echo back
+  // late and would otherwise wipe what was typed in the meantime.
+  const touchedSymbols = React.useRef<Set<string>>(new Set());
+  const lastFormula = React.useRef(formula);
+
   useEffect(() => {
-    const newValues: Record<string, number> = { ...initialValues };
-    const newInputs: Record<string, string> = {};
-    symbols.forEach(sym => {
-      const v = initialValues[sym];
-      newInputs[sym] = v !== undefined ? formatEditableValue(v) : '';
+    if (lastFormula.current !== formula) {
+      lastFormula.current = formula;
+      touchedSymbols.current = new Set();
+    }
+    const isUntouched = (sym: string) => !touchedSymbols.current.has(sym);
+
+    setFieldValues(prev => {
+      const next: Record<string, number> = {};
+      Object.keys(prev).forEach(sym => { if (!isUntouched(sym)) next[sym] = prev[sym]; });
+      Object.keys(initialValues).forEach(sym => { if (isUntouched(sym)) next[sym] = initialValues[sym]; });
+      return next;
     });
-    setFieldValues(newValues);
-    setFieldInputs(newInputs);
-    setHasInput(Object.keys(initialValues).length > 0);
+    setFieldInputs(prev => {
+      const next: Record<string, string> = {};
+      symbols.forEach(sym => {
+        if (!isUntouched(sym)) {
+          next[sym] = prev[sym] ?? '';
+        } else {
+          const v = initialValues[sym];
+          next[sym] = v !== undefined ? formatEditableValue(v) : '';
+        }
+      });
+      return next;
+    });
+    if (Object.keys(initialValues).length > 0) setHasInput(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [formula, JSON.stringify(initialValues)]);
 
@@ -138,6 +163,7 @@ export const LinkedFormulaInput: React.FC<LinkedFormulaInputProps> = ({
   // ── Handlers ──────────────────────────────────────────────────────────────
 
   const handleChange = (symbol: string, raw: string) => {
+    touchedSymbols.current.add(symbol);
     setHasInput(true);
     setFieldInputs(prev => ({ ...prev, [symbol]: raw }));
 
@@ -166,11 +192,13 @@ export const LinkedFormulaInput: React.FC<LinkedFormulaInputProps> = ({
   return (
     <div className={`space-y-3 ${className}`}>
       {symbols.map((symbol, index) => {
-        const fieldName = disciplineFields[index]?.name ?? symbol;
+        const field = disciplineFields[index];
+        const isMissingField = disableMissingFields && !field;
+        const fieldName = field?.name ?? symbol;
         return (
           <div key={symbol}>
-            <label className="block text-xs font-medium text-gray-700 mb-1">
-              {symbol}: {fieldName}
+            <label className={`block text-xs font-medium mb-1 ${isMissingField ? 'text-gray-400' : 'text-gray-700'}`}>
+              {symbol}: {fieldName}{isMissingField ? ' (nicht konfiguriert)' : ''}
             </label>
             <input
               type="text"
@@ -179,9 +207,9 @@ export const LinkedFormulaInput: React.FC<LinkedFormulaInputProps> = ({
               onChange={e => handleChange(symbol, e.target.value)}
               onBlur={() => handleBlur(symbol)}
               placeholder={placeholder}
-              disabled={disabled}
+              disabled={disabled || isMissingField}
               autoFocus={autoFocusFirst && index === 0}
-              className="w-full text-3xl sm:text-4xl text-center p-2 sm:p-3 border-2 rounded-lg focus:outline-none focus:border-blue-500 font-bold text-blue-900 bg-blue-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              className={`w-full text-3xl sm:text-4xl text-center p-2 sm:p-3 border-2 rounded-lg focus:outline-none focus:border-blue-500 font-bold disabled:opacity-50 disabled:cursor-not-allowed ${isMissingField ? 'border-gray-200 bg-gray-100 text-gray-400' : 'text-blue-900 bg-blue-50'}`}
             />
           </div>
         );

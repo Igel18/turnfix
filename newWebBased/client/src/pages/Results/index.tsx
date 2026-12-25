@@ -39,6 +39,7 @@ import {
 
 // Types
 import type { PaperFormat } from './Results.types'
+import { sortParticipantsForCertificates } from './utils/certificateSort'
 
 const RESULTS_DISCIPLINE_VISIBLE_BUTTON_CLASS = 'bg-blue-100 text-blue-700 hover:bg-blue-200'
 const RESULTS_DISCIPLINE_HIDDEN_BUTTON_CLASS = 'bg-gray-100 text-gray-700 hover:bg-gray-200'
@@ -88,6 +89,7 @@ const Results = () => {
   // Helpers Hook - Formatting utilities
   const {
     formatScore,
+    formatTotalScore,
     getMedalColor,
     getMedalEmoji
   } = useResultsHelpers()
@@ -99,23 +101,6 @@ const Results = () => {
     generateCertificates,
     PAPER_FORMATS
   } = useCertificates()
-
-  // Export Hook - CSV/PDF export
-  const {
-    exportResultsCSV,
-    exportResultsPDF,
-    exportResultsGymNetXML
-  } = useExport({
-    eventId,
-    eventName,
-    selectedCompetition,
-    ranking,
-    competitionGroups,
-    disciplines,
-    disciplineFormulas,
-    selectedCompetitionDisciplineInfo,
-    formatScore
-  })
 
   // Data loading: always fetch competitions first, then ranking
   // Single effect to prevent race conditions between parallel fetches
@@ -180,6 +165,25 @@ const Results = () => {
     }))
     .filter(group => group.participants.length > 0)
 
+  // Export Hook - receives the filtered data so exports match the active UI filters
+  const {
+    exportResultsCSV,
+    exportResultsPDF,
+    exportResultsGymNetXML
+  } = useExport({
+    eventId,
+    eventName,
+    selectedCompetition,
+    ranking: filteredRanking,
+    competitionGroups: filteredCompetitionGroups,
+    disciplines,
+    disciplineFormulas,
+    selectedCompetitionDisciplineInfo,
+    formatScore,
+    formatTotalScore,
+    showDisciplineScores
+  })
+
   // Get all participants for certificate export
   const getAllParticipantsForCertificates = () => {
     if (selectedCompetition) {
@@ -204,11 +208,11 @@ const Results = () => {
   }
 
   const handleExportCertificates = async () => {
-    const sortedParticipants = [...getAllParticipantsForCertificates()].sort((a, b) => {
-      const rankA = a.rank ?? 0
-      const rankB = b.rank ?? 0
-      return certificateSortOrder === 'desc' ? rankB - rankA : rankA - rankB
-    })
+    const sortedParticipants = sortParticipantsForCertificates(
+      getAllParticipantsForCertificates(),
+      competitions,
+      certificateSortOrder
+    )
 
     await generateCertificates(
       sortedParticipants,
@@ -290,6 +294,7 @@ const Results = () => {
               showDisciplineScores={showDisciplineScores}
               showJuryScores={showJuryScores}
             formatScore={formatScore}
+            formatTotalScore={formatTotalScore}
             getMedalColor={getMedalColor}
             getMedalEmoji={getMedalEmoji}
           />

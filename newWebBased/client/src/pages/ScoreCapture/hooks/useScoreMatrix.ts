@@ -5,14 +5,17 @@
  * Manages the score matrix state and initialization for all participants/disciplines
  */
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { apiGet } from '@/utils/api';
 import { normalizeScoreInput } from '@/utils/scoreFormatter';
+import { fieldScoreKey } from '../utils/scoreKeys';
+import { evaluationForDiscipline, participantInSquad } from '../utils/evaluation';
 import type {
   Participant,
   Discipline,
   DisciplineField,
-  Score
+  Score,
+  Competition
 } from '@/types/ScoreCapture.types';
 
 interface UseScoreMatrixProps {
@@ -24,6 +27,7 @@ interface UseScoreMatrixProps {
   disciplines: Discipline[];
   disciplineFields: DisciplineField[];
   existingScores: Score[];
+  competitions?: Competition[];
   getDisciplineFields: (disciplineId: number | string) => DisciplineField[];
   getFilteredDisciplines: () => Discipline[];
 }
@@ -41,6 +45,7 @@ export function useScoreMatrix({
   competitionId,
   activeSquad,
   activeDiscipline,
+  competitions = [],
   disciplineFields,
   getDisciplineFields,
   getFilteredDisciplines
@@ -48,12 +53,14 @@ export function useScoreMatrix({
   
   const [scoreMatrix, setScoreMatrix] = useState<{[key: string]: string}>({});
   const [pendingEndwerts, setPendingEndwerts] = useState<{[key: string]: string}>({});
+  const initializationId = useRef(0);
 
   const initializeScoreMatrix = async (
     participants: Participant[], 
     disciplines: Discipline[], 
     existingScores: Score[]
   ) => {
+    const requestId = ++initializationId.current;
     console.log('initializeScoreMatrix called with:');
     console.log('participants:', participants, 'type:', typeof participants, 'isArray:', Array.isArray(participants));
     console.log('disciplines:', disciplines, 'type:', typeof disciplines, 'isArray:', Array.isArray(disciplines));
@@ -80,7 +87,7 @@ export function useScoreMatrix({
     // Filter participants by active squad if set
     const filteredParticipants = !activeSquad 
       ? safeParticipants 
-      : safeParticipants.filter(participant => participant.squad_name === activeSquad);
+      : safeParticipants.filter(participant => participantInSquad(participant, activeSquad));
     
     console.log(`Processing ${filteredParticipants.length} participants (filtered from ${safeParticipants.length} total):`);
     filteredParticipants.forEach(p => {
@@ -95,6 +102,7 @@ export function useScoreMatrix({
     filteredParticipants.forEach(participant => {
       safeDisciplines.forEach((discipline, index) => {
         const disciplineId = discipline.int_disziplinid || `${discipline.var_name}-${index}` || index;
+        const selectedEvaluation = evaluationForDiscipline(participant, activeSquad, disciplineId, competitions, competitionId);
         console.log(`Processing ${participant.firstname} ${participant.lastname} (ID: ${participant.id}) - ${discipline.var_name} (DisciplineID: ${disciplineId}, int_disziplinid: ${discipline.int_disziplinid})`);
         
         const enabledFields = getDisciplineFields(disciplineId);
@@ -119,7 +127,8 @@ export function useScoreMatrix({
               if (matchesParticipant && matchesDiscipline) {
                 console.log(`✅ Found existing score for ${participant.firstname} ${participant.lastname} - ${discipline.var_name}: ${s.score}`);
               }
-              return matchesParticipant && matchesDiscipline;
+              return matchesParticipant && matchesDiscipline &&
+                (!selectedEvaluation || (selectedEvaluation.kind === 'found' && s.id === selectedEvaluation.evaluation.id));
             });
             const scoreStr = existingScore ? existingScore.score.toString() : '';
             matrix[key] = scoreStr ? normalizeScoreInput(scoreStr, discipline.int_berechnung || 2) : '';
@@ -127,7 +136,7 @@ export function useScoreMatrix({
         } else {
           // New behavior: create entries for each field
           enabledFields.forEach(field => {
-            const fieldKey = `${participant.id}-${field.id}`;
+            const fieldKey = fieldScoreKey(participant.id, field.id);
             matrix[fieldKey] = '';
           });
           
@@ -145,7 +154,8 @@ export function useScoreMatrix({
             if (matchesParticipant && matchesDiscipline) {
               console.log(`✅ Found existing score for ${participant.firstname} ${participant.lastname} - ${discipline.var_name}: ${s.score}`);
             }
-            return matchesParticipant && matchesDiscipline;
+            return matchesParticipant && matchesDiscipline &&
+              (!selectedEvaluation || (selectedEvaluation.kind === 'found' && s.id === selectedEvaluation.evaluation.id));
           });
           
           if (pendingEndwerts[key] !== undefined) {
@@ -163,7 +173,7 @@ export function useScoreMatrix({
           if (Array.isArray(scoreWithJuryResults?.juryResults)) {
             scoreWithJuryResults.juryResults.forEach((jr: any) => {
               if (jr?.disciplineFieldId && jr?.performance !== null && jr?.performance !== undefined) {
-                const fieldKey = `${participant.id}-${jr.disciplineFieldId}`;
+                const fieldKey = fieldScoreKey(participant.id, jr.disciplineFieldId);
                 matrix[fieldKey] = normalizeScoreInput(String(jr.performance), discipline.int_berechnung || 2);
               }
             });
@@ -172,7 +182,7 @@ export function useScoreMatrix({
           console.log(`Initialized Endwert for ${participant.firstname} ${participant.lastname} (${participant.id}) - ${discipline.var_name} (${disciplineId}): ${matrix[key]} (from ${existingScore ? 'DB' : 'default'})`);
           
           const conflictingFields = enabledFields.filter(field => {
-            const fieldKey = `${participant.id}-${field.id}`;
+            const fieldKey = fieldScoreKey(participant.id, field.id);
             return fieldKey === key;
           });
           if (conflictingFields.length > 0) {
@@ -181,6 +191,8 @@ export function useScoreMatrix({
         }
       });
     });
+
+    setScoreMatrix({ ...matrix });
 
     // Load existing jury results for field-specific scores
     if (eventId && filteredParticipants.length > 0) {
@@ -208,9 +220,12 @@ export function useScoreMatrix({
         
         if (juryResults.results) {
           juryResults.results.forEach((result: any) => {
-            const isForFilteredParticipant = filteredParticipants.some(p => p.id === result.participantId);
+            const participant = filteredParticipants.find(p => p.id === result.participantId);
+            const selectedEvaluation = evaluationForDiscipline(participant, activeSquad, result.disciplineId, competitions, competitionId);
+            const isForFilteredParticipant = participant &&
+              (!selectedEvaluation || (selectedEvaluation.kind === 'found' && result.wertungenId === selectedEvaluation.evaluation.id));
             if (isForFilteredParticipant) {
-              const fieldKey = `${result.participantId}-${result.disciplineFieldId}`;
+              const fieldKey = fieldScoreKey(result.participantId, result.disciplineFieldId);
               const performanceStr = result.performance?.toString() || '';
               matrix[fieldKey] = performanceStr ? normalizeScoreInput(performanceStr, 2) : '';
               console.log(`Loaded field score: ${fieldKey} = ${result.performance} (field: ${result.fieldName})`);
@@ -223,7 +238,7 @@ export function useScoreMatrix({
     }
     
     console.log('Final score matrix:', matrix);
-    setScoreMatrix(matrix);
+    if (initializationId.current === requestId) setScoreMatrix(matrix);
   };
 
   return {

@@ -235,6 +235,38 @@
     }
   },
   "configuration": {
+    "restore": {
+      "open": "Wiederherstellung öffnen",
+      "title": "Sicherung wiederherstellen",
+      "step": "Wiederherstellung",
+      "prerequisites": "Eine vertrauenswürdige Sicherung und ein bereits erstelltes, leeres Staging-Verzeichnis auf dem Server auswählen. Die Dateien werden nur im Staging bereitgestellt und nicht überschrieben. Sicherung und Staging vor unbefugtem Zugriff schützen.",
+      "localOnly": "Die Wiederherstellung ist nur über einen lokalen Browser auf dem Server möglich. Der Server erstellt eine neue Datenbank mit seiner aktuellen Datenbankkonfiguration; ein vorhandener Datenbankname kann nicht verwendet werden.",
+      "manualActivation": "Nach erfolgreicher Wiederherstellung Server, Jury-Server und automatische Neustarts stoppen, dann Datenbank und geprüfte Dateien manuell übernehmen. Konfiguration, .env und Pfade vor dem Neustart prüfen und gegebenenfalls anpassen.",
+      "backupLabel": "Backup-Verzeichnis (absoluter Serverpfad)",
+      "stagingLabel": "Staging-Verzeichnis (absoluter Serverpfad)",
+      "databaseLabel": "Neuer Datenbankname",
+      "validation": "Beide Pfade müssen absolut sein. Der Datenbankname beginnt mit einem kleinen ASCII-Buchstaben und darf danach kleine ASCII-Buchstaben, Ziffern und Unterstriche enthalten, insgesamt höchstens 63 Zeichen.",
+      "confirmation": "Ich verstehe, dass eine neue Datenbank erstellt und Dateien im Staging bereitgestellt werden, dass diese manuell aktiviert werden müssen und dass bei Fehlern eine Datenbank oder unvollständige Dateien verbleiben können.",
+      "start": "Wiederherstellung starten",
+      "running": "Wiederherstellung läuft",
+      "success": "Die Wiederherstellung wurde abgeschlossen.",
+      "resultDatabase": "Neue Datenbank",
+      "resultStaging": "Staging-Verzeichnis",
+      "notSwitched": "Die aktive Datenbank wurde nicht umgestellt.",
+      "databaseMayRemain": "Eine Datenbank kann bereits erstellt worden sein und auf dem Server verbleiben; auch das Staging kann unvollständig sein. Vor einem erneuten Versuch beides prüfen.",
+      "errors": {
+        "DATABASE_EXISTS": "Der Datenbankname existiert bereits. Bitte einen anderen Namen wählen.",
+        "RESTORE_IN_PROGRESS": "Es läuft bereits eine Wiederherstellung. Bitte später erneut versuchen.",
+        "FORBIDDEN": "Die Wiederherstellung ist nur über einen lokalen Browser auf dem Server erlaubt.",
+        "INVALID_BACKUP_OR_STAGING": "Die Sicherung oder das Staging-Verzeichnis ist ungültig. Sicherung und leeres Staging auf dem Server prüfen.",
+        "DATABASE_CREATE_FAILED": "Die neue Datenbank konnte nicht erstellt werden. Serverkonfiguration und Berechtigungen prüfen.",
+        "RESTORE_FAILED": "Die Wiederherstellung ist fehlgeschlagen. Sicherung und Serverkonfiguration prüfen.",
+        "INVALID_REQUEST": "Die Anfrage ist ungültig. Alle Eingaben prüfen.",
+        "INVALID_TARGET_DATABASE": "Der Datenbankname ist ungültig. Bitte einen anderen Namen wählen.",
+        "UNKNOWN": "Ein unerwarteter Fehler ist aufgetreten. Serverstatus und Eingaben prüfen."
+      },
+      "back": "Zurück zur Einrichtung"
+    },
     "sectionsHeading": "Konfigurationsbereiche",
     "gymnetPresetButton": "DB mit GymNet-Voreinstellungen befüllen",
     "gymnetPresetButtonTooltip": "Geräte und Formeln für GymNet-Import anlegen",
@@ -373,6 +405,39 @@
       }
     },
     "sections": {
+      "backup": {
+        "title": "Sicherung",
+        "description": "Sicherungseinstellungen und Serverstatus. Eine Wiederherstellung kann über diese Oberfläche nicht durchgeführt werden.",
+        "status": {
+          "title": "Serverstatus",
+          "refresh": "Status aktualisieren",
+          "loading": "Status wird geladen...",
+          "state": "Aktueller Vorgang",
+          "running": "Sicherung läuft",
+          "idle": "Keine Sicherung läuft",
+          "lastSuccess": "Letzte erfolgreiche Sicherung",
+          "lastPath": "Pfad der letzten Sicherung",
+          "notAvailable": "Nicht verfügbar",
+          "error": "Letzter Sicherungsfehler",
+          "loadError": "Serverstatus konnte nicht geladen werden"
+        },
+        "enabled": {
+          "label": "Automatische Sicherung aktivieren",
+          "description": "Einstellung für automatische Sicherungen. Das Speichern der Einstellung bestätigt nicht, dass eine Sicherung ausgeführt wurde."
+        },
+        "interval_minutes": {
+          "label": "Intervall in Minuten",
+          "description": "Zeitabstand zwischen automatischen Sicherungen in Minuten."
+        },
+        "destination": {
+          "label": "Zielverzeichnis",
+          "description": "Verwenden Sie nach Möglichkeit externen Speicher. Sicherungen können vertrauliche Daten enthalten und sollten vor unbefugtem Zugriff geschützt werden."
+        },
+        "retention_count": {
+          "label": "Anzahl aufbewahrter Sicherungen",
+          "description": "Anzahl der Sicherungen, die aufbewahrt werden sollen."
+        }
+      },
       "database": {
         "title": "Datenbankkonfiguration",
         "description": "Datenbankverbindungseinstellungen und Anmeldedaten",
@@ -1326,6 +1391,7 @@
       "noMembers": "Keine Mitglieder zugewiesen",
       "assignError": "Fehler beim Zuweisen des Teilnehmers",
       "removeError": "Fehler beim Entfernen des Teilnehmers",
+      "removeHasScores": "Das Mitglied kann nicht entfernt werden, solange Wertungsdaten vorhanden sind.",
       "updateError": "Fehler beim Aktualisieren der Teilnehmer-Flags",
       "confirmRemove": "Sind Sie sicher, dass Sie dieses Mitglied entfernen möchten?",
       "ak": "Außer Konkurrenz",
@@ -1352,7 +1418,9 @@
       "startNumberPlaceholder": "Startnummer eingeben (optional)",
       "selectClubAndCompetition": "Bitte Verein und Wettkampf auswählen",
       "noClubsAvailable": "Keine Vereine verfügbar. Bitte zuerst Vereine erstellen.",
-      "noCompetitionsAvailable": "Keine Wettkämpfe verfügbar. Bitte zuerst Wettkämpfe erstellen.",
+      "noCompetitionsAvailable": "Keine Mannschaftswettkämpfe verfügbar. Bitte einen Wettkampf mit dem Typ Mannschaft erstellen oder den Wettkampftyp prüfen.",
+      "notTeamCompetition": "kein Mannschaftswettkampf",
+      "assignSquadInManagement": "Die Riege kann auch in der Riegenverwaltung zugewiesen und bearbeitet werden.",
       "save": "Speichern",
       "cancel": "Abbrechen"
     },
@@ -1848,6 +1916,9 @@
       "back": "Zurück",
       "save": "Speichern"
     }
+  },
+  "formulaInput": {
+    "missingField": "Für diesen Formelwert existiert kein Feld in der Disziplin. Bitte unter Disziplinfelder ein Feld ergänzen."
   },
   "disciplineFields": {
     "title": "Disziplinfelder-Verwaltung",
@@ -2855,6 +2926,8 @@
     "calculateAndSave": "Berechnen & beide speichern",
     "showJuryScores": "Jury-Wertungen erfassen",
     "noParticipants": "Keine Teilnehmer gefunden für diese Auswahl",
+    "evaluationAmbiguous": "Wertung nicht eindeutig. Wettkampf- und Riegenzuordnung prüfen.",
+    "evaluationMissing": "Keine Wertung für dieses Gerät in dieser Riege.",
     "filters": {
       "squad": "Riege",
       "allSquads": "Alle Riegen",
@@ -3403,6 +3476,14 @@
     }
   },
   "squadManagement": {
+    "teams": {
+      "title": "Mannschaften",
+      "description": "Mannschaften und ihre Mitglieder gemeinsam einer Riege zuweisen.",
+      "selectSquad": "Riege für Mannschaft",
+      "unassigned": "Keine Riege",
+      "synchronize": "Mannschaftswertungen synchronisieren",
+      "error": "Mannschaftszuordnung konnte nicht geladen oder gespeichert werden."
+    },
     "title": "Riegenverwaltung",
     "subtitle": "Erstelle Riegen und weise Teilnehmer Wettkämpfen zu",
     "searchPlaceholder": "Teilnehmer, Vereine, Wettkämpfe suchen...",
@@ -3894,6 +3975,12 @@
         "description": "{{count}} Wettkampf/Wettkämpfe: gleichrangige Platzierungen in 1–3.",
         "descriptionOk": "Keine Mehrfachplatzierungen in den Top-3.",
         "action": "Ergebnisse prüfen"
+      },
+      "formula_fields_missing": {
+        "title": "Formelfelder nicht konfiguriert",
+        "description": "{{count}} Wettkampf/Disziplin-Kombination(en) haben weniger aktivierte Eingabefelder als die Formel benötigt.",
+        "descriptionOk": "Alle Formelvariablen haben ein aktiviertes Eingabefeld.",
+        "action": "Disziplinen prüfen"
       },
       "schedule_missing_start_times": {
         "title": "Fehlende Startzeiten",

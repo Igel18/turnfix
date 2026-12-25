@@ -1,7 +1,7 @@
 {
-  "gitHash": "2dfe77ff0",
-  "gitBranch": "c++-cleanup",
-  "gitCommitDate": "2026-10-19 21:19:56 +0200",
-  "buildTimestamp": "2026-10-19T19:29:51.965Z",
-  "buildDate": "19.10.2026, 21:29:51"
+  "gitHash": "715e4ff09",
+  "gitBranch": "No-db-creation-in-installation",
+  "gitCommitDate": "2026-11-21 19:10:20 +0100",
+  "buildTimestamp": "2026-11-21T19:58:47.563Z",
+  "buildDate": "21.11.2026, 20:58:47"
 }

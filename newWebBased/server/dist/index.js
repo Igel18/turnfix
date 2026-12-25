@@ -73,6 +73,8 @@ const errorHandler_1 = require("./middleware/errorHandler");
 const shutdown_1 = require("./utils/shutdown");
 const connection_1 = require("./db/connection");
 const portChecker_1 = require("./utils/portChecker");
+const backupRuntime_1 = require("./utils/backupRuntime");
+const networkProfile_1 = require("./utils/networkProfile");
 // import { notFoundHandler } from './middleware/notFoundHandler';
 // Prisma-based routes using SQL queries
 const disciplines_1 = __importDefault(require("./routes/disciplines"));
@@ -107,6 +109,7 @@ const medals_1 = __importDefault(require("./routes/medals"));
 const juryResults_1 = __importDefault(require("./routes/juryResults"));
 const wertungenDetails_1 = __importDefault(require("./routes/wertungenDetails"));
 const configuration_1 = __importDefault(require("./routes/configuration"));
+const configurationRestore_1 = __importDefault(require("./routes/configurationRestore"));
 const timePlanning_1 = __importDefault(require("./routes/timePlanning"));
 const firewall_1 = __importDefault(require("./routes/firewall"));
 const appSettings_1 = __importDefault(require("./routes/appSettings"));
@@ -158,6 +161,7 @@ app.use((0, helmet_1.default)({
 }));
 app.use((0, compression_1.default)());
 app.use((0, morgan_1.default)('combined'));
+app.use('/api/configuration', configurationRestore_1.default);
 // Rate limiting is disabled. If you want to re-enable, uncomment the app.use(limiter) line above.
 // CORS configuration - allow network access
 const corsOrigins = [
@@ -413,6 +417,8 @@ async function startServer() {
         }
         // Start server
         server.listen(PORT, () => {
+            backupRuntime_1.backupScheduler.start();
+            (0, networkProfile_1.warnAboutPublicNetworkProfiles)();
             console.log(`🚀 Server running on port ${PORT}`);
             console.log(`📊 Environment: ${process.env.NODE_ENV || 'development'}`);
             console.log(`🔗 Local API: http://localhost:${PORT}/api`);

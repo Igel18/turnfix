@@ -1,6 +1,6 @@
 {
-    "files.associations": {
-        "cmath": "cpp"
+    "chat.tools.terminal.autoApprove": {
+        "npm --prefix newWebBased/shared": true
     },
-    "cmake.sourceDirectory": "C:/Users/Dominik Prudlo/Documents/GitHub/turnfix/libs/QtPropertyBrowser"
+    "python.terminal.useEnvFile": true
 }

@@ -1,5 +1,6 @@
 import prisma from '../lib/prisma';
 import type { GymNetExportCompetition } from './gymnetXmlExport';
+import { loadEffectiveDisciplineScores } from './effectiveScoreLoader';
 
 /** Load competition, participant and latest score data in GymNet export format. */
 export async function loadGymNetExportPayload(
@@ -22,7 +23,10 @@ export async function loadGymNetExportPayload(
       w.yer_von,
       w.yer_bis,
       COALESCE(b.bol_maennlich, true) AS bol_maennlich,
-      COALESCE(b.bol_weiblich, true) AS bol_weiblich
+      COALESCE(b.bol_weiblich, true) AS bol_weiblich,
+      COALESCE(w.bol_sortasc, false) AS bol_sortasc,
+      COALESCE(w.bol_streichwertung, false) AS bol_streichwertung,
+      COALESCE(w.int_anz_streich, 0) AS int_anz_streich
     FROM tfx_wettkaempfe w
     JOIN tfx_bereiche b ON b.int_bereicheid = w.int_bereicheid
     WHERE w.int_veranstaltungenid = $1${competitionFilter}
@@ -63,26 +67,7 @@ export async function loadGymNetExportPayload(
       WHERE wr.int_wettkaempfeid = ANY($1::int[])
       ORDER BY wr.int_wettkaempfeid, wr.int_startnummer NULLS LAST, t.var_nachname, t.var_vorname
     `, competitionIds) as Promise<any[]>,
-    prisma.$queryRawUnsafe(`
-      WITH latest_scores AS (
-        SELECT
-          wr.int_wettkaempfeid,
-          wr.int_teilnehmerid,
-          wd.int_disziplinenid,
-          wd.rel_leistung,
-          ROW_NUMBER() OVER (
-            PARTITION BY wr.int_wettkaempfeid, wr.int_teilnehmerid, wd.int_disziplinenid
-            ORDER BY COALESCE(wd.int_versuch, 0) DESC, wd.int_wertungen_detailsid DESC
-          ) AS rn
-        FROM tfx_wertungen_details wd
-        JOIN tfx_wertungen wr ON wr.int_wertungenid = wd.int_wertungenid
-        WHERE wr.int_wettkaempfeid = ANY($1::int[])
-          AND COALESCE(wd.int_kp, 0) = 0
-      )
-      SELECT int_wettkaempfeid, int_teilnehmerid, int_disziplinenid, rel_leistung
-      FROM latest_scores
-      WHERE rn = 1
-    `, competitionIds) as Promise<any[]>,
+    loadEffectiveDisciplineScores(competitionIds),
   ]);
 
   const disciplinesByCompetition = new Map<number, any[]>();
@@ -92,10 +77,10 @@ export async function loadGymNetExportPayload(
     disciplinesByCompetition.set(row.int_wettkaempfeid, disciplines);
   }
 
-  const scoreByParticipantAndDiscipline = new Map<string, number | null>();
+  const scoreByParticipantAndDiscipline = new Map<string, { calculated: number | null; effective: number | null }>();
   for (const row of scoreRows) {
-    const key = `${row.int_wettkaempfeid}:${row.int_teilnehmerid}:${row.int_disziplinenid}`;
-    scoreByParticipantAndDiscipline.set(key, row.rel_leistung ?? null);
+    const key = `${row.competitionId}:${row.participantId}:${row.disciplineId}`;
+    scoreByParticipantAndDiscipline.set(key, { calculated: row.calculatedScore, effective: row.effectiveScore });
   }
 
   const participantsByCompetition = new Map<number, any[]>();
@@ -117,6 +102,9 @@ export async function loadGymNetExportPayload(
       genderFemale: competition.bol_weiblich === true,
       ageFrom: Number(competition.yer_von || 0),
       ageTo: competition.yer_bis !== null && competition.yer_bis !== undefined ? Number(competition.yer_bis) : null,
+      sortAscending: competition.bol_sortasc === true,
+      dropWorstScore: competition.bol_streichwertung === true,
+      dropCount: Number(competition.int_anz_streich || 0),
       participants: participants.map(participant => ({
         participantId: participant.int_teilnehmerid,
         firstName: participant.var_vorname,
@@ -130,11 +118,13 @@ export async function loadGymNetExportPayload(
         isAbsent: participant.bol_startet_nicht === true,
         disciplines: disciplines.map((discipline, index) => {
           const key = `${competition.int_wettkaempfeid}:${participant.int_teilnehmerid}:${discipline.int_disziplinenid}`;
+          const score = scoreByParticipantAndDiscipline.get(key);
           return {
             disciplineId: discipline.int_disziplinenid,
             name: discipline.var_name,
             position: index + 1,
-            score: scoreByParticipantAndDiscipline.get(key) ?? null,
+            score: score?.calculated ?? null,
+            points: score?.effective ?? null,
           };
         }),
       })),

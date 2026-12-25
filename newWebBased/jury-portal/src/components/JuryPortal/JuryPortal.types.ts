@@ -19,6 +19,8 @@ export interface Participant {
   lastname?: string;  // API sometimes uses this format
   clubName: string;
   wertungenId?: number;
+  evaluationCompetitionId?: number;
+  evaluationIssue?: 'missing' | 'ambiguous';
   assignedCompetitions?: number[];
   /** Participant status fields */
   statusId?: number | null;
@@ -48,6 +50,7 @@ export interface Device {
   icon: string; // Can be emoji or icon path
   iconPath?: string | null; // Optional: database icon path (web-accessible URL)
   disciplineId: number;
+  int_disziplinid?: number;
   maxScore?: number; // Maximum allowed score for this discipline
   int_berechnung?: number; // Number of decimal places (0-3)
   var_maske?: string; // Format pattern (e.g., "0.00", "0,000", "0:00:00")
@@ -73,7 +76,43 @@ export interface Competition {
   disciplines?: Device[];
 }
 
-export type JuryStep = 'event' | 'squad' | 'device' | 'scoring';
+export type JuryStep = 'event' | 'durchgang' | 'squad' | 'device' | 'bahn' | 'scoring';
+
+/** Bahn (lane) within a Durchgang as returned by /api/time-planning/bahn-details */
+export interface BahnDetail {
+  durchgang: number;
+  bahn: number;
+  competitions: { id: number; name: string | null; number: string | null; disciplineIds: number[] }[];
+  squads: { name: string; participantCount: number }[];
+}
+
+/** A selectable Bahn for the chosen squad and discipline */
+/** Device of a squad's rotation as returned by /api/time-planning/squad-rotation */
+export interface RotationDevice {
+  round: number | null;
+  disciplineId: number;
+  name: string;
+  shortName: string;
+  icon: string | null;
+}
+
+export interface BahnOption {
+  bahn: number;
+  durchgang: number;
+  competitions: { id: number; name: string | null; number: string | null }[];
+  /** Competitions of this Bahn that include the chosen discipline */
+  competitionIds: number[];
+  participantCount: number;
+}
+
+/** Durchgang (competition round) as returned by /api/time-planning/durchgaenge */
+export interface Durchgang {
+  durchgang: number;
+  /** HH:MM of the earliest competition start, or null if not planned */
+  startTime: string | null;
+  competitions: { id: number; name: string | null; number: string | null }[];
+  squads: { name: string; participantCount: number }[];
+}
 
 /** Per-squad time-based status returned by /api/time-planning/active-squads */
 export interface ActiveSquadInfo {

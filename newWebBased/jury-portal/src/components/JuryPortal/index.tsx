@@ -16,21 +16,37 @@
  */
 
 import React, { useState } from 'react';
-import type { JuryStep } from './JuryPortal.types';
+import type { Durchgang, JuryStep } from './JuryPortal.types';
 import { formatScore } from '../../utils/scoreFormatter';
 import { getScoreToSave, resolveScoringInputMode } from '@turnfix/shared';
+import {
+  filterSquadForDurchgang,
+  filterSquadsByDurchgang,
+  needsDurchgangSelection,
+  getSelectableDurchgaenge,
+} from '../../utils/durchgangHelpers';
 import { useJuryData } from './hooks/useJuryData';
 import { useScoreSave } from './hooks/useScoreSave';
 import { useLiveScoreUpdates } from './hooks/useLiveScoreUpdates';
 import { useActiveSquads } from './hooks/useActiveSquads';
+import { useDurchgaenge } from './hooks/useDurchgaenge';
+import { useBahnen } from './hooks/useBahnen';
+import { useSquadRotation } from './hooks/useSquadRotation';
+import { buildBahnOptions, needsBahnSelection } from '../../utils/bahnHelpers';
+import { filterRotationToAvailableDevices, getNextDevice } from '../../utils/rotationHelpers';
 import EventSelection from './components/EventSelection';
+import DurchgangSelection from './components/DurchgangSelection';
 import SquadSelection from './components/SquadSelection';
 import DeviceSelection from './components/DeviceSelection';
+import BahnSelection from './components/BahnSelection';
 import ScoringView from './components/ScoringView';
 
 const JuryPortal: React.FC = () => {
   const [step, setStep] = useState<JuryStep>('event');
   const [squadStatusId, setSquadStatusId] = useState<number | null>(null);
+  const [selectedDurchgang, setSelectedDurchgang] = useState<Durchgang | null>(null);
+  // Device the squad just completed: the next one of its rotation is suggested on the device list
+  const [completedDeviceId, setCompletedDeviceId] = useState<number | null>(null);
 
   // All data fetching and state management
   const data = useJuryData();
@@ -123,6 +139,56 @@ const JuryPortal: React.FC = () => {
     data.selectedEvent
   );
 
+  // Durchgang (round) selection before the squads — only when there is more than one
+  const { durchgaenge, loading: durchgaengeLoading } = useDurchgaenge(data.selectedEvent);
+  const durchgangSelectionNeeded = needsDurchgangSelection(durchgaenge);
+  // With a single Durchgang nothing is asked, but it is still shown while scoring
+  const selectableDurchgaenge = getSelectableDurchgaenge(durchgaenge);
+  const displayedDurchgang = selectedDurchgang?.durchgang
+    ?? (selectableDurchgaenge.length === 1 ? selectableDurchgaenge[0].durchgang : null);
+
+  React.useEffect(() => {
+    if (step === 'durchgang' && !durchgaengeLoading && !durchgangSelectionNeeded) {
+      setSelectedDurchgang(null);
+      setStep('squad');
+    }
+  }, [step, durchgaengeLoading, durchgangSelectionNeeded]);
+
+  // Bahn (lane) selection after the discipline — only when the squad has more than one for it
+  const { bahnen, loading: bahnenLoading } = useBahnen(data.selectedEvent);
+
+  // Rotation of the chosen squad: shown while scoring and used to suggest the next device
+  const {
+    rotation,
+    completedDisciplineIds,
+    refresh: refreshRotation,
+  } = useSquadRotation(data.selectedEvent, data.selectedSquad?.name);
+  const availableRotation = filterRotationToAvailableDevices(rotation, data.devices);
+  const nextDeviceId = getNextDevice(availableRotation, completedDeviceId)?.disciplineId ?? null;
+
+  const handleDeviceCompleteAndRemember = async () => {
+    setCompletedDeviceId(data.selectedDevice?.disciplineId ?? null);
+    await handleDeviceComplete();
+    refreshRotation();
+  };
+  const bahnOptions = data.selectedSquad && data.selectedDevice
+    ? buildBahnOptions(bahnen, {
+        durchgang: selectedDurchgang,
+        squad: data.selectedSquad,
+        disciplineId: data.selectedDevice.disciplineId ?? null,
+      })
+    : [];
+  const bahnSelectionNeeded = needsBahnSelection(bahnOptions);
+
+  React.useEffect(() => {
+    if (step === 'bahn' && !bahnenLoading && !bahnSelectionNeeded) {
+      // A single Bahn is taken over automatically so only its participants are scored
+      data.setSelectedBahn(bahnOptions.length === 1 ? bahnOptions[0] : null);
+      setStep('scoring');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, bahnenLoading, bahnSelectionNeeded]);
+
   // ─── Step Routing ──────────────────────────────────────────────────────────
 
   if (step === 'event') {
@@ -133,27 +199,56 @@ const JuryPortal: React.FC = () => {
         filterToday={data.filterToday}
         loading={data.loading}
         selectedEvent={data.selectedEvent}
-        onEventChange={data.setSelectedEvent}
+        onEventChange={(eventId) => {
+          setSelectedDurchgang(null);
+          data.setSelectedEvent(eventId);
+        }}
         onFilterTodayChange={data.setFilterToday}
-        onNext={() => setStep('squad')}
+        onNext={() => setStep('durchgang')}
+      />
+    );
+  }
+
+  if (step === 'durchgang') {
+    // Nothing to choose: the effect above moves on to the squads
+    if (!durchgaengeLoading && !durchgangSelectionNeeded) return null;
+
+    return (
+      <DurchgangSelection
+        durchgaenge={durchgaenge}
+        loading={durchgaengeLoading}
+        activeSquadInfos={activeSquadInfos}
+        currentTime={currentTime}
+        onDurchgangSelect={(durchgang) => {
+          setSelectedDurchgang(durchgang);
+          setStep('squad');
+        }}
+        onBack={() => {
+          setSelectedDurchgang(null);
+          setStep('event');
+        }}
       />
     );
   }
 
   if (step === 'squad') {
+    const squadsOfDurchgang = filterSquadsByDurchgang(data.squads, selectedDurchgang)
+      .map(squad => filterSquadForDurchgang(squad, selectedDurchgang));
+
     return (
       <SquadSelection
-        squads={data.squads}
+        squads={squadsOfDurchgang}
         loading={data.loading}
         activeSquadInfos={activeSquadInfos}
         currentTime={currentTime}
         onSquadSelect={(squad) => {
+          setCompletedDeviceId(null);
           data.setSelectedSquad(squad);
           setStep('device');
         }}
         onBack={() => {
           refreshActiveSquads();
-          setStep('event');
+          setStep(durchgangSelectionNeeded ? 'durchgang' : 'event');
         }}
       />
     );
@@ -165,11 +260,36 @@ const JuryPortal: React.FC = () => {
         devices={data.devices}
         selectedSquad={data.selectedSquad}
         loading={data.loading}
+        nextDeviceId={nextDeviceId}
         onDeviceSelect={(device) => {
+          setCompletedDeviceId(null);
+          data.setSelectedBahn(null);
           data.setSelectedDevice(device);
+          setStep('bahn');
+        }}
+        onBack={() => {
+          setCompletedDeviceId(null);
+          setStep('squad');
+        }}
+      />
+    );
+  }
+
+  if (step === 'bahn') {
+    // Nothing to choose: the effect above moves on to the scoring
+    if (!bahnenLoading && !bahnSelectionNeeded) return null;
+
+    return (
+      <BahnSelection
+        options={bahnOptions}
+        squad={data.selectedSquad}
+        deviceName={data.selectedDevice?.name ?? ''}
+        loading={bahnenLoading}
+        onBahnSelect={(option) => {
+          data.setSelectedBahn(option);
           setStep('scoring');
         }}
-        onBack={() => setStep('squad')}
+        onBack={() => setStep('device')}
       />
     );
   }
@@ -188,6 +308,10 @@ const JuryPortal: React.FC = () => {
       loading={data.loading}
       statuses={data.statuses}
       squadStatusId={squadStatusId}
+      durchgangNumber={displayedDurchgang}
+      bahnNumber={data.selectedBahn?.bahn ?? null}
+      rotation={availableRotation}
+      completedDisciplineIds={completedDisciplineIds}
       onParticipantSelect={(index) => {
         data.setCurrentParticipantIndex(index);
         // Score is set by the useEffect in useJuryData that watches currentParticipantIndex
@@ -216,9 +340,9 @@ const JuryPortal: React.FC = () => {
         }
       }}
       onScoreSubmit={handleScoreSubmit}
-      onDeviceComplete={handleDeviceComplete}
+      onDeviceComplete={handleDeviceCompleteAndRemember}
       onSquadStatusChange={handleSquadStatusChange}
-      onBack={() => setStep('device')}
+      onBack={() => setStep(bahnSelectionNeeded ? 'bahn' : 'device')}
       getScoreValidation={getScoreValidation}
     />
   );

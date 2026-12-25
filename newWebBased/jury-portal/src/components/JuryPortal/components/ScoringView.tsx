@@ -7,14 +7,15 @@
  */
 
 import React from 'react';
-import { Users, Trophy } from 'lucide-react';
-import { MISSING_ICON_EMOJI, getMissingIconUrl } from '../../../utils/iconUtils';
+import { Users, Trophy, Check, Hourglass } from 'lucide-react';
+import { MISSING_ICON_EMOJI } from '../../../utils/iconUtils';
 // TODO (Tech Debt): StatusBadge removed from participant sidebar because the participant status
 // in tfx_wertungen is NOT device-specific — one participant has one status across all disciplines.
 // Once the DB is extended to store per-device/per-discipline statuses, StatusBadge from
 // @turnfix/shared can be re-added here with the device-scoped status value.
 // import { StatusBadge } from '@turnfix/shared';
 import { normalizeScoreInput, getScorePlaceholder, formatScore } from '../../../utils/scoreFormatter';
+import { getRotationSections } from '../../../utils/rotationHelpers';
 import { 
   applyBuiltInFormula, 
   detectFormulaType, 
@@ -23,7 +24,8 @@ import {
   BuiltInFormulaInput,
   LinkedFormulaInput,
 } from '@turnfix/shared';
-import type { Participant, Device, Squad, DisciplineField, JuryStatus } from '../JuryPortal.types';
+import type { Participant, Device, Squad, DisciplineField, JuryStatus, RotationDevice } from '../JuryPortal.types';
+import ScoringContextBar from './ScoringContextBar';
 
 const hasStoredScore = (value: number | null | undefined): value is number =>
   value !== null && value !== undefined;
@@ -41,6 +43,12 @@ interface ScoringViewProps {
   loading: boolean;
   statuses: JuryStatus[];
   squadStatusId: number | null;
+  /** Durchgang and Bahn numbers shown in the context bar (null = not applicable) */
+  durchgangNumber?: number | null;
+  bahnNumber?: number | null;
+  /** Devices of the squad in rotation order, shown with done/current/next state */
+  rotation?: RotationDevice[];
+  completedDisciplineIds?: number[];
 
   // Handlers
   onParticipantSelect: (index: number) => void;
@@ -65,6 +73,10 @@ const ScoringView: React.FC<ScoringViewProps> = ({
   loading,
   statuses,
   squadStatusId,
+  durchgangNumber = null,
+  bahnNumber = null,
+  rotation = [],
+  completedDisciplineIds = [],
   onParticipantSelect,
   onScoreChange,
   onCalculationComplete,
@@ -81,10 +93,15 @@ const ScoringView: React.FC<ScoringViewProps> = ({
     <div className="h-screen bg-gray-50 flex flex-col overflow-hidden">
       {/* Header */}
       <ScoringHeader
-        selectedDevice={selectedDevice}
-        selectedSquad={selectedSquad}
         onBack={onBack}
         onDeviceComplete={onDeviceComplete}
+        rotation={rotation}
+        completedDisciplineIds={completedDisciplineIds}
+        durchgang={durchgangNumber}
+        squadName={selectedSquad?.name}
+        bahn={bahnNumber}
+        currentDevice={selectedDevice}
+        currentDisciplineId={selectedDevice?.disciplineId ?? null}
       />
 
       {/* Main Content: Split View */}
@@ -94,7 +111,6 @@ const ScoringView: React.FC<ScoringViewProps> = ({
           participants={participants}
           currentParticipantIndex={currentParticipantIndex}
           selectedDevice={selectedDevice}
-          selectedSquad={selectedSquad}
           completedCount={completedCount}
           progressPercent={progressPercent}
           statuses={statuses}
@@ -127,72 +143,190 @@ const ScoringView: React.FC<ScoringViewProps> = ({
 // ─── Sub-Components ────────────────────────────────────────────────────────────
 
 interface ScoringHeaderProps {
-  selectedDevice: Device | null;
-  selectedSquad: Squad | null;
   onBack: () => void;
   onDeviceComplete: () => void;
+  durchgang: number | null;
+  squadName: string | undefined;
+  bahn: number | null;
+  rotation: RotationDevice[];
+  completedDisciplineIds: number[];
+  currentDevice: Device | null;
+  currentDisciplineId: number | null;
 }
 
 const ScoringHeader: React.FC<ScoringHeaderProps> = ({
-  selectedDevice,
-  selectedSquad,
   onBack,
   onDeviceComplete,
+  durchgang,
+  squadName,
+  bahn,
+  rotation,
+  completedDisciplineIds,
+  currentDevice,
+  currentDisciplineId,
 }) => (
-  <div className="bg-blue-600 text-white p-2 sm:p-4 flex-shrink-0">
-    <div className="max-w-7xl mx-auto flex items-center justify-between">
-      <div className="flex items-center space-x-2 sm:space-x-4">
+  <div className="bg-blue-600 text-white px-3 py-3 sm:px-6 sm:py-4 flex-shrink-0">
+    <div className="max-w-7xl mx-auto">
+      <div className="flex items-center justify-between gap-3">
         <button
           onClick={onBack}
-          className="text-blue-100 hover:text-white text-sm sm:text-base"
+          className="shrink-0 text-blue-100 hover:text-white text-sm sm:text-base"
         >
           ← Zurück
         </button>
-        <div className="flex items-center space-x-2 sm:space-x-3">
-          {selectedDevice?.iconPath ? (
-            <img
-              src={selectedDevice.iconPath}
-              alt={`${selectedDevice.name} icon`}
-              className="w-6 h-6 sm:w-10 sm:h-10 object-contain bg-white bg-opacity-20 rounded-lg p-1"
-              onError={(e) => {
-                const missingUrl = getMissingIconUrl();
-                if (e.currentTarget.src !== missingUrl) {
-                  e.currentTarget.src = missingUrl;
-                } else {
-                  e.currentTarget.style.display = 'none';
-                  const parent = e.currentTarget.parentElement;
-                  if (parent) {
-                    parent.innerHTML = `<div class="text-xl sm:text-3xl">${MISSING_ICON_EMOJI}</div>`;
-                  }
-                }
-              }}
-            />
-          ) : selectedDevice?.icon ? (
-            <div className="text-xl sm:text-3xl">{selectedDevice.icon}</div>
-          ) : (
-            <div className="text-xl sm:text-3xl">{MISSING_ICON_EMOJI}</div>
-          )}
-          <div>
-            <h1 className="text-sm sm:text-xl font-bold">{selectedDevice?.name}</h1>
-            <p className="text-xs sm:text-base text-blue-100">{selectedSquad?.name}</p>
-          </div>
-        </div>
+        <ScoringContextBar durchgang={durchgang} squadName={squadName} bahn={bahn} />
       </div>
-      <button
-        onClick={onDeviceComplete}
-        className="bg-green-600 hover:bg-green-700 px-2 py-1 sm:px-4 sm:py-2 rounded text-white font-medium text-xs sm:text-base"
-      >
-        Gerät abschließen
-      </button>
+      <DeviceRotationProgress
+        rotation={rotation}
+        completedDisciplineIds={completedDisciplineIds}
+        currentDevice={currentDevice}
+        currentDisciplineId={currentDisciplineId}
+      />
+      <div className="mt-3 flex justify-end">
+        <button
+          onClick={onDeviceComplete}
+          className="bg-green-600 hover:bg-green-700 px-3 py-1.5 sm:px-4 sm:py-2 rounded text-white font-medium text-xs sm:text-base"
+        >
+          Gerät abschließen
+        </button>
+      </div>
     </div>
   </div>
+);
+
+interface DeviceRotationProgressProps {
+  rotation: RotationDevice[];
+  completedDisciplineIds: number[];
+  currentDevice: Device | null;
+  currentDisciplineId: number | null;
+}
+
+export const DeviceRotationProgress: React.FC<DeviceRotationProgressProps> = ({
+  rotation,
+  completedDisciplineIds,
+  currentDevice,
+  currentDisciplineId,
+}) => {
+  const { completed, current, upcoming, earlierOpen } = getRotationSections(
+    rotation,
+    currentDisciplineId,
+    completedDisciplineIds
+  );
+  const currentName = currentDevice?.name ?? current?.name;
+
+  return (
+    <div className="mt-2 grid grid-cols-1 gap-1 sm:grid-cols-3 sm:gap-2" data-testid="rotation-status">
+      <RotationSection label="Abgeschlossen" emptyText="Noch keine Geräte abgeschlossen">
+        {completed.map(device => (
+          <span
+            key={device.disciplineId}
+            data-testid={`rotation-device-${device.disciplineId}`}
+            data-state="done"
+            className="inline-flex items-center gap-1 rounded-full bg-blue-800/60 px-2 py-0.5 text-xs text-blue-100 line-through decoration-blue-200"
+          >
+            <Check aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+            {device.name}
+          </span>
+        ))}
+      </RotationSection>
+
+      <RotationSection label="Aktuelles Gerät">
+        {currentName ? (
+          <div
+            data-testid={currentDisciplineId !== null ? `rotation-device-${currentDisciplineId}` : undefined}
+            data-state="current"
+            aria-current="step"
+            className="flex min-h-10 items-center justify-center gap-2 rounded-lg border-2 border-yellow-300 bg-white px-2 py-1 text-blue-900 shadow-sm sm:min-h-12"
+          >
+            {currentDevice?.iconPath ? (
+              <img src={currentDevice.iconPath} alt={`${currentName} icon`} className="h-7 w-7 object-contain sm:h-8 sm:w-8" />
+            ) : (
+              <span aria-hidden="true" className="text-xl sm:text-2xl">{MISSING_ICON_EMOJI}</span>
+            )}
+            <h1 className="text-sm font-bold sm:text-base">{currentName}</h1>
+          </div>
+        ) : (
+          <p className="rounded-lg bg-blue-500/60 px-3 py-2 text-center text-xs text-blue-100">
+            Kein Gerät ausgewählt
+          </p>
+        )}
+      </RotationSection>
+
+      <RotationSection label="Nächste Geräte">
+        <div className="max-h-20 w-full space-y-1 overflow-y-auto">
+          {upcoming.length > 0 ? (
+            <ol aria-label={current ? 'Geplante nächste Geräte' : 'Offene Geräte in geplanter Reihenfolge'} className="space-y-0.5">
+              {upcoming.map((device, index) => (
+                <li
+                  key={device.disciplineId}
+                  data-testid={`rotation-device-${device.disciplineId}`}
+                  data-state="upcoming"
+                  className={`flex items-center gap-2 rounded-lg px-2 py-0.5 text-xs ${
+                    current && index === 0 && device.round !== null
+                      ? 'bg-orange-400 font-semibold text-blue-950'
+                      : 'bg-blue-500/70 text-blue-50'
+                  }`}
+                >
+                  <Hourglass aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                  <span className="min-w-0 flex-1">{device.name}</span>
+                  <span className="shrink-0">
+                    {current && index === 0 && device.round !== null && 'Als Nächstes · '}
+                    {device.round !== null ? `Runde ${device.round}` : 'Reihenfolge offen'}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <span className="text-xs text-blue-200">Keine weiteren Geräte</span>
+          )}
+          {earlierOpen.length > 0 && (
+            <div>
+              <p className="mb-1 text-xs text-blue-200">Vorherige Geräte noch offen</p>
+              <ul className="space-y-0.5">
+                {earlierOpen.map(device => (
+                  <li
+                    key={device.disciplineId}
+                    data-testid={`rotation-device-${device.disciplineId}`}
+                    data-state="upcoming"
+                    className="flex items-center gap-2 rounded-lg bg-blue-500/70 px-2 py-0.5 text-xs text-blue-50"
+                  >
+                    <Hourglass aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                    <span className="min-w-0 flex-1">{device.name}</span>
+                    <span className="shrink-0">
+                      {device.round !== null ? `Runde ${device.round}` : 'Reihenfolge offen'}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      </RotationSection>
+    </div>
+  );
+};
+
+interface RotationSectionProps {
+  label: string;
+  emptyText?: string;
+  children?: React.ReactNode;
+}
+
+const RotationSection: React.FC<RotationSectionProps> = ({ label, emptyText, children }) => (
+  <section className="min-w-0 rounded-lg bg-blue-700/40 p-1.5 sm:p-2">
+    <h2 className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-blue-100">{label}</h2>
+    <div className="flex min-h-7 flex-wrap items-center gap-1">
+      {React.Children.count(children) > 0
+        ? children
+        : <span className="text-xs text-blue-200">{emptyText}</span>}
+    </div>
+  </section>
 );
 
 interface ParticipantSidebarProps {
   participants: Participant[];
   currentParticipantIndex: number;
   selectedDevice: Device | null;
-  selectedSquad: Squad | null;
   completedCount: number;
   progressPercent: number;
   statuses: JuryStatus[];
@@ -205,7 +339,6 @@ const ParticipantSidebar: React.FC<ParticipantSidebarProps> = ({
   participants,
   currentParticipantIndex,
   selectedDevice,
-  selectedSquad,
   completedCount,
   progressPercent,
   statuses,
@@ -216,8 +349,6 @@ const ParticipantSidebar: React.FC<ParticipantSidebarProps> = ({
   <div className="w-full sm:w-2/5 lg:w-1/3 bg-white border-b sm:border-b-0 sm:border-r border-gray-300 flex flex-col">
     <div className="p-2 sm:p-4 border-b border-gray-200 bg-gray-50 flex-shrink-0">
       <h2 className="text-base sm:text-lg font-semibold text-gray-900">Teilnehmer ({participants.length})</h2>
-      <p className="text-xs sm:text-sm text-gray-600 truncate">{selectedDevice?.name} - {selectedSquad?.name}</p>
-
       {/* Progress Bar */}
       <div className="mt-2 sm:mt-3">
         <div className="flex items-center justify-between mb-1">
@@ -226,7 +357,14 @@ const ParticipantSidebar: React.FC<ParticipantSidebarProps> = ({
             {completedCount} / {participants.length}
           </span>
         </div>
-        <div className="w-full bg-gray-200 rounded-full h-2">
+        <div
+          className="w-full bg-gray-200 rounded-full h-2"
+          role="progressbar"
+          aria-label="Teilnehmerfortschritt"
+          aria-valuemin={0}
+          aria-valuemax={Math.max(participants.length, 1)}
+          aria-valuenow={completedCount}
+        >
           <div
             className="bg-green-600 h-2 rounded-full transition-all duration-300"
             style={{ width: `${progressPercent}%` }}
@@ -476,6 +614,7 @@ const ScoreInputPanel: React.FC<ScoreInputPanelProps> = ({
                     disciplineFields={disciplineFields
                       .filter(f => !f.isEndValue && !f.isStartValue)
                       .map(f => ({ id: f.id, name: f.name }))}
+                    disableMissingFields
                     initialValues={loadedJuryResults}
                     onScoreChange={(calculatedScore, fieldValues) => {
                       onCalculationComplete(calculatedScore, fieldValues);

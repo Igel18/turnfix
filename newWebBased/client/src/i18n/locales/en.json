@@ -235,6 +235,38 @@
     }
   },
   "configuration": {
+    "restore": {
+      "open": "Open restore",
+      "title": "Restore backup",
+      "step": "Restore",
+      "prerequisites": "Choose a trusted backup and an already created, empty staging directory on the server. Files are staged only and are not overwritten. Protect the backup and staging from unauthorized access.",
+      "localOnly": "Restore is available only from a browser local to the server. The server creates a new database using its current database configuration; an existing database name cannot be used.",
+      "manualActivation": "After a successful restore, stop the server, jury server and automatic restarts, then manually activate the database and transfer the inspected files. Check and adjust configuration, .env and paths before restarting.",
+      "backupLabel": "Backup directory (absolute server path)",
+      "stagingLabel": "Staging directory (absolute server path)",
+      "databaseLabel": "New database name",
+      "validation": "Both paths must be absolute. The database name starts with a lowercase ASCII letter and may then contain lowercase ASCII letters, digits and underscores, up to 63 characters in total.",
+      "confirmation": "I understand that a new database will be created and files staged, that these must be activated manually, and that a database or incomplete files may remain after an error.",
+      "start": "Start restore",
+      "running": "Restore in progress",
+      "success": "Restore completed.",
+      "resultDatabase": "New database",
+      "resultStaging": "Staging directory",
+      "notSwitched": "The active database has not been switched.",
+      "databaseMayRemain": "A database may already have been created and may remain on the server; staging may also be incomplete. Check both before trying again.",
+      "errors": {
+        "DATABASE_EXISTS": "The database name already exists. Choose a different name.",
+        "RESTORE_IN_PROGRESS": "A restore is already in progress. Try again later.",
+        "FORBIDDEN": "Restore is only permitted from a browser local to the server.",
+        "INVALID_BACKUP_OR_STAGING": "The backup or staging directory is invalid. Check the backup and empty staging directory on the server.",
+        "DATABASE_CREATE_FAILED": "The new database could not be created. Check server configuration and permissions.",
+        "RESTORE_FAILED": "The restore failed. Check the backup and server configuration.",
+        "INVALID_REQUEST": "The request is invalid. Check all inputs.",
+        "INVALID_TARGET_DATABASE": "The database name is invalid. Choose a different name.",
+        "UNKNOWN": "An unexpected error occurred. Check the server status and inputs."
+      },
+      "back": "Back to setup"
+    },
     "sectionsHeading": "Configuration Sections",
     "gymnetPresetButton": "Initialize DB with GymNet presets",
     "gymnetPresetButtonTooltip": "Insert devices and formulas for GymNet import",
@@ -373,6 +405,39 @@
       }
     },
     "sections": {
+      "backup": {
+        "title": "Backup",
+        "description": "Backup settings and server status. Restoration cannot be performed through this interface.",
+        "status": {
+          "title": "Server status",
+          "refresh": "Refresh status",
+          "loading": "Loading status...",
+          "state": "Current operation",
+          "running": "Backup in progress",
+          "idle": "No backup in progress",
+          "lastSuccess": "Last successful backup",
+          "lastPath": "Last backup path",
+          "notAvailable": "Not available",
+          "error": "Last backup error",
+          "loadError": "Could not load server status"
+        },
+        "enabled": {
+          "label": "Enable automatic backup",
+          "description": "Setting for automatic backups. Saving this setting does not confirm that a backup has run."
+        },
+        "interval_minutes": {
+          "label": "Interval in minutes",
+          "description": "Time between automatic backups in minutes."
+        },
+        "destination": {
+          "label": "Destination directory",
+          "description": "Use external storage where possible. Backups may contain confidential data and should be protected from unauthorized access."
+        },
+        "retention_count": {
+          "label": "Number of backups to retain",
+          "description": "Number of backups to retain."
+        }
+      },
       "database": {
         "title": "Database Configuration",
         "description": "Database connection settings and credentials",
@@ -1326,6 +1391,7 @@
       "noMembers": "No members assigned",
       "assignError": "Error assigning participant",
       "removeError": "Error removing participant",
+      "removeHasScores": "The member cannot be removed while scoring data exists.",
       "updateError": "Error updating member flags",
       "confirmRemove": "Are you sure you want to remove this member?",
       "ak": "Out of Competition",
@@ -1352,7 +1418,9 @@
       "startNumberPlaceholder": "Enter start number (optional)",
       "selectClubAndCompetition": "Please select club and competition",
       "noClubsAvailable": "No clubs available. Please create clubs first.",
-      "noCompetitionsAvailable": "No competitions available. Please create competitions first.",
+      "noCompetitionsAvailable": "No team competitions available. Create a team competition or check the competition type.",
+      "notTeamCompetition": "not a team competition",
+      "assignSquadInManagement": "You can also assign and manage the squad in squad management.",
       "save": "Save",
       "cancel": "Cancel"
     },
@@ -1815,6 +1883,9 @@
       "back": "Back",
       "save": "Save"
     }
+  },
+  "formulaInput": {
+    "missingField": "No field exists in the discipline for this formula value. Please add a field under discipline fields."
   },
   "disciplineFields": {
     "title": "Discipline Fields Management",
@@ -2821,6 +2892,8 @@
     "calculateAndSave": "Calculate & Save Both",
     "showJuryScores": "Capture Jury Scores",
     "noParticipants": "No participants found for this selection",
+    "evaluationAmbiguous": "Evaluation is ambiguous. Check the competition and squad assignments.",
+    "evaluationMissing": "No evaluation for this apparatus in this squad.",
     "filters": {
       "squad": "Squad",
       "allSquads": "All Squads",
@@ -3366,6 +3439,14 @@
     }
   },
   "squadManagement": {
+    "teams": {
+      "title": "Teams",
+      "description": "Assign teams and their members to a squad together.",
+      "selectSquad": "Squad for team",
+      "unassigned": "No squad",
+      "synchronize": "Synchronize team scores",
+      "error": "Could not load or save team assignments."
+    },
     "title": "Squad Management",
     "subtitle": "Create squads and assign participants to competitions",
     "searchPlaceholder": "Search participants, clubs, competitions...",
@@ -3839,6 +3920,12 @@
         "description": "{{count}} competition(s) have tied placements in 1st–3rd.",
         "descriptionOk": "No tied placements in the top 3.",
         "action": "Check results"
+      },
+      "formula_fields_missing": {
+        "title": "Formula fields not configured",
+        "description": "{{count}} competition/discipline combination(s) have fewer enabled input fields than the formula requires.",
+        "descriptionOk": "Every formula variable has an enabled input field.",
+        "action": "Check disciplines"
       },
       "schedule_missing_start_times": {
         "title": "Missing start times",

@@ -20,7 +20,6 @@
 #define MyAppVersion "2.0"
 #define MyAppPublisher "TurnFix"
 #define MyAppURL "https://github.com/Igel18/turnfix"
-#define MyAppExeName "TurnFix-Manager.bat"
 
 ; Allow build script to pass staging dir
 #ifndef MyStagingDir
@@ -97,19 +96,26 @@ german.TrayIconDescription=Zeigt den Server-Status im Windows-Infobereich an
 german.InstallingNodeJS=Node.js Runtime wird installiert...
 german.InstallingPostgreSQL=PostgreSQL wird installiert...
 german.ConfiguringDatabase=Datenbank wird eingerichtet...
+german.CreatingBackup=Die bestehende Datenbank wird gesichert...
+german.BackupComplete=Die Sicherung wurde erstellt unter:
+german.BackupPageTitle=Datenbanksicherung
+german.BackupPageDescription=Sicherung vor der Aktualisierung einer bestehenden Installation
+german.BackupPageWarning=Bei einer Neuinstallation wird keine bestehende Datenbank gesichert. Ohne Sicherung können bei späteren Änderungen Daten verloren gehen.
+german.BackupOption=Bestehende TurnFix-Datenbank vor einem Update sichern (empfohlen)
+german.BackupFailed=Die Sicherung konnte nicht erstellt werden. Die Installation wurde vor dem Stoppen des Dienstes abgebrochen.
+german.ExistingConfigMissing=Eine bestehende Serverinstallation wurde gefunden, aber ihre Datenbankkonfiguration fehlt. Die Installation wurde abgebrochen.
 german.InstallingApplication=TurnFix wird installiert...
 german.ConfiguringService=Windows-Dienst wird eingerichtet...
 german.ConfiguringFirewall=Firewall-Regeln werden erstellt...
 german.InstallationComplete=Installation abgeschlossen!
-german.OpenBrowser=TurnFix im Browser öffnen
-german.OpenManager=TurnFix Manager öffnen
+german.OpenBrowser=Datenbank-Wizard in den Einstellungen öffnen
 german.OpenDocumentation=Dokumentation öffnen
 german.ServerPort=Server Port:
 german.JuryPort=Kampfrichter-Portal Port:
 german.WelcomeLabel=Willkommen beim TurnFix Setup-Assistenten
 german.WelcomeDescription=Dieses Setup installiert TurnFix auf Ihrem Computer.%n%nTurnFix ist ein modernes Verwaltungssystem für Turnwettkämpfe.%n%nFolgende Komponenten werden installiert:%n  • TurnFix Anwendung (Server + Web-Frontend)%n  • Node.js Runtime (eingebettet)%n  • PostgreSQL Datenbank (optional)%n  • Windows-Dienst für Autostart
 german.DbWizardWarningTitle=Wichtiger Hinweis zum Datenbank-Setup
-german.DbWizardWarning=Wenn Sie eine bestehende Datenbank verwenden und den Datenbank-Setup-Assistenten nicht durchlaufen, beachten Sie bitte:%n%n1. Der GymNet-Import kann das Mapping der Geräte nicht korrekt durchführen%n     (fehlende Geräte-IDs und Formeln)%n%n2. Geschlechter können als "unbekannt" gekennzeichnet sein%n     (fehlende Bereiche/Gender-Zuordnungen)%n%n3. Infolgedessen können einige Funktionen nicht korrekt arbeiten:%n     • Statistiken%n     • Zuweisungen von Geräten%n     • Automatische Riegeneinteilung%n     • Disziplingruppen-Filter%n%nEmpfehlung: Öffnen Sie nach der Installation die Konfigurationsseite%nim Browser (http://localhost:3001/configuration) und führen Sie den%nDatenbank-Setup-Assistenten aus.
+german.DbWizardWarning=Das Setup erstellt keine Datenbank und ändert kein Datenbankschema.%n%nÖffnen Sie nach der Installation die Einstellungen im Browser unter:%n%1%n%nErstellen Sie dort eine neue Datenbank mit dem Datenbank-Setup-Assistenten. Der Assistent richtet auch das Schema ein und bietet weitere Datenimporte an.%n%nFür eine bestehende Datenbank prüfen Sie die Verbindung in den Einstellungen. Der Assistent ist für neue, leere Datenbanken vorgesehen.
 
 ; English
 english.InstallPostgreSQL=Install PostgreSQL 16 (Database Server)
@@ -127,19 +133,26 @@ english.TrayIconDescription=Shows server status in the Windows system tray
 english.InstallingNodeJS=Installing Node.js Runtime...
 english.InstallingPostgreSQL=Installing PostgreSQL...
 english.ConfiguringDatabase=Setting up database...
+english.CreatingBackup=Backing up the existing database...
+english.BackupComplete=The backup was created at:
+english.BackupPageTitle=Database backup
+english.BackupPageDescription=Backup before updating an existing installation
+english.BackupPageWarning=On a new installation, an existing database is not backed up. Without a backup, data may be lost during later changes.
+english.BackupOption=Back up the existing TurnFix database before an update (recommended)
+english.BackupFailed=The backup could not be created. Installation was stopped before the service was stopped.
+english.ExistingConfigMissing=An existing server installation was found, but its database configuration is missing. Installation was stopped.
 english.InstallingApplication=Installing TurnFix...
 english.ConfiguringService=Configuring Windows Service...
 english.ConfiguringFirewall=Creating firewall rules...
 english.InstallationComplete=Installation complete!
-english.OpenBrowser=Open TurnFix in browser
-english.OpenManager=Open TurnFix Manager
+english.OpenBrowser=Open database wizard in settings
 english.OpenDocumentation=Open Documentation
 english.ServerPort=Server Port:
 english.JuryPort=Jury Portal Port:
 english.WelcomeLabel=Welcome to TurnFix Setup
 english.WelcomeDescription=This setup will install TurnFix on your computer.%n%nTurnFix is a modern gymnastics competition management system.%n%nThe following components will be installed:%n  • TurnFix Application (Server + Web Frontend)%n  • Node.js Runtime (embedded)%n  • PostgreSQL Database (optional)%n  • Windows Service for auto-start
 english.DbWizardWarningTitle=Important Note About Database Setup
-english.DbWizardWarning=If you are using an existing database and do not run the Database Setup Wizard, please note:%n%n1. GymNet import cannot correctly map apparatus/disciplines%n     (missing device IDs and formulas)%n%n2. Genders may be marked as "unknown"%n     (missing area/gender assignments)%n%n3. As a result, some features may not work correctly:%n     • Statistics%n     • Apparatus assignments%n     • Automatic squad assignment%n     • Discipline group filters%n%nRecommendation: After installation, open the configuration page%nin your browser (http://localhost:3001/configuration) and run the%nDatabase Setup Wizard.
+english.DbWizardWarning=Setup does not create a database or change its schema.%n%nAfter installation, open settings in your browser at:%n%1%n%nUse the database setup wizard to create a new database. The wizard also creates the schema and offers additional data imports.%n%nFor an existing database, check the connection in settings. The wizard is intended for new, empty databases.
 
 [Types]
 Name: "full"; Description: "Vollständige Installation / Full Installation"
@@ -155,6 +168,9 @@ Name: "firewall"; Description: "{cm:ConfigureFirewall}"; Types: full custom
 Name: "trayicon"; Description: "{cm:InstallTrayIcon}"; Types: full custom
 
 [Files]
+Source: "{#MyStagingDir}\nodejs\node.exe"; Flags: dontcopy
+Source: "{#MyStagingDir}\server\dist\utils\backup.js"; Flags: dontcopy
+Source: "{#MyStagingDir}\scripts\pre-upgrade-backup.js"; Flags: dontcopy
 ; Node.js embedded runtime
 Source: "{#MyStagingDir}\nodejs\*"; DestDir: "{app}\nodejs"; Flags: ignoreversion recursesubdirs; Components: nodejs
 
@@ -191,10 +207,6 @@ Source: "{#MyStagingDir}\docs\*"; DestDir: "{app}\docs"; Flags: ignoreversion re
 ; Installer scripts (including tray icon)
 Source: "{#MyStagingDir}\scripts\*"; DestDir: "{app}\scripts"; Flags: ignoreversion; Components: app
 
-; TurnFix Manager
-Source: "{#MyStagingDir}\TurnFix-Manager.bat"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist; Components: app
-Source: "{#MyStagingDir}\turnfix-manager.ps1"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist; Components: app
-
 ; License
 Source: "{#MyStagingDir}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion; Components: app
 
@@ -205,11 +217,10 @@ Name: "{app}\data"
 Name: "{app}\docs"
 
 [Icons]
-Name: "{group}\TurnFix Manager"; Filename: "{app}\TurnFix-Manager.bat"; WorkingDir: "{app}"; Comment: "TurnFix Verwaltung starten"
+Name: "{group}\TurnFix Tray"; Filename: "{app}\scripts\TurnFixTray.exe"; WorkingDir: "{app}"; Comment: "TurnFix Status und Dienste"; Components: trayicon
 Name: "{group}\TurnFix im Browser"; Filename: "http://localhost:3001"; Comment: "TurnFix Web-Interface"
 Name: "{group}\TurnFix Dokumentation"; Filename: "{app}\docs\TurnFix-Dokumentation.html"; Comment: "TurnFix Handbuch & Dokumentation"
 Name: "{group}\TurnFix deinstallieren"; Filename: "{uninstallexe}"
-Name: "{commondesktop}\TurnFix"; Filename: "{app}\TurnFix-Manager.bat"; WorkingDir: "{app}"; Comment: "TurnFix Verwaltung"; Tasks: desktopicon
 Name: "{commondesktop}\TurnFix Web"; Filename: "http://localhost:3001"; Comment: "TurnFix im Browser öffnen"; Tasks: desktopicon
 ; Tray icon autostart
 Name: "{commonstartup}\TurnFix Tray"; Filename: "{app}\scripts\TurnFixTray.exe"; WorkingDir: "{app}"; Comment: "TurnFix Status-Anzeige"; Components: trayicon; Tasks: autostarttray
@@ -220,8 +231,7 @@ Name: "autostarttray"; Description: "TurnFix Tray-Icon bei Windows-Anmeldung sta
 
 [Run]
 ; Post-installation: open browser
-Filename: "http://localhost:3001/configuration"; Description: "{cm:OpenBrowser}"; Flags: postinstall shellexec skipifsilent unchecked
-Filename: "{app}\TurnFix-Manager.bat"; Description: "{cm:OpenManager}"; Flags: postinstall skipifsilent nowait
+Filename: "{code:GetConfigurationUrl}"; Description: "{cm:OpenBrowser}"; Flags: postinstall shellexec skipifsilent unchecked
 Filename: "{app}\docs\TurnFix-Dokumentation.html"; Description: "{cm:OpenDocumentation}"; Flags: postinstall shellexec skipifsilent unchecked nowait
 
 [UninstallRun]
@@ -237,11 +247,19 @@ Type: filesandordirs; Name: "{app}\data"
 var
   DatabasePage: TInputQueryWizardPage;
   PortPage: TInputQueryWizardPage;
+  BackupPage: TInputOptionWizardPage;
   DbName: String;
   DbPassword: String;
   ServerPort: String;
   JuryPort: String;
   PowerShellPath: String;
+  ExistingInstallation: Boolean;
+
+function GetConfigurationUrl(Param: String): String;
+begin
+  if ServerPort = '' then ServerPort := '3001';
+  Result := 'http://localhost:' + ServerPort + '/configuration';
+end;
 
 // Find PowerShell executable - checks PATH and known system locations
 function FindPowerShell: String;
@@ -347,6 +365,8 @@ begin
 end;
 
 procedure InitializeWizard();
+var
+  ParamIndex: Integer;
 begin
   // Database configuration page
   DatabasePage := CreateInputQueryPage(wpSelectComponents,
@@ -367,6 +387,15 @@ begin
   PortPage.Add(CustomMessage('JuryPort'), False);
   PortPage.Values[0] := '3001';
   PortPage.Values[1] := '3002';
+
+  BackupPage := CreateInputOptionPage(PortPage.ID,
+    CustomMessage('BackupPageTitle'), CustomMessage('BackupPageDescription'),
+    CustomMessage('BackupPageWarning'), False, False);
+  BackupPage.Add(CustomMessage('BackupOption'));
+  BackupPage.Values[0] := True;
+  for ParamIndex := 1 to ParamCount do
+    if CompareText(ParamStr(ParamIndex), '/NOBACKUP') = 0 then
+      BackupPage.Values[0] := False;
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
@@ -513,6 +542,11 @@ end;
 
 // Check PowerShell availability before installation begins
 function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+  BackupLines: TArrayOfString;
+  BackupResult: String;
+  BackupResultFile: String;
 begin
   Result := '';
   NeedsRestart := False;
@@ -532,6 +566,49 @@ begin
   end
   else
     Log('PowerShell found at: ' + PowerShellPath);
+
+  if Result <> '' then Exit;
+  ExistingInstallation := FileExists(ExpandConstant('{app}\server\.env'));
+  if not ExistingInstallation then
+  begin
+    if DirExists(ExpandConstant('{app}\server')) then
+      Result := CustomMessage('ExistingConfigMissing');
+    Exit;
+  end;
+
+  if not BackupPage.Values[0] then
+  begin
+    Log('Pre-upgrade backup skipped by user choice.');
+    Exit;
+  end;
+
+  WizardForm.StatusLabel.Caption := CustomMessage('CreatingBackup');
+  ExtractTemporaryFile('node.exe');
+  ExtractTemporaryFile('backup.js');
+  ExtractTemporaryFile('pre-upgrade-backup.js');
+  BackupResultFile := ExpandConstant('{tmp}\turnfix-backup-result.txt');
+  DeleteFile(BackupResultFile);
+  if not Exec(ExpandConstant('{tmp}\node.exe'),
+    '"' + ExpandConstant('{tmp}\pre-upgrade-backup.js') + '"' +
+    ' "' + ExpandConstant('{app}') + '"' +
+    ' "' + ExpandConstant('{commonappdata}\TurnFix\Backups') + '"' +
+    ' "' + ExpandConstant('{tmp}\backup.js') + '"' +
+    ' "' + BackupResultFile + '"',
+    ExpandConstant('{app}\server'), SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+  begin
+    Result := CustomMessage('BackupFailed');
+    Exit;
+  end;
+  BackupResult := '';
+  if LoadStringsFromFile(BackupResultFile, BackupLines) and (GetArrayLength(BackupLines) > 0) then
+    BackupResult := BackupLines[0];
+  if (ResultCode <> 0) or (BackupResult = '') then
+  begin
+    Result := CustomMessage('BackupFailed') + #13#10 + #13#10 + BackupResult;
+    Exit;
+  end;
+  Log('Pre-upgrade backup created: ' + BackupResult);
+  MsgBox(CustomMessage('BackupComplete') + #13#10 + #13#10 + BackupResult, mbInformation, MB_OK);
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -604,26 +681,9 @@ begin
     
     // === Create .env file ===
     WizardForm.StatusLabel.Caption := CustomMessage('InstallingApplication');
-    CreateEnvFile();
+    if not ExistingInstallation then
+      CreateEnvFile();
     CreateEcosystemConfig();
-    
-    // === Setup Database ===
-    WizardForm.StatusLabel.Caption := CustomMessage('ConfiguringDatabase');
-    if PowerShellPath <> '' then
-    begin
-      if not Exec(PowerShellPath,
-        '-NoProfile -ExecutionPolicy Bypass -File "' + AppPath + '\scripts\setup-database.ps1"' +
-        ' -InstallDir "' + AppPath + '"' +
-        ' -DbName "' + DbName + '"' +
-        ' -DbPassword "' + DbPassword + '"' +
-        ' -NodePath "' + NodePath + '"',
-        AppPath, SW_SHOW, ewWaitUntilTerminated, ResultCode) then
-        Log('ERROR: Failed to run setup-database.ps1')
-      else if ResultCode <> 0 then
-        Log('WARNING: setup-database.ps1 exited with code ' + IntToStr(ResultCode));
-    end
-    else
-      Log('SKIP: setup-database.ps1 - PowerShell not available');
     
     // === Install Windows Service (if selected) ===
     if IsComponentSelected('service') then
@@ -669,7 +729,8 @@ begin
     end;
     
     // === Show DB Wizard warning ===
-    MsgBox(CustomMessage('DbWizardWarning'), mbInformation, MB_OK);
+    if not ExistingInstallation then
+      SuppressibleMsgBox(FmtMessage(CustomMessage('DbWizardWarning'), [GetConfigurationUrl('')]), mbInformation, MB_OK, IDOK);
     
     WizardForm.StatusLabel.Caption := CustomMessage('InstallationComplete');
   end;
