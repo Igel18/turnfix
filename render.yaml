@@ -1,0 +1,35 @@
+services:
+  - type: web
+    runtime: node
+    name: turnfix-demo
+    region: frankfurt
+    plan: free
+    buildCommand: >-
+      cd newWebBased/shared && npm ci --include=dev && npm run build &&
+      cd ../server && npm ci --include=dev && npx prisma generate && npm run build &&
+      mkdir -p public/icons ../client/public/icons &&
+      cp ../../resources/icons/* public/icons/ &&
+      cp ../../resources/icons/* ../client/public/icons/ &&
+      cp client-dist/icons/missing-icon.svg public/icons/ &&
+      cp client-dist/icons/missing-icon.svg ../client/public/icons/ &&
+      cd ../client && npm ci --include=dev && npm run build
+    startCommand: cd newWebBased/server && npx prisma db push --skip-generate && npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.22.0
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: turnfix-demo-db
+          property: connectionString
+      - key: TURNFIX_DEMO_USER
+        value: turnfix
+      - key: TURNFIX_DEMO_PASSWORD
+        generateValue: true
+databases:
+  - name: turnfix-demo-db
+    region: frankfurt
+    plan: free
+    ipAllowList: []

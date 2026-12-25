@@ -27,7 +27,7 @@ const requestedEnvFile = process.env.TURNFIX_ENV_FILE || '.env';
 const envFilePath = isAbsolute(requestedEnvFile)
   ? requestedEnvFile
   : resolve(__dirname, '..', requestedEnvFile);
-config({ path: envFilePath, override: !e2eDatabaseUrl });
+config({ path: envFilePath, override: !e2eDatabaseUrl && process.env.RENDER !== 'true' });
 
 if (e2eDatabaseUrl) {
   const e2eDatabaseName = new URL(e2eDatabaseUrl).pathname.replace(/^\//, '');
@@ -82,6 +82,7 @@ import {
 import { ensurePortAvailable } from './utils/portChecker';
 import { backupScheduler } from './utils/backupRuntime';
 import { warnAboutPublicNetworkProfiles } from './utils/networkProfile';
+import { createRenderAccess } from './middleware/renderAccess';
 // import { notFoundHandler } from './middleware/notFoundHandler';
 
 // Prisma-based routes using SQL queries
@@ -134,13 +135,17 @@ import analyzerRoutes from './routes/analyzer';
 
 const app = express();
 const server = createServer(app);
+const renderAccess = process.env.RENDER === 'true'
+  ? createRenderAccess(process.env.TURNFIX_DEMO_USER, process.env.TURNFIX_DEMO_PASSWORD, process.env.RENDER_EXTERNAL_URL)
+  : null;
 const io = new SocketIOServer(server, {
   cors: {
     origin: '*', // Allow all origins for local network access
     methods: ['GET', 'POST'],
     credentials: true
   },
-  transports: ['websocket', 'polling']
+  transports: ['websocket', 'polling'],
+  allowRequest: renderAccess ? (req, callback) => callback(null, renderAccess.allowSocket(req)) : undefined,
 });
 
 const PORT = process.env.PORT || 3001;
@@ -151,6 +156,11 @@ const PORT_NUMBER = typeof PORT === 'string' ? parseInt(PORT) : PORT;
 // If you want to re-enable, uncomment the limiter and app.use(limiter) lines below.
 
 // Middleware
+if (renderAccess) {
+  app.set('trust proxy', 1);
+  app.use(rateLimit({ windowMs: 15 * 60 * 1000, limit: 500, standardHeaders: true, legacyHeaders: false }));
+  app.use(renderAccess.middleware);
+}
 // Configure Helmet with relaxed CSP for production frontend serving
 app.use(helmet({
   contentSecurityPolicy: {
@@ -185,6 +195,7 @@ const corsOrigins = [
   'http://127.0.0.1:5174',
   'http://127.0.0.1:3001',
   'http://127.0.0.1:3002',
+  process.env.RENDER_EXTERNAL_URL || '',
   process.env.FRONTEND_URL || 'http://localhost:5173'
 ];
 

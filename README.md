@@ -14,6 +14,8 @@ TurnFix is a comprehensive gymnastics competition management system designed for
 
 Download and run the Windows installer from the project's releases. Select the Windows service and tray components if needed, then open http://localhost:3001 after the server is running. See [detailed setup instructions](#-quick-start) below.
 
+For an installer-free cloud test instance, see the [Render deployment guide](newWebBased/RENDER.md).
+
 ---
 
 ## ⚡ **Einfachste Bedienung für Anwender**

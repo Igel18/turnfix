@@ -12,18 +12,19 @@ export { getIconFilename, stripQtPrefix, MISSING_ICON_FILENAME, MISSING_ICON_EMO
 export function getIconUrl(iconPath?: string): string | null {
   if (!iconPath) return null;
 
+  const baseUrl = import.meta.env.PROD ? '' : 'http://localhost:3001';
   if (iconPath.startsWith(':/icons/')) {
     const filename = iconPath.substring(':/icons/'.length);
-    return `http://localhost:3001/public/icons/${filename}`;
+    return `${baseUrl}/public/icons/${filename}`;
   }
   if (iconPath.startsWith(':/')) {
     const filename = iconPath.substring(2);
-    return `http://localhost:3001/public/${filename}`;
+    return `${baseUrl}/public/${filename}`;
   }
   if (iconPath.startsWith('/') || iconPath.startsWith('http')) {
     return iconPath;
   }
-  return `http://localhost:3001/public/icons/${iconPath}`;
+  return `${baseUrl}/public/icons/${iconPath}`;
 }
 
 /**
