@@ -58,7 +58,7 @@ export const useConfigurationWizardActions = ({
       const response = await apiPost(endpoint, { dbConfig })
       const result = response?.[options.resultKey]
       if (response?.success && result) {
-        return { success: true, message: options.successMessage, [options.resultKey]: result }
+        return { success: true, message: options.successMessage, stats: result }
       }
       return { success: false, error: response?.error || options.failureMessage }
     } catch (error: any) {

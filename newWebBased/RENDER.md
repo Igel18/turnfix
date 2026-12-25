@@ -15,22 +15,19 @@ HTTPS-Adresse. Es ist kein Windows-Installer erforderlich.
    Benutzername ist `turnfix`; das generierte Passwort `TURNFIX_DEMO_PASSWORD`
    steht im Render-Dashboard unter **Environment** des Web-Services. Bei Bedarf
    dort ändern und neu deployen. Passwort nur an vertrauenswürdige Tester weitergeben.
-4. Die Datenbank ist zunächst leer. Für Stammdaten und Beispieldaten die
-   Anwendung öffnen, die Browser-Entwicklerkonsole öffnen und einmal Folgendes
-   ausführen:
+4. Die Datenbank ist zunächst leer. In **Einstellungen > Datenbank >
+   Setup-Assistent** „Aktuell verbundene Datenbank verwenden“ auswählen. Nach
+   Prüfung des Datenbanknamens und Bestätigung des Warnhinweises die gewünschten
+   Importschritte ausführen: Status, Standardländer, GymNet-Voreinstellungen,
+   Produktions-Disziplinen und Disziplin-Gruppen; Muster-Daten sind optional.
+   Die GymNet-Voreinstellungen vor den Produktions-Disziplinen ausführen.
+   Die Datenbank wird dabei nicht zurückgesetzt.
 
-   ```js
-   for (const name of ['production-statuses', 'standard-countries', 'gymnet-preset', 'production-disciplines', 'discipline-groups', 'sample-data']) {
-     const response = await fetch(`/api/configuration/${name}`, {
-       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}'
-     });
-     if (!response.ok) throw new Error(`${name}: ${await response.text()}`);
-     console.log(name, await response.json());
-   }
-   ```
-
-   Anschließend die Seite neu laden. Bei einem Fehler die Fehlermeldung und
-   Render-Logs prüfen. Keine bestehende Datenbank anschließen.
+   **Achtung:** Der GymNet-Import kann vorhandene Formeln und Disziplinen mit
+   belegten IDs überschreiben. Vor Importen in eine bereits genutzte Datenbank
+   eine Sicherung erstellen. Veranstaltungen, die vor den GymNet-Voreinstellungen
+   importiert wurden, erhalten fehlende Gerätezuordnungen nicht automatisch und
+   müssen gegebenenfalls erneut importiert werden.
 
 Der Service erstellt bzw. aktualisiert das Schema beim Start mit `prisma db push`.
 Es gibt derzeit keine versionierten Prisma-Migrationen; Änderungen, die Datenverlust
