@@ -2,11 +2,13 @@ import express from 'express';
 import request from 'supertest';
 import { PrismaClient } from '@prisma/client';
 import teamMemberRoutes from '../../src/routes/teamMembers';
+import scoresRoutes from '../../src/routes/scores';
 import { TestUtils } from '../utils/testUtils';
 
 const app = express();
 app.use(express.json());
 app.use('/api/teams', teamMemberRoutes);
+app.use('/api/scores', scoresRoutes);
 
 describe('Team member registration', () => {
   let prisma: PrismaClient;
@@ -22,6 +24,78 @@ describe('Team member registration', () => {
   afterAll(async () => {
     await TestUtils.cleanup();
     await TestUtils.disconnect();
+  });
+
+  async function createScoringFixture() {
+    const event = await TestUtils.createTestEvent();
+    const competition = await TestUtils.createTestCompetition({ int_veranstaltungenid: event.int_veranstaltungenid });
+    const club = await prisma.tfx_vereine.findFirstOrThrow();
+    const discipline = await prisma.tfx_disziplinen.findFirstOrThrow();
+    const participant = await TestUtils.createTestParticipant({ clubId: club.int_vereineid });
+    const team = await prisma.tfx_mannschaften.create({
+      data: { int_wettkaempfeid: competition.int_wettkaempfeid, int_vereineid: club.int_vereineid }
+    });
+    TestUtils.trackCreated('teams', team.int_mannschaftenid);
+    await prisma.tfx_wettkaempfe_x_disziplinen.create({
+      data: {
+        int_wettkaempfeid: competition.int_wettkaempfeid,
+        int_disziplinenid: discipline.int_disziplinenid
+      }
+    });
+    await request(app).post(`/api/teams/${team.int_mannschaftenid}/members`)
+      .send({ participantId: participant.int_teilnehmerid }).expect(201);
+    const teamEvaluation = await prisma.tfx_wertungen.findFirstOrThrow({
+      where: { int_mannschaftenid: team.int_mannschaftenid, int_teilnehmerid: participant.int_teilnehmerid }
+    });
+    const individualEvaluation = await prisma.tfx_wertungen.create({
+      data: {
+        int_wettkaempfeid: competition.int_wettkaempfeid,
+        int_teilnehmerid: participant.int_teilnehmerid,
+        int_statusid: 1
+      }
+    });
+    return { competition, discipline, participant, teamEvaluation, individualEvaluation };
+  }
+
+  it('saves and updates a team member score without overwriting the individual evaluation', async () => {
+    const { competition, discipline, participant, teamEvaluation, individualEvaluation } = await createScoringFixture();
+    const data = {
+      competitionId: competition.int_wettkaempfeid,
+      participantId: participant.int_teilnehmerid,
+      disciplineId: discipline.int_disziplinenid
+    };
+
+    await request(app).post('/api/scores/save-value')
+      .send({ ...data, wertungenId: individualEvaluation.int_wertungenid, score: 9.5 }).expect(200);
+    await request(app).post('/api/scores/save-value')
+      .send({ ...data, wertungenId: teamEvaluation.int_wertungenid, score: 8.25 }).expect(200);
+    await request(app).post('/api/scores/save-value')
+      .send({ ...data, wertungenId: teamEvaluation.int_wertungenid, score: 0 }).expect(200);
+
+    const scores = await prisma.tfx_wertungen_details.findMany({
+      where: {
+        int_wertungenid: { in: [teamEvaluation.int_wertungenid, individualEvaluation.int_wertungenid] },
+        int_disziplinenid: discipline.int_disziplinenid
+      }
+    });
+    expect(scores).toHaveLength(2);
+    expect(scores.find(s => s.int_wertungenid === teamEvaluation.int_wertungenid)?.rel_leistung).toBe(0);
+    expect(scores.find(s => s.int_wertungenid === individualEvaluation.int_wertungenid)?.rel_leistung).toBeCloseTo(9.5);
+  });
+
+  it('rejects an ambiguous score save without changing either evaluation', async () => {
+    const { competition, discipline, participant, teamEvaluation, individualEvaluation } = await createScoringFixture();
+
+    await request(app).post('/api/scores/save-value').send({
+      competitionId: competition.int_wettkaempfeid,
+      participantId: participant.int_teilnehmerid,
+      disciplineId: discipline.int_disziplinenid,
+      score: 8.25
+    }).expect(409);
+
+    expect(await prisma.tfx_wertungen_details.count({
+      where: { int_wertungenid: { in: [teamEvaluation.int_wertungenid, individualEvaluation.int_wertungenid] } }
+    })).toBe(0);
   });
 
   it('creates a team-specific score in the event round without changing individual scores', async () => {

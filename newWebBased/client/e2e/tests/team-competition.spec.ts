@@ -19,6 +19,7 @@ import {
   setEventContext,
   apiGet,
   apiPost,
+  apiPut,
   TeamEventState,
 } from '../fixtures/test-state';
 import {
@@ -381,6 +382,53 @@ test.describe('Team Competition: Score Capture UI', () => {
     expect(parseFloat(value)).toBeCloseTo(TEAM_SCORES[0][0], 1);
   });
 
+  test('editing a team member score persists without changing another member', async ({ page, request }) => {
+    const participantId = state.participantIds[11];
+    const otherParticipantId = state.participantIds[10];
+    const disciplineId = state.disciplineIds[0];
+    const scoreSelector = `input[data-participant="${participantId}"][data-discipline="${disciplineId}"]`;
+    const otherScoreSelector = `input[data-participant="${otherParticipantId}"][data-discipline="${disciplineId}"]`;
+
+    await setEventContext(page, state.eventId, state.eventName);
+    await page.goto(
+      `/score-capture?eventId=${state.eventId}&competitionId=${state.competitionId}`,
+      { waitUntil: 'domcontentloaded' }
+    );
+    await selectSquadOption(page, 'RT');
+    await expect(page.locator(scoreSelector)).toBeVisible();
+    await expect.poll(async () => Number(await page.locator(otherScoreSelector).inputValue()))
+      .toBeCloseTo(TEAM_SCORES[10][0], 2);
+
+    try {
+      await page.locator(scoreSelector).fill('8.88');
+      await page.locator(scoreSelector).blur();
+      await expect.poll(async () => {
+        const response = await apiGet(request, `/scores?competitionId=${state.competitionId}&limit=1000`);
+        expect(response.status).toBe(200);
+        const score = response.body.results.find(
+          (entry: { participantId: number; disciplineId: number }) =>
+            entry.participantId === participantId && entry.disciplineId === disciplineId
+        );
+        return score?.score;
+      }).toBeCloseTo(8.88, 2);
+
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await selectSquadOption(page, 'RT');
+      await expect.poll(async () => Number(await page.locator(scoreSelector).inputValue()))
+        .toBeCloseTo(8.88, 2);
+      await expect.poll(async () => Number(await page.locator(otherScoreSelector).inputValue()))
+        .toBeCloseTo(TEAM_SCORES[10][0], 2);
+    } finally {
+      const restored = await apiPost(request, '/scores/save-value', {
+        competitionId: state.competitionId,
+        participantId,
+        disciplineId,
+        score: TEAM_SCORES[11][0],
+      });
+      expect(restored.status).toBeLessThan(300);
+    }
+  });
+
   test('discipline column headers are visible', async ({ page }) => {
     await setEventContext(page, state.eventId, state.eventName);
     await page.goto(
@@ -511,6 +559,99 @@ test.describe('Team Competition: Team Rankings API', () => {
       .reduce((sum: number, r: any) => sum + (r.score || 0), 0);
     expect(teamGammaTotal).toBeCloseTo(TEAM_GAMMA_TOTAL, 1);
   });
+
+  });
+
+  test.describe('Team Competition: Team Results', () => {
+    async function withCountingScores(
+      request: import('@playwright/test').APIRequestContext,
+      count: number,
+      check: () => Promise<void>,
+    ) {
+      const competition = await apiGet(request, `/competitions/${state.competitionId}`);
+      expect(competition.status).toBe(200);
+      const originalCount = competition.body.evaluations;
+      expect(typeof originalCount).toBe('number');
+
+      try {
+        const update = await apiPut(request, `/competitions/${state.competitionId}`, { evaluations: count });
+        expect(update.status).toBe(200);
+        await check();
+      } finally {
+        const restore = await apiPut(request, `/competitions/${state.competitionId}`, { evaluations: originalCount });
+        expect(restore.status).toBe(200);
+      }
+    }
+
+    async function expectTeamRanking(
+      page: import('@playwright/test').Page,
+      totals: [string, string, string],
+      individualWinner = 'AlphaAUI',
+    ) {
+      await setEventContext(page, state.eventId, state.eventName);
+      await page.goto(`/results?eventId=${state.eventId}`, { waitUntil: 'domcontentloaded' });
+
+      const section = page.locator(`h3:has-text("${state.competitionName}")`).locator('xpath=../..');
+      const teamTable = section.locator('table')
+        .filter({ hasText: 'TC TeamAlpha' })
+        .filter({ hasText: totals[0] });
+      await expect(teamTable).toHaveCount(1, { timeout: 10_000 });
+
+      const teamRows = teamTable.locator('tbody tr');
+      await expect(teamRows).toHaveCount(3);
+      for (const [index, club] of ['TC TeamAlpha', 'TC TeamBeta', 'TC TeamGamma'].entries()) {
+        await expect(teamRows.nth(index)).toContainText(club);
+        await expect(teamRows.nth(index)).toContainText(totals[index]);
+        await expect(teamRows.nth(index).locator('td').first())
+          .toContainText(new RegExp(`${index + 1}|${['🥇', '🥈', '🥉'][index]}`));
+      }
+
+      const individualTable = section.locator('table').filter({ hasText: 'AlphaAUI' });
+      await expect(individualTable).toHaveCount(1);
+      await expect(individualTable.locator('tbody tr')).toHaveCount(12);
+      await expect(individualTable.locator('tbody tr').first()).toContainText(individualWinner);
+    }
+
+    test('ranks teams by the best three scores on each apparatus, separately from individuals', async ({ page, request }) => {
+      await withCountingScores(request, 3, async () => {
+        await expectTeamRanking(page, ['107.50', '103.50', '90.75']);
+      });
+    });
+
+    test('counts every member when four scores per apparatus are configured', async ({ page, request }) => {
+      await withCountingScores(request, 4, async () => {
+        await expectTeamRanking(page, ['140.00', '134.25', '117.00']);
+      });
+    });
+
+    test('updates team totals after correcting a member score', async ({ page, request }) => {
+      const participantId = state.participantIds[0];
+      const disciplineId = state.disciplineIds[0];
+
+      await withCountingScores(request, 3, async () => {
+        try {
+          const update = await apiPost(request, '/scores/save-value', {
+            competitionId: state.competitionId,
+            participantId,
+            disciplineId,
+            score: 1,
+          });
+          expect(update.status).toBeLessThan(300);
+          await expectTeamRanking(page, ['106.00', '103.50', '90.75'], 'BetaAUI');
+        } finally {
+          const restore = await apiPost(request, '/scores/save-value', {
+            competitionId: state.competitionId,
+            participantId,
+            disciplineId,
+            score: TEAM_SCORES[0][0],
+          });
+          expect(restore.status).toBeLessThan(300);
+        }
+      });
+    });
+  });
+
+  test.describe('Team Competition: Team Rankings API', () => {
 
   test('team ranking: Alpha > Beta > Gamma', async ({ request }) => {
     const res = await apiGet(request, `/scores?competitionId=${state.competitionId}&limit=1000`);
