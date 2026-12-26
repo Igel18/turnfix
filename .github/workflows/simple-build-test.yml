@@ -24,10 +24,10 @@ jobs:
 
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
 
     - name: Use Node.js 20.x
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@v7
       with:
         node-version: 20.x
 
@@ -44,29 +44,22 @@ jobs:
       run: |
         cd newWebBased
         echo "Installing root dependencies..."
-        npm install
+        npm ci
+
+        echo "Building shared package..."
+        cd shared
+        npm ci
+        npm run build
         
         echo "Installing server dependencies..."
-        cd server
-        npm install
+        cd ../server
+        npm ci
         
         echo "Checking for Prisma..."
         ls -la node_modules/.bin/ | grep prisma || echo "Prisma not found in node_modules/.bin"
         
         echo "Checking package.json for Prisma..."
         grep -i prisma package.json || echo "Prisma not found in package.json"
-
-    - name: Manual Prisma installation
-      run: |
-        cd newWebBased/server
-        echo "Manually installing Prisma..."
-        npm install prisma @prisma/client
-        
-        echo "Checking installation..."
-        ls -la node_modules/.bin/ | grep prisma
-        
-        echo "Testing Prisma command..."
-        ./node_modules/.bin/prisma --version
 
     - name: Generate Prisma client
       run: |

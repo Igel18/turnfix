@@ -42,23 +42,23 @@ jobs:
 
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
 
     - name: Use Node.js 20.x
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@v7
       with:
         node-version: 20.x
 
     - name: Install dependencies
       run: |
-        cd newWebBased/server
-        npm install
+        cd newWebBased/shared
+        npm ci && npm run build
+        cd ../server
+        npm ci
 
     - name: Generate Prisma client
       run: |
         cd newWebBased/server
-        # Ensure Prisma dependencies are installed
-        npm list @prisma/client || npm install @prisma/client prisma
         npx prisma --version
         npx prisma generate
 
