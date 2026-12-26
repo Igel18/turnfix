@@ -29,7 +29,6 @@ describe('Squad Helpers — Available Participant Filtering', () => {
       [undefined, true],
       ['', true],
       ['  ', true],
-      ['Unassigned', true],
     ])('returns true for unassigned value: %p', (value, expected) => {
       expect(isUnassignedSquadValue(value as any)).toBe(expected);
     });
@@ -39,6 +38,7 @@ describe('Squad Helpers — Available Participant Filtering', () => {
       ['wRot', false],
       ['mGrün', false],
       ['Squad1', false],
+      ['Unassigned', false],
       ['A', false],
     ])('returns false for assigned value: %p', (value, expected) => {
       expect(isUnassignedSquadValue(value)).toBe(expected);
@@ -58,8 +58,8 @@ describe('Squad Helpers — Available Participant Filtering', () => {
         expect(isParticipantAvailable([''])).toBe(true);
       });
 
-      it('returns true when squad is "Unassigned"', () => {
-        expect(isParticipantAvailable(['Unassigned'])).toBe(true);
+      it('treats "Unassigned" as a squad name', () => {
+        expect(isParticipantAvailable(['Unassigned'])).toBe(false);
       });
 
       it('returns false when squad is a real name', () => {
@@ -92,7 +92,7 @@ describe('Squad Helpers — Available Participant Filtering', () => {
       });
 
       it('returns true when ALL competitions are unassigned (null/empty mix)', () => {
-        expect(isParticipantAvailable([null, '', 'Unassigned'])).toBe(true);
+        expect(isParticipantAvailable([null, '', '  '])).toBe(true);
       });
 
       it('returns true when no competition rows at all', () => {

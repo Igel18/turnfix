@@ -65,13 +65,13 @@ try {
   if ($invocation -notmatch 'node_modules\\prisma\\build\\index.js') {
     throw "Node invocation does not include Prisma JS CLI path: $invocation"
   }
-  if ($invocation -notmatch 'db push') {
-    throw "Unexpected Node invocation (db push missing): $invocation"
+  if ($invocation -notmatch 'migrate deploy') {
+    throw "Unexpected Node invocation (migrate deploy missing): $invocation"
   }
-  if ($invocation -notmatch '--accept-data-loss') {
-    throw "Node invocation missing --accept-data-loss: $invocation"
+  if ($invocation -match '--accept-data-loss|db push') {
+    throw "Unexpected destructive schema push: $invocation"
   }
-  if ($invocation.IndexOf('pre-upgrade-backup.js') -lt 0 -or $invocation.IndexOf('pre-upgrade-backup.js') -gt $invocation.IndexOf('db push')) {
+  if ($invocation.IndexOf('pre-upgrade-backup.js') -lt 0 -or $invocation.IndexOf('pre-upgrade-backup.js') -gt $invocation.IndexOf('migrate deploy')) {
     throw "Existing database was not backed up before Prisma: $invocation"
   }
   if (Test-Path $prismaCmdLogFile) {
@@ -86,7 +86,7 @@ try {
   if ($LASTEXITCODE -eq 0) {
     throw 'Expected a failed backup to stop database setup.'
   }
-  if ((Get-Content $nodeLogFile -Raw) -match 'db push') {
+  if ((Get-Content $nodeLogFile -Raw) -match 'migrate deploy') {
     throw 'Prisma ran after the backup failed.'
   }
   Remove-Item Env:TURNFIX_TEST_BACKUP_FAIL
@@ -97,7 +97,7 @@ try {
   Set-Content -LiteralPath $skippedResultFile -Value 'old backup'
   & $scriptUnderTest -InstallDir $installDir -NodePath (Join-Path $fakeBin 'node.cmd') -DbName 'turnfix_test' -DbPassword 'secret' -SkipBackup -BackupResultFile $skippedResultFile
   $skippedBackupInvocation = Get-Content $nodeLogFile -Raw
-  if ($skippedBackupInvocation -match 'pre-upgrade-backup.js' -or $skippedBackupInvocation -notmatch 'db push') {
+  if ($skippedBackupInvocation -match 'pre-upgrade-backup.js' -or $skippedBackupInvocation -notmatch 'migrate deploy') {
     throw "Opting out should skip backup but still initialize the database: $skippedBackupInvocation"
   }
   if (Test-Path $skippedResultFile) {
@@ -109,7 +109,7 @@ try {
   $env:TURNFIX_TEST_NEW_DB = '1'
   & $scriptUnderTest -InstallDir $installDir -NodePath (Join-Path $fakeBin 'node.cmd') -DbName 'turnfix_test' -DbPassword 'secret'
   $newDatabaseInvocation = Get-Content $nodeLogFile -Raw
-  if ($newDatabaseInvocation -match 'pre-upgrade-backup.js' -or $newDatabaseInvocation -notmatch 'db push') {
+  if ($newDatabaseInvocation -match 'pre-upgrade-backup.js' -or $newDatabaseInvocation -notmatch 'migrate deploy') {
     throw "New database should be initialized without a backup: $newDatabaseInvocation"
   }
   Remove-Item Env:TURNFIX_TEST_NEW_DB

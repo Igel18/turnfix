@@ -34,6 +34,10 @@ export interface Squad {
   name: string;
   eventId: number;
   participantCount: number;
+  number?: number | null;
+  areaId?: number | null;
+  backgroundColor?: string | null;
+  textColor?: string | null;
   competitions: { id: number; name: string; number: string }[];
   participants: Participant[];
   isVirtual?: boolean;

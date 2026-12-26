@@ -8,6 +8,7 @@ const zod_1 = require("zod");
 const prisma_1 = __importDefault(require("../lib/prisma"));
 const teamMembers_1 = __importDefault(require("./teamMembers"));
 const teamLock_1 = require("../utils/teamLock");
+const teamSquadAssignment_1 = require("../utils/teamSquadAssignment");
 const router = (0, express_1.Router)();
 // Mount team members sub-router
 router.use('/', teamMembers_1.default);
@@ -16,7 +17,7 @@ const createTeamSchema = zod_1.z.object({
     clubId: zod_1.z.number().int().positive(),
     competitionId: zod_1.z.number().int().positive(),
     number: zod_1.z.number().int().positive().optional().default(1),
-    riege: zod_1.z.string().max(5).nullable().optional(),
+    riege: zod_1.z.string().max(100).nullable().optional(),
     startNumber: zod_1.z.number().int().positive().nullable().optional(),
 });
 const updateTeamSchema = createTeamSchema.partial().extend({
@@ -361,10 +362,7 @@ router.put('/:id', async (req, res) => {
                 }
             });
             if (validatedData.riege !== undefined) {
-                await tx.tfx_wertungen.updateMany({
-                    where: { int_mannschaftenid: id },
-                    data: { var_riege: validatedData.riege }
-                });
+                await (0, teamSquadAssignment_1.synchronizeTeamSquadScores)(tx, id, validatedData.riege);
             }
             return updated;
         });

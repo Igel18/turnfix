@@ -19,6 +19,7 @@ model tfx_bereiche {
   var_name        String?           @db.VarChar(150)
   bol_maennlich   Boolean?          @default(true)
   bol_weiblich    Boolean?          @default(true)
+  tfx_riegen      tfx_riegen[]
   tfx_wettkaempfe tfx_wettkaempfe[]
 }
 
@@ -186,7 +187,7 @@ model tfx_mannschaften {
   int_wettkaempfeid    Int
   int_vereineid        Int
   int_nummer           Int?                   @default(1) @db.SmallInt
-  var_riege            String?                @default(dbgenerated("1")) @db.VarChar(5)
+  var_riege            String?                @default(dbgenerated("1")) @db.VarChar(100)
   int_startnummer      Int?
   tfx_man_x_man_ab     tfx_man_x_man_ab[]
   tfx_man_x_teilnehmer tfx_man_x_teilnehmer[]
@@ -226,12 +227,26 @@ model tfx_quali_leistungen {
   tfx_wertungen          tfx_wertungen   @relation(fields: [int_wertungenid], references: [int_wertungenid], onDelete: Cascade, onUpdate: Restrict, map: "int_wertungenid")
 }
 
+model tfx_riegen {
+  int_riegenid         Int                @id @default(autoincrement())
+  int_veranstaltungenid Int
+  var_name             String             @db.VarChar(100)
+  int_nummer           Int?
+  int_bereicheid       Int?
+  var_hintergrundfarbe String?            @db.VarChar(7)
+  var_schriftfarbe     String?            @db.VarChar(7)
+  tfx_veranstaltungen  tfx_veranstaltungen @relation(fields: [int_veranstaltungenid], references: [int_veranstaltungenid], onDelete: Cascade)
+  tfx_bereiche         tfx_bereiche?       @relation(fields: [int_bereicheid], references: [int_bereicheid], onDelete: Restrict)
+
+  @@unique([int_veranstaltungenid, var_name])
+}
+
 model tfx_riegen_x_disziplinen {
   int_riegen_x_disziplinenid Int                 @id(map: "pky_riegen_x_disziplinenid") @default(autoincrement())
   int_veranstaltungenid      Int
   int_disziplinenid          Int
   int_statusid               Int
-  var_riege                  String?             @db.VarChar(5)
+  var_riege                  String?             @db.VarChar(100)
   int_runde                  Int?                @db.SmallInt
   bol_erstes_geraet          Boolean?            @default(false)
   tfx_disziplinen            tfx_disziplinen     @relation(fields: [int_disziplinenid], references: [int_disziplinenid], onUpdate: Restrict, map: "fky_disziplinenid")
@@ -310,6 +325,7 @@ model tfx_veranstaltungen {
   txt_siegerauszeichnung                                             String?
   txt_kampfrichter                                                   String?
   txt_hinweise                                                       String?
+  tfx_riegen                                                         tfx_riegen[]
   tfx_riegen_x_disziplinen                                           tfx_riegen_x_disziplinen[]
   tfx_personen_tfx_veranstaltungen_int_ansprechpartnerTotfx_personen tfx_personen?              @relation("tfx_veranstaltungen_int_ansprechpartnerTotfx_personen", fields: [int_ansprechpartner], references: [int_personenid], onDelete: Restrict, onUpdate: Restrict, map: "fky_ansprechpartner")
   tfx_veranstaltungen                                                tfx_veranstaltungen?       @relation("tfx_veranstaltungenTotfx_veranstaltungen", fields: [int_hauptwettkampf], references: [int_veranstaltungenid], onDelete: Restrict, onUpdate: Restrict, map: "fky_hauptwettkampf")
@@ -353,7 +369,7 @@ model tfx_wertungen {
   int_startnummer             Int?
   bol_ak                      Boolean?                      @default(false)
   bol_startet_nicht           Boolean?                      @default(false)
-  var_riege                   String?                       @db.VarChar(5)
+  var_riege                   String?                       @db.VarChar(100)
   var_comment                 String?                       @db.VarChar(150)
   tfx_jury_results            tfx_jury_results[]
   tfx_quali_leistungen        tfx_quali_leistungen[]

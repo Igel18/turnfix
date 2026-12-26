@@ -3,7 +3,7 @@
  * 
  * Extracted from routes/configuration.ts for Separation of Concerns.
  * Handles database lifecycle endpoints: test connection, create database,
- * create schema (Prisma db push), and full initialization.
+ * create schema using Prisma migrations, and full initialization.
  */
 
 import express from 'express';
@@ -261,15 +261,14 @@ router.post('/create-database', async (req, res) => {
   }
 });
 
-// POST /api/configuration/create-schema - Datenbankschema direkt aus schema.prisma generieren
+// POST /api/configuration/create-schema - versionierte Datenbankmigrationen ausführen
 router.post('/create-schema', async (req, res) => {
   try {
-    console.log('[Configuration] Starting database schema creation from schema.prisma...');
+    console.log('[Configuration] Starting database migrations...');
     
     // Check if custom database config provided (from wizard)
     const dbConfig = req.body.dbConfig;
     
-    // Use Prisma's db push which generates all tables directly from schema.prisma
     try {
       // Build environment with custom DATABASE_URL if provided
       const env = { ...process.env };
@@ -282,41 +281,29 @@ router.post('/create-schema', async (req, res) => {
         }
       }
       
-      // Run Prisma db push to create schema directly from schema.prisma.
+      // Run versioned migrations, including data migrations.
       // Execute Prisma via explicit node executable to avoid PATH issues.
       // Use serverRoot as cwd so Prisma finds prisma/schema.prisma.
       const schemaPath = path.join(serverRoot, 'prisma', 'schema.prisma');
       const nodeExecutable = process.execPath;
       const prismaCliPath = path.join(serverRoot, 'node_modules', 'prisma', 'build', 'index.js');
-      const output = execSync(`"${nodeExecutable}" "${prismaCliPath}" db push --schema="${schemaPath}"`, {
+      const output = execSync(`"${nodeExecutable}" "${prismaCliPath}" migrate deploy --schema="${schemaPath}"`, {
         cwd: serverRoot,
         encoding: 'utf-8',
         env
       });
       
-      console.log('[Configuration] Database schema created successfully from schema.prisma');
+      console.log('[Configuration] Database migrations completed successfully');
       if (process.env.DEBUG === 'true') {
-        console.log('[DEBUG] Schema push output:', output);
+        console.log('[DEBUG] Migration output:', output);
       }
       
       res.json({
         success: true,
         message: 'Database schema created successfully',
-        details: 'All tables and relationships initialized from schema.prisma'
+        details: 'Versioned database migrations applied'
       });
     } catch (execError: any) {
-      const errorOutput = execError.stderr || execError.stdout || execError.message;
-      
-      // Check if schema already exists
-      if (errorOutput && (errorOutput.includes('already exists') || errorOutput.includes('Your database is now in sync'))) {
-        console.log('[Configuration] Schema already exists - database is in sync');
-        return res.json({
-          success: true,
-          message: 'Database schema already exists',
-          details: 'All tables are already present in database'
-        });
-      }
-      
       throw execError;
     }
   } catch (error: any) {

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { authenticateToken, AuthRequest } from '../middleware/authBypass';
 import prisma from '../lib/prisma';
-import mutationsRouter, { virtualSquads } from './squadManagementMutations';
+import mutationsRouter from './squadManagementMutations';
 import autoAssignRouter from './squadAutoAssign';
 import { buildAvailableParticipantsWhereClause } from '../utils/squadHelpers';
 
@@ -236,41 +236,48 @@ router.get('/', authenticateToken, async (req: AuthRequest, res) => {
       }
     }
 
-    // Add virtual squads for this event (created but with no participants)
-    const virtualSquadsForEvent = Array.from(virtualSquads.values())
-      .filter(vs => vs.eventId === parseInt(eventId))
-      .filter(vs => !squads.some(s => s.name === vs.name)) // Don't add if already exists with participants
-      .map(vs => ({
-        id: vs.name,
-        name: vs.name,
-        eventId: vs.eventId,
-        participantCount: 0,
-        competitions: [],
-        participants: [],
-        isVirtual: true,
-        createdAt: vs.createdAt,
-        hints: {
-          storage: 'Stored in memory only',
-          status: 'Virtual squad - assign participants to save to database',
-          warning: 'Will be lost on server restart if no participants assigned'
-        }
-      }));
+    const storedSquads = await prisma.tfx_riegen.findMany({
+      where: { int_veranstaltungenid: Number(eventId) },
+      orderBy: { var_name: 'asc' }
+    });
+    const storedByName = new Map(storedSquads.map(squad => [squad.var_name, squad]));
+    const allSquads = squads.map(squad => {
+      const stored = storedByName.get(squad.name);
+      return {
+        ...squad,
+        number: stored?.int_nummer ?? null,
+        areaId: stored?.int_bereicheid ?? null,
+        backgroundColor: stored?.var_hintergrundfarbe ?? null,
+        textColor: stored?.var_schriftfarbe ?? null
+      };
+    });
+    for (const stored of storedSquads) {
+      if (!allSquads.some(squad => squad.name === stored.var_name)) {
+        allSquads.push({
+          id: stored.var_name,
+          name: stored.var_name,
+          eventId: stored.int_veranstaltungenid,
+          participant_count: 0,
+          participantCount: 0,
+          competitions: [],
+          participants: [],
+          isVirtual: false,
+          number: stored.int_nummer,
+          areaId: stored.int_bereicheid,
+          backgroundColor: stored.var_hintergrundfarbe,
+          textColor: stored.var_schriftfarbe
+        });
+      }
+    }
 
-    const allSquads = [...squads, ...virtualSquadsForEvent];
-
-    console.log(`Returning ${allSquads.length} squads for event ${eventId} (${squads.length} with participants, ${virtualSquadsForEvent.length} virtual)`);
+    console.log(`Returning ${allSquads.length} squads for event ${eventId}`);
 
     res.json({
       squads: allSquads,
       eventId: parseInt(eventId),
       totalSquads: allSquads.length,
-      databaseSquads: squads.length,
-      virtualSquads: virtualSquadsForEvent.length,
-      hints: {
-        virtual: 'Virtual squads are temporarily stored in memory',
-        database: 'Database squads are permanently stored and have participants',
-        action: 'Assign participants to virtual squads to save them permanently'
-      }
+      databaseSquads: allSquads.length,
+      virtualSquads: 0
     });
 
   } catch (error) {

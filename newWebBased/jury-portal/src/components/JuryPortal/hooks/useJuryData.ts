@@ -160,6 +160,8 @@ export function useJuryData(): UseJuryDataReturn {
           .map((squad: any) => ({
             id: squad.id,
             name: squad.name,
+            backgroundColor: squad.backgroundColor,
+            textColor: squad.textColor,
             participants: squad.participants || []
           }));
 

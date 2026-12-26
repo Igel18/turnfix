@@ -55,7 +55,14 @@ export function useSquadWizard({
 
   // Step 1: squad name
   const [squadName, setSquadName] = useState('');
-  const nameValid = squadName.trim().length > 0 && squadName.trim().length <= 5;
+  const nameValid = squadName.trim().length > 0 && squadName.trim().length <= 100;
+  const [number, setNumber] = useState('');
+  const [areaId, setAreaId] = useState('');
+  const [backgroundColor, setBackgroundColor] = useState<string | null>(null);
+  const [textColor, setTextColor] = useState<string | null>(null);
+  const [areas, setAreas] = useState<{ int_bereicheid: number; var_name: string | null }[]>([]);
+  const [areasError, setAreasError] = useState(false);
+  const numberValid = number === '' || (/^\d+$/.test(number) && Number.isSafeInteger(Number(number)) && Number(number) <= 2147483647);
 
   // Step 2: participant selection
   const [allParticipants, setAllParticipants] = useState<Participant[]>([]);
@@ -78,6 +85,20 @@ export function useSquadWizard({
     if (!isOpen) return;
     setStep('name');
     setSquadName(mode === 'edit' && squad ? squad.name : '');
+    setNumber(mode === 'edit' && squad?.number != null ? String(squad.number) : '');
+    setAreaId(mode === 'edit' && squad?.areaId != null ? String(squad.areaId) : '');
+    setBackgroundColor(mode === 'edit' ? squad?.backgroundColor ?? null : null);
+    setTextColor(mode === 'edit' ? squad?.textColor ?? null : null);
+    setAreasError(false);
+    apiGet('/areas?limit=1000')
+      .then(data => {
+        if (!Array.isArray(data.areas)) throw new Error('Invalid areas response');
+        setAreas(data.areas);
+      })
+      .catch(error => {
+        console.error('useSquadWizard: error loading areas', error);
+        setAreasError(true);
+      });
     setFilters({ searchTerm: '', club: '', competition: '', birthYear: '', gender: '' });
     setSelectedIds(new Set());
     setAllParticipants([]);
@@ -212,9 +233,15 @@ export function useSquadWizard({
     try {
       const trimmedName = squadName.trim();
       const eventIdInt = parseInt(eventId);
+      const properties = {
+        number: number === '' ? null : Number(number),
+        areaId: areaId === '' ? null : Number(areaId),
+        backgroundColor,
+        textColor,
+      };
 
       if (mode === 'create') {
-        await apiPost('/squad-management/create', { eventId: eventIdInt, name: trimmedName });
+        await apiPost('/squad-management/create', { eventId: eventIdInt, name: trimmedName, ...properties });
         for (const participantId of selectedIds) {
           await apiPost('/squad-management/assign', {
             participantId,
@@ -223,13 +250,12 @@ export function useSquadWizard({
           });
         }
       } else if (mode === 'edit' && squad) {
-        if (trimmedName !== squad.name) {
-          await apiPut('/squad-management/update', {
-            eventId: eventIdInt,
-            oldSquadName: squad.name,
-            newSquadName: trimmedName,
-          });
-        }
+        await apiPut('/squad-management/update', {
+          eventId: eventIdInt,
+          oldSquadName: squad.name,
+          newSquadName: trimmedName,
+          ...properties,
+        });
         const previousIds = new Set(squad.participants.filter((p) => !p.teamOnly).map((p) => p.id));
         for (const id of [...selectedIds].filter((id) => !previousIds.has(id))) {
           await apiPost('/squad-management/assign', {
@@ -276,7 +302,17 @@ export function useSquadWizard({
     // step 1
     squadName,
     setSquadName,
-    nameValid,
+    nameValid: nameValid && numberValid && !areasError,
+    number,
+    setNumber,
+    areaId,
+    setAreaId,
+    areas,
+    areasError,
+    backgroundColor,
+    setBackgroundColor,
+    textColor,
+    setTextColor,
     // step 2
     allParticipants,
     selectedIds,

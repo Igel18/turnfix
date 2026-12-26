@@ -166,15 +166,15 @@ if (-not $SkipDatabase) {
         
         Write-Host "Generating Prisma client..." -ForegroundColor Cyan
         npx prisma generate
+        if ($LASTEXITCODE -ne 0) { throw 'Prisma client generation failed.' }
         
         Write-Host "Running database migrations..." -ForegroundColor Cyan
-        npx prisma db push
+        npx prisma migrate deploy
         
         if ($LASTEXITCODE -eq 0) {
             Write-Host "Database schema created successfully!" -ForegroundColor Green
         } else {
-            Write-Host "WARNING: Database schema setup may have failed!" -ForegroundColor Yellow
-            Write-Host "Please check your database connection and try again" -ForegroundColor Yellow
+            throw 'Database migrations failed. Check the database connection and migration history.'
         }
         
         Pop-Location

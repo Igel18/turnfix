@@ -29,11 +29,14 @@ HTTPS-Adresse. Es ist kein Windows-Installer erforderlich.
    importiert wurden, erhalten fehlende Gerätezuordnungen nicht automatisch und
    müssen gegebenenfalls erneut importiert werden.
 
-Der Service erstellt bzw. aktualisiert das Schema beim Start mit `prisma db push`.
-Es gibt derzeit keine versionierten Prisma-Migrationen; Änderungen, die Datenverlust
-erfordern, werden nicht automatisch akzeptiert und verhindern den Start. Für
-Schemaänderungen ist deshalb eine bewusste Migration erforderlich. Bei einem
-Fehler die Deploy-Logs in Render prüfen.
+Der Service führt beim Start `prisma migrate deploy` aus. Eine neue Datenbank
+erhält so Schema und Datenmigrationen. Eine bestehende Datenbank ohne
+Migrationshistorie muss **vor dem Deploy** nach Sicherung und Schemaabgleich
+einmalig in die Migrationshistorie übernommen werden; andernfalls schlägt der
+Start absichtlich fehl. Das Vorgehen beschreibt
+[Datenbanksicherung beim Setup](../documentation/newWebbased/setup-datenbanksicherung.md).
+`prisma db push` darf hierfür nicht verwendet werden. Bei einem Fehler die
+Deploy-Logs in Render prüfen.
 
 ## Wichtige Einschränkungen
 

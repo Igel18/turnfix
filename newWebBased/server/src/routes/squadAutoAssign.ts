@@ -5,7 +5,7 @@
  * Considers: gender separation, club grouping, age categories, squad size limits,
  * and break/pause support.
  * 
- * Squad naming: gender prefix + color abbreviation (max 5 chars for DB VarChar(5))
+ * Squad naming: gender prefix + color abbreviation.
  * Examples: "wGlb" (weiblich gelb), "mRot" (männlich rot), "gBlau" (gemischt blau)
  */
 
@@ -64,7 +64,7 @@ const autoAssignSchema = z.object({
 const applyProposalSchema = z.object({
   eventId: z.number().int().positive(),
   squads: z.array(z.object({
-    name: z.string().min(1).max(5),
+    name: z.string().min(1).max(100),
     participantIds: z.array(z.number().int().positive()),
   })),
   clearExisting: z.boolean().default(true),
@@ -139,6 +139,12 @@ async function fetchExistingSquadAssignments(eventId: number): Promise<{
     if (!existingSquads.has(squadName)) existingSquads.set(squadName, new Set());
     existingSquads.get(squadName)!.add(participantId);
   }
+
+  const storedSquads = await prisma.tfx_riegen.findMany({
+    where: { int_veranstaltungenid: eventId },
+    select: { var_name: true }
+  });
+  for (const squad of storedSquads) existingSquadNames.add(squad.var_name);
 
   return { existingSquads, assignedParticipantIds, existingSquadNames };
 }
@@ -491,7 +497,7 @@ router.post('/auto-assign/generate', authenticateToken, async (req: AuthRequest,
       const existing = await fetchExistingSquadAssignments(options.eventId);
       existingSquadNames = existing.existingSquadNames;
       assignedParticipantIds = existing.assignedParticipantIds;
-      existingSquadCount = existing.existingSquads.size;
+      existingSquadCount = existing.existingSquadNames.size;
       existingAssignedCount = existing.assignedParticipantIds.size;
       console.log(`📋 Keep existing: ${existingSquadCount} squads, ${existingAssignedCount} assigned participants`);
     }
@@ -562,9 +568,9 @@ router.post('/auto-assign/apply', authenticateToken, async (req: AuthRequest, re
 
     console.log(`🚀 Auto-assign: Applying proposal with ${squads.length} squads for event ${eventId} (clearExisting=${clearExisting})`);
 
-    // Step 1: Optionally clear all existing squad assignments for this event
-    if (clearExisting) {
-      await prisma.$queryRawUnsafe(`
+    const totalAssigned = await prisma.$transaction(async tx => {
+      if (clearExisting) {
+        await tx.$executeRawUnsafe(`
         UPDATE tfx_wertungen
         SET var_riege = NULL
         WHERE int_mannschaftenid IS NULL AND int_wettkaempfeid IN (
@@ -572,17 +578,19 @@ router.post('/auto-assign/apply', authenticateToken, async (req: AuthRequest, re
           FROM tfx_wettkaempfe
           WHERE int_veranstaltungenid = $1
         )
-      `, eventId);
-      console.log(`  Cleared all existing squad assignments for event ${eventId}`);
-    }
+        `, eventId);
+      }
 
-    // Step 2: Assign participants to their new squads
-    let totalAssigned = 0;
-    for (const squad of squads) {
-      if (squad.participantIds.length === 0) continue; // Skip break squads
-
-      for (const participantId of squad.participantIds) {
-        await prisma.$queryRawUnsafe(`
+      let assigned = 0;
+      for (const squad of squads) {
+        if (squad.participantIds.length === 0) continue;
+        await tx.tfx_riegen.upsert({
+          where: { int_veranstaltungenid_var_name: { int_veranstaltungenid: eventId, var_name: squad.name } },
+          create: { int_veranstaltungenid: eventId, var_name: squad.name },
+          update: {}
+        });
+        for (const participantId of squad.participantIds) {
+          await tx.$executeRawUnsafe(`
           UPDATE tfx_wertungen
           SET var_riege = $3
           WHERE int_teilnehmerid = $1
@@ -592,10 +600,12 @@ router.post('/auto-assign/apply', authenticateToken, async (req: AuthRequest, re
               FROM tfx_wettkaempfe
               WHERE int_veranstaltungenid = $2
             )
-        `, participantId, eventId, squad.name);
-        totalAssigned++;
+          `, participantId, eventId, squad.name);
+          assigned++;
+        }
       }
-    }
+      return assigned;
+    });
 
     console.log(`✅ Auto-assign: Applied ${squads.length} squads, assigned ${totalAssigned} participants`);
 

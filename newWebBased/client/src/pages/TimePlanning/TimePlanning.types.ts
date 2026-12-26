@@ -94,6 +94,7 @@ export interface MatrixData {
   assignments: MatrixAssignment[]
   squadRoundAssignments?: MatrixSquadRoundAssignment[]
   squads: string[]
+  squadStyles?: { name: string; backgroundColor: string | null; textColor: string | null }[]
   sessionDisciplineIds?: Record<string, number[]>
   sessionLaneDisciplineIds?: Record<string, Record<string, number[]>>
   maxRound: number

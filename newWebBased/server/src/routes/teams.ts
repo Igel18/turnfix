@@ -15,7 +15,7 @@ const createTeamSchema = z.object({
   clubId: z.number().int().positive(),
   competitionId: z.number().int().positive(),
   number: z.number().int().positive().optional().default(1),
-  riege: z.string().max(5).nullable().optional(),
+  riege: z.string().max(100).nullable().optional(),
   startNumber: z.number().int().positive().nullable().optional(),
 });
 

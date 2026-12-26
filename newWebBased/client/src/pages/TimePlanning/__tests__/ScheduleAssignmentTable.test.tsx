@@ -19,6 +19,40 @@ const matrixData = {
 } as unknown as MatrixData
 
 describe('ScheduleAssignmentTable grouped layout', () => {
+  it('shows squad colors without hiding conflict warnings', () => {
+    const column = { kind: 'discipline' as const, id: 1, name: 'Boden', shortName: 'BO' }
+    const props = {
+      matrixData: {
+        ...matrixData,
+        squadStyles: [{ name: 'Riege A', backgroundColor: '#123456', textColor: '#ffffff' }],
+      },
+      localColumns: [column],
+      activeColumns: [column],
+      roundRows: [{ round: 1, roundTime: '09:00', sessionInfo: null }],
+      selectedSession: null,
+      squadNames: ['Riege A'],
+      dragColKey: null,
+      dragOverColKey: null,
+      onColumnDragStart: vi.fn(),
+      onColumnDragOver: vi.fn(),
+      onColumnDrop: vi.fn(),
+      onColumnDragEnd: vi.fn(),
+      getLaneLabel: () => null,
+      isDisciplineRemovable: () => false,
+      onRemoveDiscipline: vi.fn(),
+      onRemovePause: vi.fn(),
+      savingCell: null,
+      getCellValue: () => 'Riege A',
+      onCellChange: vi.fn(),
+    }
+    const { rerender } = render(<ScheduleAssignmentTable {...props} conflictCells={new Set()} />)
+    expect(screen.getByRole('combobox')).toHaveStyle({ backgroundColor: '#123456', color: '#ffffff' })
+
+    rerender(<ScheduleAssignmentTable {...props} conflictCells={new Set(['1_1'])} />)
+    expect(screen.getByRole('combobox')).not.toHaveStyle({ backgroundColor: '#123456' })
+    expect(screen.getByRole('combobox')).toHaveAttribute('title', 'timePlanning.matrix.conflictTooltip')
+  })
+
   it('renders each Durchgang in its own rounded table block with independent round rows', () => {
     render(
       <ScheduleAssignmentTable

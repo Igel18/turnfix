@@ -215,6 +215,7 @@ export function ScheduleAssignmentTable({
                           const isSaving = savingCell === cellKey;
                           const value = getCellValue(column.id, row.round);
                           const isConflict = conflictCells.has(cellKey);
+                          const squadStyle = matrixData.squadStyles?.find(squad => squad.name === value);
                           return (
                             <td key={colKey(column)} className="px-4 py-4">
                               <select
@@ -222,6 +223,10 @@ export function ScheduleAssignmentTable({
                                 onChange={event => onCellChange(column.id, row.round, event.target.value)}
                                 disabled={isSaving}
                                 title={isConflict ? t('timePlanning.matrix.conflictTooltip') : undefined}
+                                style={!isConflict && !isSaving && squadStyle ? {
+                                  backgroundColor: squadStyle.backgroundColor ?? undefined,
+                                  color: squadStyle.textColor ?? undefined,
+                                } : undefined}
                                 className={`w-full px-3 py-2 text-sm border rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors ${
                                   isSaving
                                     ? assignmentCellClasses.saving

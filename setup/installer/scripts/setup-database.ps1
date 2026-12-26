@@ -115,8 +115,8 @@ try {
     exit 1
 }
 
-# === Run Prisma DB Push ===
-Write-Host "  Running Prisma schema push..." -ForegroundColor Cyan
+# === Run Prisma migrations ===
+Write-Host "  Running Prisma migrations..." -ForegroundColor Cyan
 
 $env:DATABASE_URL = "postgresql://postgres:${DbPassword}@${DbHost}:${DbPort}/${DbName}?schema=public&connection_limit=20&pool_timeout=10"
 
@@ -138,16 +138,15 @@ try {
     # command resolution cannot find `node` in PATH.
     $env:PATH = "$NodeBinDir;$env:PATH"
 
-    & $NodePath $PrismaCliPath db push --accept-data-loss --schema="$SchemaPath" 2>&1
+    & $NodePath $PrismaCliPath migrate deploy --schema="$SchemaPath" 2>&1
     
     if ($LASTEXITCODE -eq 0) {
-        Write-Host "  ✓ Database schema synchronized" -ForegroundColor Green
+        Write-Host "  ✓ Database migrations applied" -ForegroundColor Green
     } else {
-        Write-Host "  ⚠ Prisma schema push had issues." -ForegroundColor Yellow
-        Write-Host "    The schema can be applied via http://localhost:3001/configuration" -ForegroundColor Yellow
+        throw 'Database migrations failed. Check the migration history before retrying.'
     }
 } catch {
-    Write-Host "  ⚠ Prisma push failed: $($_.Exception.Message)" -ForegroundColor Yellow
+    Write-Host "  Prisma migration failed: $($_.Exception.Message)" -ForegroundColor Red
     exit 1
 } finally {
     Pop-Location

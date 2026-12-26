@@ -61,6 +61,8 @@ export interface AssignmentConfig<
   getMasterMetadata: (item: TMaster) => {
     itemCount: number;
     subtitle?: string;
+    backgroundColor?: string | null;
+    textColor?: string | null;
     tags?: Array<{ label: string; color?: string }>;
     isVirtual?: boolean;
   };
@@ -161,6 +163,8 @@ export interface MasterListProps<TMaster extends BaseMasterItem> {
   getMetadata: (item: TMaster) => {
     itemCount: number;
     subtitle?: string;
+    backgroundColor?: string | null;
+    textColor?: string | null;
     tags?: Array<{ label: string; color?: string }>;
     isVirtual?: boolean;
   };
