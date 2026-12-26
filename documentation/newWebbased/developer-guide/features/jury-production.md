@@ -13,7 +13,7 @@
 
 ### 1. Prebuild-Script erstellt
 **Datei**: `jury-portal/copy-icons.js`
-- Kopiert Icons von `client/public/assets/icons` → `jury-portal/public/assets/icons`
+- Kopiert versionierte Icons von `resources/icons` → `jury-portal/public/assets/icons`
 - Wird automatisch vor jedem Build ausgeführt
 - 46 Icon-Dateien erfolgreich kopiert
 

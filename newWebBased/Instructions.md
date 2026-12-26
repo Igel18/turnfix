@@ -1117,7 +1117,7 @@ usw. ...
     - Zentrale Asset-Verwaltung ohne Duplikation
     
     **Lösung Production** (`npm run build`): ✅
-    - Prebuild-Script kopiert Icons automatisch ins Jury-Portal: `copy-icons.js`
+    - Prebuild-Script kopiert versionierte Icons aus `resources/icons` automatisch ins Jury-Portal: `copy-icons.js`
     - Icons werden in Production-Build eingebettet
     - Relative URLs funktionieren ohne Backend-Dependency
     - Command: `npm run build` führt automatisch das Kopieren durch

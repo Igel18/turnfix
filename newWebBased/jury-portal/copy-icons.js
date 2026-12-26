@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = dirname(fileURLToPath(import.meta.url));
-const source = join(root, '..', 'client', 'public', 'assets', 'icons');
+const source = join(root, '..', '..', 'resources', 'icons');
 const destination = join(root, 'public', 'assets', 'icons');
 
 console.log(`Copying icons from ${source} to ${destination}`);
