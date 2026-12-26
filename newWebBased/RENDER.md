@@ -29,11 +29,12 @@ HTTPS-Adresse. Es ist kein Windows-Installer erforderlich.
    importiert wurden, erhalten fehlende Gerätezuordnungen nicht automatisch und
    müssen gegebenenfalls erneut importiert werden.
 
-Der Service erstellt bzw. aktualisiert das Schema beim Start mit `prisma db push`.
-Es gibt derzeit keine versionierten Prisma-Migrationen; Änderungen, die Datenverlust
-erfordern, werden nicht automatisch akzeptiert und verhindern den Start. Für
-Schemaänderungen ist deshalb eine bewusste Migration erforderlich. Bei einem
-Fehler die Deploy-Logs in Render prüfen.
+Der Service erstellt bzw. aktualisiert das Schema beim Start weiterhin mit
+`prisma db push`; dabei wird keine Prisma-Migrationshistorie angelegt. Die
+versionierten Migrationen werden auf Render noch nicht automatisch ausgeführt.
+Änderungen, die Datenverlust erfordern, werden nicht automatisch akzeptiert
+und verhindern den Start. Für Schemaänderungen ist deshalb eine bewusste
+Migration erforderlich. Bei einem Fehler die Deploy-Logs in Render prüfen.
 
 ## Wichtige Einschränkungen
 

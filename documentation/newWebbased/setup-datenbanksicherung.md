@@ -34,3 +34,30 @@ Bei Updates bleiben die bestehende Server-`.env` und die Datenbankauswahl
 erhalten. Der pauschale Prisma-Schema-Abgleich wird beim Update nicht
 ausgefuehrt; zukuenftige Datenbankmigrationen muessen nach der Sicherung
 ausdruecklich in den Update-Ablauf aufgenommen werden.
+
+## Prisma-Migrationen und bestehende Datenbanken
+
+Die Migration `0_init` beschreibt das bisherige Schema mit verpflichtendem
+Wettkampfort. Die nachfolgende Migration erlaubt Veranstaltungen ohne
+Wettkampfort, wie es das aktuelle Prisma-Schema bereits vorsieht.
+
+Fuer eine neue, leere Datenbank kann `npx prisma migrate deploy` im
+Verzeichnis `newWebBased/server` beide Migrationen ausfuehren. Der bestehende
+Datenbank-Setup-Assistent verwendet jedoch weiterhin `prisma db push` und
+erstellt dabei keine Prisma-Migrationshistorie.
+
+Eine bereits eingerichtete Datenbank darf `0_init` nicht erneut ausfuehren.
+Vor einer manuellen Uebernahme in die Migrationshistorie sind die Zielverbindung
+und eine geeignete Sicherung zu pruefen. Das Datenbankschema muss mit der
+Baseline uebereinstimmen; bei bereits optionalem Wettkampfort ist auch dieser
+bekannte Zwischenstand zulaessig. Andere Abweichungen sowie Datenbankobjekte,
+die Prisma nicht erfasst, muessen vorher geklaert werden.
+
+Erst nach dieser Pruefung kann `npx prisma migrate resolve --applied 0_init`
+die Baseline als bereits ausgefuehrt markieren. Anschliessend wendet
+`npx prisma migrate deploy` die noch ausstehenden Migrationen an. Die
+Wettkampfort-Migration kann auch dann ausgefuehrt werden, wenn die Spalte
+bereits optional ist.
+
+Diese Schritte sind noch nicht in den Windows-Update-Ablauf integriert und
+werden nicht automatisch fuer bestehende Installationen ausgefuehrt.
