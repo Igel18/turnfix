@@ -103,6 +103,8 @@ german.BackupPageDescription=Sicherung vor der Aktualisierung einer bestehenden 
 german.BackupPageWarning=Bei einer Neuinstallation wird keine bestehende Datenbank gesichert. Ohne Sicherung können bei späteren Änderungen Daten verloren gehen.
 german.BackupOption=Bestehende TurnFix-Datenbank vor einem Update sichern (empfohlen)
 german.BackupFailed=Die Sicherung konnte nicht erstellt werden. Die Installation wurde vor dem Stoppen des Dienstes abgebrochen.
+german.MigrationPreflightFailed=Die Datenbank ist nicht fuer das Update vorbereitet. Bitte Migrationshistorie und Schema pruefen. Der Dienst wurde nicht gestoppt.
+german.MigrationFailed=Die Datenbankmigration ist fehlgeschlagen. Die Dienste wurden nicht gestartet. Bitte Setup-Protokoll und Datenbanksicherung pruefen.
 german.ExistingConfigMissing=Eine bestehende Serverinstallation wurde gefunden, aber ihre Datenbankkonfiguration fehlt. Die Installation wurde abgebrochen.
 german.InstallingApplication=TurnFix wird installiert...
 german.ConfiguringService=Windows-Dienst wird eingerichtet...
@@ -140,6 +142,8 @@ english.BackupPageDescription=Backup before updating an existing installation
 english.BackupPageWarning=On a new installation, an existing database is not backed up. Without a backup, data may be lost during later changes.
 english.BackupOption=Back up the existing TurnFix database before an update (recommended)
 english.BackupFailed=The backup could not be created. Installation was stopped before the service was stopped.
+english.MigrationPreflightFailed=The database is not ready for the update. Check its migration history and schema. The service was not stopped.
+english.MigrationFailed=The database migration failed. Services were not started. Check the setup log and database backup.
 english.ExistingConfigMissing=An existing server installation was found, but its database configuration is missing. Installation was stopped.
 english.InstallingApplication=Installing TurnFix...
 english.ConfiguringService=Configuring Windows Service...
@@ -171,6 +175,7 @@ Name: "trayicon"; Description: "{cm:InstallTrayIcon}"; Types: full custom
 Source: "{#MyStagingDir}\nodejs\node.exe"; Flags: dontcopy
 Source: "{#MyStagingDir}\server\dist\utils\backup.js"; Flags: dontcopy
 Source: "{#MyStagingDir}\scripts\pre-upgrade-backup.js"; Flags: dontcopy
+Source: "{#MyStagingDir}\scripts\check-upgrade-migrations.js"; Flags: dontcopy
 ; Node.js embedded runtime
 Source: "{#MyStagingDir}\nodejs\*"; DestDir: "{app}\nodejs"; Flags: ignoreversion recursesubdirs; Components: nodejs
 
@@ -547,6 +552,8 @@ var
   BackupLines: TArrayOfString;
   BackupResult: String;
   BackupResultFile: String;
+  MigrationResultFile: String;
+  MigrationLines: TArrayOfString;
 begin
   Result := '';
   NeedsRestart := False;
@@ -577,11 +584,9 @@ begin
   end;
 
   if not BackupPage.Values[0] then
-  begin
     Log('Pre-upgrade backup skipped by user choice.');
-    Exit;
-  end;
-
+  if BackupPage.Values[0] then
+  begin
   WizardForm.StatusLabel.Caption := CustomMessage('CreatingBackup');
   ExtractTemporaryFile('node.exe');
   ExtractTemporaryFile('backup.js');
@@ -609,6 +614,29 @@ begin
   end;
   Log('Pre-upgrade backup created: ' + BackupResult);
   MsgBox(CustomMessage('BackupComplete') + #13#10 + #13#10 + BackupResult, mbInformation, MB_OK);
+  end
+  else
+    ExtractTemporaryFile('node.exe');
+
+  ExtractTemporaryFile('check-upgrade-migrations.js');
+  MigrationResultFile := ExpandConstant('{tmp}\turnfix-migration-preflight.txt');
+  DeleteFile(MigrationResultFile);
+  if not Exec(ExpandConstant('{tmp}\node.exe'),
+    '"' + ExpandConstant('{tmp}\check-upgrade-migrations.js') + '"' +
+    ' "' + ExpandConstant('{app}') + '"' +
+    ' "' + MigrationResultFile + '"',
+    ExpandConstant('{app}\server'), SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+  begin
+    Result := CustomMessage('MigrationPreflightFailed');
+    Exit;
+  end;
+  if ResultCode <> 0 then
+  begin
+    Result := CustomMessage('MigrationPreflightFailed');
+    if LoadStringsFromFile(MigrationResultFile, MigrationLines) and (GetArrayLength(MigrationLines) > 0) then
+      Result := Result + #13#10 + #13#10 + MigrationLines[0];
+    Exit;
+  end;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -684,6 +712,18 @@ begin
     if not ExistingInstallation then
       CreateEnvFile();
     CreateEcosystemConfig();
+
+    if ExistingInstallation then
+    begin
+      Log('Applying database migrations before starting services...');
+      if not Exec(NodePath,
+        '"' + AppPath + '\server\node_modules\prisma\build\index.js" migrate deploy' +
+        ' --schema="' + AppPath + '\server\prisma\schema.prisma"',
+        AppPath + '\server', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+        RaiseException(CustomMessage('MigrationFailed'));
+      if ResultCode <> 0 then
+        RaiseException(CustomMessage('MigrationFailed') + ' (Code: ' + IntToStr(ResultCode) + ')');
+    end;
     
     // === Install Windows Service (if selected) ===
     if IsComponentSelected('service') then

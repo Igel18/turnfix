@@ -32,7 +32,7 @@ const requestedEnvFile = process.env.TURNFIX_ENV_FILE || '.env';
 const envFilePath = (0, path_1.isAbsolute)(requestedEnvFile)
     ? requestedEnvFile
     : (0, path_1.resolve)(__dirname, '..', requestedEnvFile);
-(0, dotenv_1.config)({ path: envFilePath, override: !e2eDatabaseUrl });
+(0, dotenv_1.config)({ path: envFilePath, override: !e2eDatabaseUrl && process.env.RENDER !== 'true' });
 if (e2eDatabaseUrl) {
     const e2eDatabaseName = new URL(e2eDatabaseUrl).pathname.replace(/^\//, '');
     if (process.env.NODE_ENV !== 'test' || !/^turnfix_e2e_[a-z0-9_]+$/i.test(e2eDatabaseName)) {
@@ -66,6 +66,7 @@ const cors_1 = __importDefault(require("cors"));
 const helmet_1 = __importDefault(require("helmet"));
 const compression_1 = __importDefault(require("compression"));
 const morgan_1 = __importDefault(require("morgan"));
+const express_rate_limit_1 = __importDefault(require("express-rate-limit"));
 const http_1 = require("http");
 const socket_io_1 = require("socket.io");
 const errorHandler_1 = require("./middleware/errorHandler");
@@ -75,6 +76,7 @@ const connection_1 = require("./db/connection");
 const portChecker_1 = require("./utils/portChecker");
 const backupRuntime_1 = require("./utils/backupRuntime");
 const networkProfile_1 = require("./utils/networkProfile");
+const renderAccess_1 = require("./middleware/renderAccess");
 // import { notFoundHandler } from './middleware/notFoundHandler';
 // Prisma-based routes using SQL queries
 const disciplines_1 = __importDefault(require("./routes/disciplines"));
@@ -125,13 +127,17 @@ const participant_status_1 = __importDefault(require("./routes/participant-statu
 const analyzer_1 = __importDefault(require("./routes/analyzer"));
 const app = (0, express_1.default)();
 const server = (0, http_1.createServer)(app);
+const renderAccess = process.env.RENDER === 'true'
+    ? (0, renderAccess_1.createRenderAccess)(process.env.TURNFIX_DEMO_USER, process.env.TURNFIX_DEMO_PASSWORD, process.env.RENDER_EXTERNAL_URL)
+    : null;
 const io = new socket_io_1.Server(server, {
     cors: {
         origin: '*', // Allow all origins for local network access
         methods: ['GET', 'POST'],
         credentials: true
     },
-    transports: ['websocket', 'polling']
+    transports: ['websocket', 'polling'],
+    allowRequest: renderAccess ? (req, callback) => callback(null, renderAccess.allowSocket(req)) : undefined,
 });
 exports.io = io;
 const PORT = process.env.PORT || 3001;
@@ -140,6 +146,11 @@ const PORT_NUMBER = typeof PORT === 'string' ? parseInt(PORT) : PORT;
 // Rate limiting is fully disabled for all IPs
 // If you want to re-enable, uncomment the limiter and app.use(limiter) lines below.
 // Middleware
+if (renderAccess) {
+    app.set('trust proxy', 1);
+    app.use((0, express_rate_limit_1.default)({ windowMs: 15 * 60 * 1000, limit: 500, standardHeaders: true, legacyHeaders: false }));
+    app.use(renderAccess.middleware);
+}
 // Configure Helmet with relaxed CSP for production frontend serving
 app.use((0, helmet_1.default)({
     contentSecurityPolicy: {
@@ -173,6 +184,7 @@ const corsOrigins = [
     'http://127.0.0.1:5174',
     'http://127.0.0.1:3001',
     'http://127.0.0.1:3002',
+    process.env.RENDER_EXTERNAL_URL || '',
     process.env.FRONTEND_URL || 'http://localhost:5173'
 ];
 app.use((0, cors_1.default)({

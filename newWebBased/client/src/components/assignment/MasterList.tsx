@@ -43,12 +43,13 @@ export function MasterList<TMaster extends BaseMasterItem>({
                   ? 'border-blue-500 bg-blue-50' 
                   : 'hover:border-gray-300'
               } ${item.isVirtual ? 'border-l-4 border-l-orange-400' : ''}`}
+              style={{ backgroundColor: metadata.backgroundColor ?? undefined, color: metadata.textColor ?? undefined }}
               onClick={() => handleClick(item)}
             >
               <div className="flex justify-between items-start">
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
-                    <h4 className="font-medium text-gray-900">{item.name}</h4>
+                    <h4 className="font-medium text-gray-900" style={{ color: metadata.textColor ?? undefined }}>{item.name}</h4>
                     {item.isVirtual && (
                       <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-orange-100 text-orange-800">
                         Virtual

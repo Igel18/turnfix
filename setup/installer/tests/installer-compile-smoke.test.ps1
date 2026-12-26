@@ -6,7 +6,7 @@ $installerDir = Split-Path $PSScriptRoot -Parent
 $installerScript = Get-Content -LiteralPath (Join-Path $installerDir 'turnfix-setup.iss') -Raw
 if ($installerScript -notmatch 'BackupPage\.Values\[0\] := True;' -or
     $installerScript -notmatch "CompareText\(ParamStr\(ParamIndex\), '/NOBACKUP'\)" -or
-    $installerScript -notmatch "if not BackupPage\.Values\[0\] then\s+begin\s+Log\('Pre-upgrade backup skipped" -or
+    $installerScript -notmatch "if not BackupPage\.Values\[0\] then\s+Log\('Pre-upgrade backup skipped" -or
     $installerScript -match 'setup-database\.ps1') {
     throw 'Installer must preserve the optional upgrade backup and delegate database creation to the wizard.'
 }
@@ -31,6 +31,7 @@ try {
     }
     New-Item -ItemType Directory -Force -Path (Join-Path $staging 'scripts') | Out-Null
     Copy-Item (Join-Path $installerDir 'scripts\pre-upgrade-backup.js') (Join-Path $staging 'scripts\pre-upgrade-backup.js')
+    Copy-Item (Join-Path $installerDir 'scripts\check-upgrade-migrations.js') (Join-Path $staging 'scripts\check-upgrade-migrations.js')
     & $Compiler /Qp "/DMyStagingDir=$staging" "/O$root" (Join-Path $installerDir 'turnfix-setup.iss')
     if ($LASTEXITCODE -ne 0) { throw "Installer compilation failed: $LASTEXITCODE" }
     Write-Host 'Installer compilation smoke test passed'

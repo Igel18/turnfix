@@ -384,7 +384,7 @@ describe('configurationDatabase routes', () => {
       const call = mockExecSync.mock.calls[0];
       const command = call[0] as string;
       expect(command).toContain('prisma');
-      expect(command).toContain('db push');
+      expect(command).toContain('migrate deploy');
       expect(command).toContain('--schema=');
       expect(command).toContain('prisma');
       expect(command).toContain('schema.prisma');
@@ -435,7 +435,7 @@ describe('configurationDatabase routes', () => {
       expect(options.env.DATABASE_URL).toBe(process.env.DATABASE_URL);
     });
 
-    it('should return success when schema already exists ("already exists" in stderr)', async () => {
+    it('should fail rather than treating an existing untracked schema as migrated', async () => {
       const err: any = new Error('Command failed');
       err.stderr = 'ERROR:  relation "tfx_veranstaltungen" already exists';
       mockExecSync.mockImplementation(() => { throw err; });
@@ -443,23 +443,9 @@ describe('configurationDatabase routes', () => {
       const res = await request(app)
         .post('/api/configuration/create-schema')
         .send({})
-        .expect(200);
+        .expect(500);
 
-      expect(res.body.success).toBe(true);
-      expect(res.body.message).toMatch(/already exists/i);
-    });
-
-    it('should return success when schema is in sync', async () => {
-      const err: any = new Error('Command failed');
-      err.stderr = 'Your database is now in sync with your Prisma schema.';
-      mockExecSync.mockImplementation(() => { throw err; });
-
-      const res = await request(app)
-        .post('/api/configuration/create-schema')
-        .send({})
-        .expect(200);
-
-      expect(res.body.success).toBe(true);
+      expect(res.body.success).toBe(false);
     });
 
     it('should return 500 for actual schema creation failures', async () => {

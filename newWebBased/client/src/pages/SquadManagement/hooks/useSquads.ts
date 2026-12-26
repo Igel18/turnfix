@@ -215,8 +215,14 @@ export const useSquads = (eventId: string | null): UseSquadsReturn => {
       if (selectedSquad && (selectedSquad.id === squadId || selectedSquad.name === squadName)) {
         setSelectedSquad(null);
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error deleting squad:', error);
+      if (error.response?.status === 409) {
+        if (error.response.data?.code === 'SQUAD_CONCURRENT_CHANGE') {
+          throw new Error(t('squadManagement.messages.deleteConcurrentChange'));
+        }
+        throw new Error(t('squadManagement.messages.deleteBlockedByDevices'));
+      }
       throw new Error(error instanceof Error ? error.message : t('squadManagement.messages.deletionFailed'));
     }
   };

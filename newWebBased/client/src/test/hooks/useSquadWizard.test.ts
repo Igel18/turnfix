@@ -16,7 +16,7 @@ import type { Participant } from '@/pages/SquadManagement/SquadManagement.types'
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 
 vi.mock('@/utils/api', () => ({
-  apiGet: vi.fn().mockResolvedValue({ participants: [] }),
+  apiGet: vi.fn().mockResolvedValue({ participants: [], areas: [] }),
   apiPost: vi.fn().mockResolvedValue({ success: true }),
   apiDelete: vi.fn().mockResolvedValue({ success: true }),
 }));
@@ -58,7 +58,7 @@ describe('useSquadWizard – filteredParticipants', () => {
       makeParticipant({ id: 1, firstname: 'Anna', club: 'TC', gender: 'female', birthYear: 2014 }),
       makeParticipant({ id: 2, firstname: 'Bob',  club: 'SV', gender: 'male',   birthYear: 2013 }),
     ];
-    (apiGet as ReturnType<typeof vi.fn>).mockResolvedValue({ participants });
+    (apiGet as ReturnType<typeof vi.fn>).mockResolvedValue({ participants, areas: [] });
 
     const { result } = renderHook(() =>
       useSquadWizard({ ...baseProps, isOpen: true }),
@@ -73,7 +73,7 @@ describe('useSquadWizard – filteredParticipants', () => {
   it('filters by search term (name)', async () => {
     const { apiGet } = await import('@/utils/api');
     (apiGet as ReturnType<typeof vi.fn>).mockResolvedValue({
-      participants: [
+      areas: [], participants: [
         makeParticipant({ id: 1, firstname: 'Anna', lastname: 'Müller', club: 'TC' }),
         makeParticipant({ id: 2, firstname: 'Bob',  lastname: 'Huber',  club: 'TC' }),
       ],
@@ -94,7 +94,7 @@ describe('useSquadWizard – filteredParticipants', () => {
   it('filters by club', async () => {
     const { apiGet } = await import('@/utils/api');
     (apiGet as ReturnType<typeof vi.fn>).mockResolvedValue({
-      participants: [
+      areas: [], participants: [
         makeParticipant({ id: 1, firstname: 'Anna', club: 'Turnverein' }),
         makeParticipant({ id: 2, firstname: 'Bob',  club: 'Sportclub' }),
       ],
@@ -115,7 +115,7 @@ describe('useSquadWizard – filteredParticipants', () => {
   it('filters by birth year', async () => {
     const { apiGet } = await import('@/utils/api');
     (apiGet as ReturnType<typeof vi.fn>).mockResolvedValue({
-      participants: [
+      areas: [], participants: [
         makeParticipant({ id: 1, firstname: 'Anna', birthYear: 2014 }),
         makeParticipant({ id: 2, firstname: 'Bob',  birthYear: 2013 }),
       ],
@@ -136,7 +136,7 @@ describe('useSquadWizard – filteredParticipants', () => {
   it('filters by gender', async () => {
     const { apiGet } = await import('@/utils/api');
     (apiGet as ReturnType<typeof vi.fn>).mockResolvedValue({
-      participants: [
+      areas: [], participants: [
         makeParticipant({ id: 1, firstname: 'Anna', gender: 'female' }),
         makeParticipant({ id: 2, firstname: 'Bob',  gender: 'male' }),
       ],
@@ -166,7 +166,7 @@ describe('useSquadWizard – allFilteredSelected', () => {
   it('is true when all filtered participants are selected', async () => {
     const { apiGet } = await import('@/utils/api');
     (apiGet as ReturnType<typeof vi.fn>).mockResolvedValue({
-      participants: [
+      areas: [], participants: [
         makeParticipant({ id: 1 }),
         makeParticipant({ id: 2 }),
       ],
@@ -185,7 +185,7 @@ describe('useSquadWizard – allFilteredSelected', () => {
   it('is false when only some participants are selected', async () => {
     const { apiGet } = await import('@/utils/api');
     (apiGet as ReturnType<typeof vi.fn>).mockResolvedValue({
-      participants: [makeParticipant({ id: 1 }), makeParticipant({ id: 2 })],
+      areas: [], participants: [makeParticipant({ id: 1 }), makeParticipant({ id: 2 })],
     });
 
     const { result } = renderHook(() => useSquadWizard({ ...baseProps, isOpen: true }));
@@ -221,7 +221,7 @@ describe('useSquadWizard – toggleSelectAllFiltered', () => {
   it('selects all filtered participants when none are selected', async () => {
     const { apiGet } = await import('@/utils/api');
     (apiGet as ReturnType<typeof vi.fn>).mockResolvedValue({
-      participants: [makeParticipant({ id: 1 }), makeParticipant({ id: 2 })],
+      areas: [], participants: [makeParticipant({ id: 1 }), makeParticipant({ id: 2 })],
     });
 
     const { result } = renderHook(() => useSquadWizard({ ...baseProps, isOpen: true }));
@@ -237,7 +237,7 @@ describe('useSquadWizard – toggleSelectAllFiltered', () => {
   it('deselects all filtered participants when all are selected', async () => {
     const { apiGet } = await import('@/utils/api');
     (apiGet as ReturnType<typeof vi.fn>).mockResolvedValue({
-      participants: [makeParticipant({ id: 1 }), makeParticipant({ id: 2 })],
+      areas: [], participants: [makeParticipant({ id: 1 }), makeParticipant({ id: 2 })],
     });
 
     const { result } = renderHook(() => useSquadWizard({ ...baseProps, isOpen: true }));
@@ -254,7 +254,7 @@ describe('useSquadWizard – toggleSelectAllFiltered', () => {
   it('only deselects participants currently visible (respects filter)', async () => {
     const { apiGet } = await import('@/utils/api');
     (apiGet as ReturnType<typeof vi.fn>).mockResolvedValue({
-      participants: [
+      areas: [], participants: [
         makeParticipant({ id: 1, club: 'TC' }),
         makeParticipant({ id: 2, club: 'SV' }),
       ],

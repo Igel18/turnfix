@@ -490,6 +490,7 @@ $scriptFiles = @(
     "post-install.ps1",
     "install-postgresql.ps1",
     "pre-upgrade-backup.js",
+    "check-upgrade-migrations.js",
     "configure-service.ps1",
     "configure-firewall.ps1",
     "network-profiles.ps1",

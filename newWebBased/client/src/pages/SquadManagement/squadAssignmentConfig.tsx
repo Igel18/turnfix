@@ -34,6 +34,8 @@ export function createSquadConfig({
     getMasterMetadata: (squad: Squad) => ({
       itemCount: squad.participantCount,
       subtitle: t('squadManagement.squads.participants', { count: squad.participantCount }),
+      backgroundColor: squad.backgroundColor,
+      textColor: squad.textColor,
       tags: squad.competitions.map((comp) => ({
         label: `${comp.name}${comp.number ? ` (Nr. ${comp.number})` : ''}`,
         color: 'bg-gray-100 text-gray-700'

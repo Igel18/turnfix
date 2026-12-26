@@ -511,7 +511,7 @@ const SquadManagementUnified: React.FC = () => {
             message={t('squadManagement.messages.confirmDelete')}
             confirmLabel={t('common.delete')}
             confirmStyle="danger"
-            onConfirm={confirmDeleteSquad}
+            onConfirm={() => { void confirmDeleteSquad().catch(error => alert(error.message)); }}
             onClose={cancelDeleteSquad}
           />
         </div>

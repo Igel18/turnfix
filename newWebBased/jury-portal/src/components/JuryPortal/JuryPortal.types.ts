@@ -41,6 +41,8 @@ export type JuryStatus = StatusOption;
 export interface Squad {
   id: number;
   name: string;
+  backgroundColor?: string | null;
+  textColor?: string | null;
   participants: Participant[];
 }
 

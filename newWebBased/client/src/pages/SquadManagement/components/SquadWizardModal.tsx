@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { ArrowLeft, ArrowRight, Check, Users, UserPlus } from 'lucide-react';
 import WizardModal from '@/components/WizardModal';
 import { GenderBadge } from '@/components/GenderBadge';
+import { ColorPicker } from '@/components/ColorPicker';
 import type { Squad } from '../SquadManagement.types';
 import { useSquadWizard } from '../hooks/useSquadWizard';
 
@@ -45,6 +46,16 @@ export function SquadWizardModal({
     squadName,
     setSquadName,
     nameValid,
+    number,
+    setNumber,
+    areaId,
+    setAreaId,
+    areas,
+    areasError,
+    backgroundColor,
+    setBackgroundColor,
+    textColor,
+    setTextColor,
     selectedIds,
     currentMemberIds,
     loadingParticipants,
@@ -83,7 +94,7 @@ export function SquadWizardModal({
             type="text"
             value={squadName}
             onChange={(e) => setSquadName(e.target.value)}
-            maxLength={5}
+            maxLength={100}
             placeholder={t('squadManagement.createModal.placeholder')}
             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             autoFocus
@@ -93,6 +104,30 @@ export function SquadWizardModal({
             {t('squadManagement.createModal.characterCount', { count: squadName.length })}
           </p>
           <p className="mt-2 text-sm text-gray-500">{t('squadManagement.createModal.hint')}</p>
+          <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <label className="text-sm font-medium text-gray-700">
+              {t('squadManagement.wizard.number')}
+              <input
+                type="number" min="0" step="1" value={number}
+                onChange={(e) => setNumber(e.target.value)}
+                className="mt-1 w-full px-3 py-2 border rounded-lg"
+              />
+            </label>
+            <label className="text-sm font-medium text-gray-700">
+              {t('squadManagement.wizard.area')}
+              <select value={areaId} onChange={(e) => setAreaId(e.target.value)} className="mt-1 w-full px-3 py-2 border rounded-lg">
+                <option value="">{t('squadManagement.wizard.noArea')}</option>
+                {areas.map((area) => <option key={area.int_bereicheid} value={area.int_bereicheid}>{area.var_name}</option>)}
+              </select>
+            </label>
+            {([
+              [t('squadManagement.wizard.backgroundColor'), backgroundColor, setBackgroundColor],
+              [t('squadManagement.wizard.textColor'), textColor, setTextColor],
+            ] as const).map(([label, color, setColor]) => (
+              <ColorPicker key={label} label={label} value={color} onChange={setColor} />
+            ))}
+          </div>
+          {areasError && <p role="alert" className="mt-2 text-sm text-red-600">{t('squadManagement.wizard.areasError')}</p>}
 
           <div className="flex justify-end mt-6">
             <button

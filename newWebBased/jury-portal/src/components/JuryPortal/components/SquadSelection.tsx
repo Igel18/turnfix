@@ -142,7 +142,14 @@ const SquadSelection: React.FC<SquadSelectionProps> = ({
                   >
                     {/* Top row: name + icon */}
                     <div className="flex items-center justify-between mb-2">
-                      <h3 className="text-xl font-semibold">{squad.name}</h3>
+                      <h3 className="text-xl font-semibold">
+                        <span
+                          className={squad.backgroundColor ? 'rounded px-2 py-1' : ''}
+                          style={{ backgroundColor: squad.backgroundColor ?? undefined, color: squad.textColor ?? undefined }}
+                        >
+                          {squad.name}
+                        </span>
+                      </h3>
                       <Users className={`h-6 w-6 ${status === 'active' ? 'text-green-600' : status === 'upcoming' ? 'text-orange-500' : 'text-blue-600'}`} />
                     </div>
 

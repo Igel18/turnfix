@@ -7,6 +7,27 @@ import { createTimePlanningTestContext } from './timePlanningTestContext';
 describe('timePlanningMatrix router', () => {
   const context = createTimePlanningTestContext(timePlanningMatrixRoutes);
 
+  it('offers persisted empty squads in the schedule matrix', async () => {
+    const name = 'Riege ohne Teilnehmende';
+    await context.prisma.tfx_riegen.create({
+      data: {
+        int_veranstaltungenid: context.event.int_veranstaltungenid,
+        var_name: name,
+        var_hintergrundfarbe: '#123456',
+        var_schriftfarbe: '#ffffff',
+      },
+    });
+
+    const response = await request(context.app)
+      .get('/api/time-planning/matrix')
+      .query({ eventId: context.event.int_veranstaltungenid })
+      .expect(200);
+    expect(response.body.squads).toContain(name);
+    expect(response.body.squadStyles).toEqual(expect.arrayContaining([
+      { name, backgroundColor: '#123456', textColor: '#ffffff' },
+    ]));
+  });
+
   it('returns session and lane-specific discipline ids', async () => {
     const disciplineA = await context.createDiscipline('MatrixA');
     const disciplineB = await context.createDiscipline('MatrixB');

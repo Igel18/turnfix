@@ -16,7 +16,7 @@
  * Each row can have a different var_riege value.
  *
  * Rule: A participant is "available" (unassigned) ONLY if ALL their competition rows
- * have var_riege = NULL, empty, or 'Unassigned'. If ANY row has a real squad name,
+ * have var_riege = NULL or empty. If ANY row has a real squad name,
  * the participant is considered assigned and should NOT appear.
  *
  * @param squadValues Array of var_riege values from all the participant's competition rows
@@ -38,7 +38,7 @@ export function isParticipantAvailable(squadValues: (string | null | undefined)[
 export function isUnassignedSquadValue(value: string | null | undefined): boolean {
   if (value === null || value === undefined) return true;
   const trimmed = value.trim();
-  return trimmed === '' || trimmed === 'Unassigned';
+  return trimmed === '';
 }
 
 /**
@@ -63,8 +63,7 @@ export function buildAvailableParticipantsWhereClause(): string {
         AND w2.int_mannschaftenid IS NULL
         AND COALESCE(w2.bol_startet_nicht, false) = false
         AND w2.var_riege IS NOT NULL
-        AND w2.var_riege != ''
-        AND w2.var_riege != 'Unassigned'
+        AND BTRIM(w2.var_riege) <> ''
     )
   `.trim();
 }

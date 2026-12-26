@@ -160,13 +160,12 @@ router.get('/matrix', authenticateToken, async (req: AuthRequest, res) => {
       .map(d => ({ id: d.int_disziplinenid, name: d.var_name || '', shortName: d.var_kurz1 || '' }));
 
     // Available squads for dropdowns
-    const squadRows = await prisma.tfx_wertungen.findMany({
-      where: { tfx_wettkaempfe: { int_veranstaltungenid: eventIdNum }, var_riege: { not: null } },
-      select: { var_riege: true },
-      distinct: ['var_riege'],
-      orderBy: { var_riege: 'asc' },
+    const squadRows = await prisma.tfx_riegen.findMany({
+      where: { int_veranstaltungenid: eventIdNum },
+      select: { var_name: true, var_hintergrundfarbe: true, var_schriftfarbe: true },
+      orderBy: { var_name: 'asc' },
     });
-    const squads = squadRows.map(s => s.var_riege!).filter(Boolean);
+    const squads = squadRows.map(s => s.var_name);
 
     // Always show at least as many rows as there are squads, so the table
     // does not visually "collapse" after the user fills only some rows.
@@ -181,6 +180,11 @@ router.get('/matrix', authenticateToken, async (req: AuthRequest, res) => {
       assignments,
       squadRoundAssignments,
       squads,
+      squadStyles: squadRows.map(squad => ({
+        name: squad.var_name,
+        backgroundColor: squad.var_hintergrundfarbe,
+        textColor: squad.var_schriftfarbe,
+      })),
       sessionDisciplineIds,
       sessionLaneDisciplineIds,
       maxRound,

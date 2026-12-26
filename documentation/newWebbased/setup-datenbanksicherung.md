@@ -31,20 +31,24 @@ unbefugtem Zugriff geschuetzt werden. Fuer die Sicherung muss ein passendes
 PostgreSQL-Programm `pg_dump` erreichbar sein.
 
 Bei Updates bleiben die bestehende Server-`.env` und die Datenbankauswahl
-erhalten. Der pauschale Prisma-Schema-Abgleich wird beim Update nicht
-ausgefuehrt; zukuenftige Datenbankmigrationen muessen nach der Sicherung
-ausdruecklich in den Update-Ablauf aufgenommen werden.
+erhalten. Nach der Sicherung prueft das Setup die Migrationshistorie, bevor
+es die Dienste stoppt. Nach dem Kopieren der Dateien wendet es ausstehende
+Migrationen an; bei einem Fehler startet es die Dienste nicht.
 
 ## Prisma-Migrationen und bestehende Datenbanken
 
 Die Migration `0_init` beschreibt das bisherige Schema mit verpflichtendem
 Wettkampfort. Die nachfolgende Migration erlaubt Veranstaltungen ohne
-Wettkampfort, wie es das aktuelle Prisma-Schema bereits vorsieht.
+Wettkampfort. Die Riegen-Migration legt veranstaltungsbezogene Riegen an,
+erweitert die Namensspalten auf 100 Zeichen und uebernimmt vorhandene Namen aus
+Wertungen, Mannschaften und Geraetezuordnungen. Datenbank-Trigger registrieren
+neue Namen auch dann, wenn bestehende Schreibwege diese Tabellen direkt aendern.
 
 Fuer eine neue, leere Datenbank kann `npx prisma migrate deploy` im
-Verzeichnis `newWebBased/server` beide Migrationen ausfuehren. Der bestehende
-Datenbank-Setup-Assistent verwendet jedoch weiterhin `prisma db push` und
-erstellt dabei keine Prisma-Migrationshistorie.
+Verzeichnis `newWebBased/server` die Migrationen ausfuehren. Der
+Datenbank-Setup-Assistent fuehrt dieselben Migrationen aus. `prisma db push`
+darf hierfuer nicht verwendet werden: Es fuehrt weder die Datenuebernahme noch
+die Trigger aus und erstellt keine Prisma-Migrationshistorie.
 
 Eine bereits eingerichtete Datenbank darf `0_init` nicht erneut ausfuehren.
 Vor einer manuellen Uebernahme in die Migrationshistorie sind die Zielverbindung
@@ -59,5 +63,9 @@ die Baseline als bereits ausgefuehrt markieren. Anschliessend wendet
 Wettkampfort-Migration kann auch dann ausgefuehrt werden, wenn die Spalte
 bereits optional ist.
 
-Diese Schritte sind noch nicht in den Windows-Update-Ablauf integriert und
-werden nicht automatisch fuer bestehende Installationen ausgefuehrt.
+Die erstmalige Baseline-Uebernahme erfolgt nicht automatisch und muss vor dem
+Update einer bestehenden Installation ohne Migrationshistorie manuell nach
+Schemaabgleich durchgefuehrt werden. Bei fehlender oder leerer Historie bricht
+das Setup vor dem Stoppen der Dienste ab. Die Historienpruefung ersetzt keinen
+Schemaabgleich. Ohne Riegentabelle koennen die neuen Riegen-Endpunkte nicht
+verwendet werden.

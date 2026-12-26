@@ -78,8 +78,7 @@ export async function createTestDatabase(): Promise<void> {
 }
 
 /**
- * Apply Prisma schema to the test database using `prisma db push`.
- * This creates all tables without generating migration files.
+ * Apply the same versioned migrations used for deployed databases.
  */
 export async function applySchema(): Promise<void> {
   const serverDir = path.resolve(__dirname, '../..');
@@ -87,7 +86,7 @@ export async function applySchema(): Promise<void> {
 
   console.log('📐 Applying Prisma schema to test database...');
 
-  execSync(`npx prisma db push --accept-data-loss`, {
+  execSync(`npx prisma migrate deploy`, {
     cwd: serverDir,
     env: {
       ...process.env,

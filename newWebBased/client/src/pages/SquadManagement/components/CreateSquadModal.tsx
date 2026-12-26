@@ -58,7 +58,7 @@ export const SquadFormModal: React.FC<SquadFormModalProps> = ({
     onClose();
   };
 
-  const isFormValid = squadName.trim() && squadName.length <= 5;
+  const isFormValid = squadName.trim() && squadName.length <= 100;
   const hasChanges = mode === 'edit' ? squadName !== initialName : true;
 
   return (
@@ -77,21 +77,21 @@ export const SquadFormModal: React.FC<SquadFormModalProps> = ({
           type="text"
           value={squadName}
           onChange={(e) => setSquadName(e.target.value)}
-          maxLength={5}
+          maxLength={100}
           className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
-            squadName.length > 5 ? 'border-red-500' : 'border-gray-300'
+            squadName.length > 100 ? 'border-red-500' : 'border-gray-300'
           }`}
           placeholder={t('squadManagement.createModal.placeholder')}
           autoFocus
         />
         <div className="flex justify-between items-center mt-1">
-          <p className={`text-sm ${squadName.length > 5 ? 'text-red-500' : 'text-gray-500'}`}>
-            {squadName.length > 5 
+          <p className={`text-sm ${squadName.length > 100 ? 'text-red-500' : 'text-gray-500'}`}>
+            {squadName.length > 100
               ? t('squadManagement.createModal.nameTooLong')
               : t('squadManagement.createModal.hint')
             }
           </p>
-          <span className={`text-xs ${squadName.length > 5 ? 'text-red-500' : 'text-gray-400'}`}>
+          <span className={`text-xs ${squadName.length > 100 ? 'text-red-500' : 'text-gray-400'}`}>
             {t('squadManagement.createModal.characterCount', { count: squadName.length })}
           </span>
         </div>

@@ -62,6 +62,13 @@ describe('SquadSelection', () => {
     expect(props.onSquadSelect).toHaveBeenCalledWith(squads[1]);
   });
 
+  it('displays the configured squad colors without hiding the active status', () => {
+    const colored = { ...squads[0], backgroundColor: '#ff0202', textColor: '#ffffff' };
+    render(<SquadSelection {...baseProps()} squads={[colored]} activeSquadInfos={[info(colored.name, 'active')]} />);
+    expect(screen.getByText(colored.name)).toHaveStyle({ backgroundColor: '#ff0202', color: '#ffffff' });
+    expect(screen.getAllByText('Aktuell aktiv', { selector: 'span' }).length).toBeGreaterThan(0);
+  });
+
   it('calls onBack', () => {
     const props = baseProps();
     render(<SquadSelection {...props} />);
