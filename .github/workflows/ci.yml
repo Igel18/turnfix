@@ -32,15 +32,16 @@ jobs:
 
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
 
     - name: Use Node.js 20.x
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@v7
       with:
         node-version: 20.x
         cache: 'npm'
         cache-dependency-path: |
           newWebBased/package-lock.json
+          newWebBased/shared/package-lock.json
           newWebBased/server/package-lock.json
           newWebBased/client/package-lock.json
           newWebBased/jury-portal/package-lock.json
@@ -63,16 +64,15 @@ jobs:
     - name: Install dependencies
       run: |
         cd newWebBased
-        npm install
-        cd server && npm install
-        cd ../client && npm install
-        cd ../jury-portal && npm install
+        npm ci
+        cd shared && npm ci && npm run build
+        cd ../server && npm ci
+        cd ../client && npm ci
+        cd ../jury-portal && npm ci
 
     - name: Generate Prisma client and run migrations
       run: |
         cd newWebBased/server
-        # Ensure Prisma is available
-        npm list @prisma/client || npm install @prisma/client prisma
         npx prisma --version
         # Generate Prisma client first
         npx prisma generate
@@ -126,7 +126,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
 
     - name: Run npm audit
       run: |
