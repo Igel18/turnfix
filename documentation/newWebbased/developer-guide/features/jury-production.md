@@ -12,7 +12,7 @@
 ## Implementierung
 
 ### 1. Prebuild-Script erstellt
-**Datei**: `jury-portal/copy-icons.ps1`
+**Datei**: `jury-portal/copy-icons.js`
 - Kopiert Icons von `client/public/assets/icons` → `jury-portal/public/assets/icons`
 - Wird automatisch vor jedem Build ausgeführt
 - 46 Icon-Dateien erfolgreich kopiert
@@ -20,7 +20,7 @@
 ### 2. Package.json aktualisiert
 ```json
 "scripts": {
-  "prebuild": "powershell -ExecutionPolicy Bypass -File ./copy-icons.ps1",
+  "prebuild": "node ./copy-icons.js",
   "build": "tsc && vite build"
 }
 ```
@@ -43,7 +43,7 @@
 
 ### Production Mode
 1. `npm run build` startet
-2. **Prebuild**: `copy-icons.ps1` kopiert Icons ins Jury-Portal
+2. **Prebuild**: `copy-icons.js` kopiert Icons ins Jury-Portal
 3. TypeScript Kompilierung
 4. Vite Build erstellt Production-Bundle
 5. Icons sind im Bundle eingebettet (in `dist/assets/icons/`)
@@ -78,7 +78,7 @@ npm run preview
 
 ## Dateien geändert
 
-1. ✅ `jury-portal/copy-icons.ps1` - Neues Prebuild-Script
+1. ✅ `jury-portal/copy-icons.js` - Plattformunabhängiges Prebuild-Script
 2. ✅ `jury-portal/package.json` - Prebuild-Script hinzugefügt
 3. ✅ `POINT-46-JURY-PORTAL-ICONS.md` - Production-Sektion aktualisiert
 4. ✅ `Instructions.md` - Point 46 mit Production-Lösung dokumentiert

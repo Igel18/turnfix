@@ -1117,7 +1117,7 @@ usw. ...
     - Zentrale Asset-Verwaltung ohne Duplikation
     
     **Lösung Production** (`npm run build`): ✅
-    - Prebuild-Script kopiert Icons automatisch ins Jury-Portal: `copy-icons.ps1`
+    - Prebuild-Script kopiert Icons automatisch ins Jury-Portal: `copy-icons.js`
     - Icons werden in Production-Build eingebettet
     - Relative URLs funktionieren ohne Backend-Dependency
     - Command: `npm run build` führt automatisch das Kopieren durch
@@ -1138,7 +1138,7 @@ usw. ...
     **Dateien**:
     - `server/src/index.ts` - Neue `/assets` Route (Backend Asset Server)
     - `jury-portal/vite.config.ts` - `/assets` Proxy hinzugefügt (Dev Mode)
-    - `jury-portal/copy-icons.ps1` - Prebuild-Script für Production
+    - `jury-portal/copy-icons.js` - Prebuild-Script für Production
     - `jury-portal/package.json` - `prebuild` Script hinzugefügt
     - `jury-portal/src/utils/iconUtils.ts` - Relative URLs (Proxy-kompatibel)
     - `jury-portal/src/components/JuryPortal.tsx` - getDisciplineIcon() verwendet
