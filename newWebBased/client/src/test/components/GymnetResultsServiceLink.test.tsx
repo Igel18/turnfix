@@ -9,10 +9,12 @@ vi.mock('react-i18next', () => ({
 
 const apiGetMock = vi.fn()
 vi.mock('@/utils/api', () => ({
-  apiGet: (...args: unknown[]) => apiGetMock(...args)
+  apiGet: (...args: unknown[]) => apiGetMock(...args),
+  invalidateCache: vi.fn()
 }))
 
 const FILE_INPUT_ID = 'results-gymnet-event-id-input'
+const notFound = () => Object.assign(new Error('not found'), { response: { status: 404 } })
 
 describe('GymnetResultsServiceLink', () => {
   beforeEach(() => {
@@ -25,7 +27,7 @@ describe('GymnetResultsServiceLink', () => {
   })
 
   it('shows the "not linked" hint and upload form when no mapping exists yet', async () => {
-    apiGetMock.mockRejectedValue(new Error('not found'))
+    apiGetMock.mockRejectedValue(notFound())
 
     render(<GymnetResultsServiceLink eventId="7" />)
 
@@ -48,7 +50,7 @@ describe('GymnetResultsServiceLink', () => {
   })
 
   it('hides the upload form when showUploadForm is false', async () => {
-    apiGetMock.mockRejectedValue(new Error('not found'))
+    apiGetMock.mockRejectedValue(notFound())
 
     render(<GymnetResultsServiceLink eventId="7" showUploadForm={false} />)
 
@@ -57,7 +59,7 @@ describe('GymnetResultsServiceLink', () => {
   })
 
   it('uploads the Standardexport.xls and shows the returned mapping and warning', async () => {
-    apiGetMock.mockRejectedValue(new Error('not found'))
+    apiGetMock.mockRejectedValue(notFound())
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       json: () => Promise.resolve({
@@ -82,7 +84,7 @@ describe('GymnetResultsServiceLink', () => {
   })
 
   it('shows an error message when the upload fails', async () => {
-    apiGetMock.mockRejectedValue(new Error('not found'))
+    apiGetMock.mockRejectedValue(notFound())
     const fetchMock = vi.fn().mockResolvedValue({
       ok: false,
       json: () => Promise.resolve({ error: 'In der Datei wurde keine evID gefunden' })
@@ -98,5 +100,22 @@ describe('GymnetResultsServiceLink', () => {
     await user.upload(document.getElementById(FILE_INPUT_ID) as HTMLInputElement, file)
 
     expect(await screen.findByText('In der Datei wurde keine evID gefunden')).toBeInTheDocument()
+  })
+
+  it('displays duplicate warnings even when the upload form is hidden', async () => {
+    apiGetMock.mockResolvedValue({
+      mapping: { gymnetEventId: '123', evName: 'Event', evStart: '', evStop: '', updatedAt: '' },
+      resultsServiceUrl: 'https://example.com',
+      warning: 'Duplicate event ID'
+    })
+    render(<GymnetResultsServiceLink eventId="7" showUploadForm={false} />)
+    expect(await screen.findByText('Duplicate event ID')).toBeInTheDocument()
+  })
+
+  it('shows a loading error rather than claiming the event is not linked', async () => {
+    apiGetMock.mockRejectedValue(new Error('Database unavailable'))
+    render(<GymnetResultsServiceLink eventId="7" showUploadForm={false} />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Database unavailable')
+    expect(screen.queryByText('results.exportWizard.gymnetEventId.notLinked')).not.toBeInTheDocument()
   })
 })

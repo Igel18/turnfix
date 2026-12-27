@@ -48,6 +48,33 @@ cd turnfix\setup\windows
 - **Production-Ready**: PM2 process management, error boundaries, graceful shutdown
 - **High Availability**: Auto-restart, database reconnection, 98% uptime
 
+## Existing GymNet event IDs
+
+GymNet event IDs are stored per event and import source in the database. Generate
+the Prisma client (`npx prisma generate`) and apply the Prisma migrations to the
+intended database before using this version.
+Previous `server/uploads/gymnet-meta/event-<ID>.json` files are not imported
+automatically because they do not identify their original database.
+
+To review and import one legacy file, run the following from the `server`
+directory with `DATABASE_URL` pointing to the intended database:
+
+```bash
+npx ts-node src/scripts/importLegacyGymnetEventId.ts --event 42
+```
+
+Check the displayed database target, local event, file contents and duplicates.
+Only if they match, repeat the command adding `--apply --confirm-target` and
+the exact target printed by the preview, for example:
+
+```bash
+npx ts-node src/scripts/importLegacyGymnetEventId.ts --event 42 --apply --confirm-target "localhost:5432/turnfix?schema=public"
+```
+
+Each event must be reviewed separately. Existing mappings are never overwritten
+and the original files are retained. The same GymNet ID can be assigned to
+multiple events; such duplicates are displayed as warnings.
+
 ## 🛡️ System Hardening (New!)
 
 TurnFix now includes **enterprise-grade stability features**:

@@ -1,7 +1,5 @@
 import request from 'supertest';
 import express from 'express';
-import * as fs from 'fs';
-import * as path from 'path';
 import * as XLSX from 'xlsx';
 import { PrismaClient } from '@prisma/client';
 import resultRoutes from '../../src/routes/results';
@@ -250,13 +248,6 @@ describe('Results API', () => {
       XLSX.utils.book_append_sheet(workbook, worksheet, 'Meldungen');
       return XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
     }
-
-    afterEach(() => {
-      const filePath = path.join(process.cwd(), 'uploads', 'gymnet-meta', `event-${testEvent.int_veranstaltungenid}.json`);
-      if (fs.existsSync(filePath)) {
-        fs.unlinkSync(filePath);
-      }
-    });
 
     it('returns 404 when no mapping has been imported yet', async () => {
       await request(app)

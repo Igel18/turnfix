@@ -940,7 +940,8 @@
         "help": "In GymNet unter \"Meldungen erfassen\" → Reiter \"Meldungen\" → Funktionen → Standardexport.xls. Diese Datei füllt Veranstaltungsname, Start- und Enddatum automatisch aus.",
         "uploadLabel": "Standardexport.xls hochladen",
         "parsing": "Datei wird gelesen...",
-        "applied": "Übernommen: {{name}} ({{start}} – {{stop}})"
+        "applied": "Übernommen: {{name}} ({{start}} – {{stop}})",
+        "linkError": "Die GymNet-Event-ID konnte nicht verknüpft werden. Bitte im Ergebnisexport erneut zuordnen."
       },
       "progress": {
         "parsing": "XML-Datei wird geparst...",
