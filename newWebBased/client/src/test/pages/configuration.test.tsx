@@ -190,7 +190,6 @@ describe('Configuration page', () => {
       { name: 'configuration.sections.backup.title', control: 'checkbox' },
       { name: 'configuration.sections.imports.title', control: 'textarea' },
       { name: 'configuration.sections.printing.title', control: 'combobox' },
-      { name: 'configuration.sections.participantLabels.title', control: 'spinbutton' },
       { name: 'configuration.sections.logging.title', control: 'combobox' },
       { name: 'configuration.sections.scoreCapture.title', control: 'checkbox' },
       { name: 'configuration.firewall.title', control: 'firewall-settings' },

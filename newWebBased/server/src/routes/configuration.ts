@@ -17,7 +17,8 @@ import { validateBackupSettings } from '../utils/backup';
 // Import sub-routers
 import seedingRouter from './configurationSeeding';
 import databaseRouter from './configurationDatabase';
-import labelTemplatesRouter from './labelTemplates';
+import labelTemplatesRouter, { labelLayoutSchema } from './labelTemplates';
+import { authenticateToken } from '../middleware/authBypass';
 
 const router = express.Router();
 
@@ -74,6 +75,33 @@ router.get('/', async (req, res) => {
   }
 });
 
+const labelSettingKeys = [
+  'label_rows', 'label_columns', 'label_width', 'label_height', 'label_margin_top',
+  'label_margin_bottom', 'label_margin_left', 'label_margin_right', 'label_show_borders',
+] as const;
+
+router.put('/label-defaults', authenticateToken, async (req, res) => {
+  const parsed = labelLayoutSchema.safeParse(req.body);
+  if (!parsed.success || parsed.data.gapX !== 0 || parsed.data.gapY !== 0 ||
+      parsed.data.offsetX !== 0 || parsed.data.offsetY !== 0) {
+    return res.status(400).json({ error: 'Invalid legacy label layout' });
+  }
+  try {
+    const config = await loadConfig();
+    const c = parsed.data;
+    config.printing = { ...config.printing,
+      label_rows: c.rows, label_columns: c.columns, label_width: c.width, label_height: c.height,
+      label_margin_top: c.marginTop, label_margin_bottom: c.marginBottom,
+      label_margin_left: c.marginLeft, label_margin_right: c.marginRight, label_show_borders: c.showBorders,
+    };
+    await saveConfig(config, { reconfigureDatabase: false });
+    return res.json({ success: true });
+  } catch (error) {
+    console.error('Failed to save label defaults:', error);
+    return res.status(500).json({ error: 'Failed to save label defaults' });
+  }
+});
+
 // POST /api/configuration/save - Save configuration
 router.post('/save', async (req, res) => {
   try {
@@ -96,6 +124,14 @@ router.post('/save', async (req, res) => {
       config.database.db_host = 'localhost';
     }
     
+    if (config.printing) {
+      const current = await loadConfig();
+      for (const key of labelSettingKeys) {
+        if (config.printing[key] === undefined && current.printing?.[key] !== undefined) {
+          Object.assign(config.printing, { [key]: current.printing[key] });
+        }
+      }
+    }
     const result = await saveConfig(config);
     
     if (process.env.DEBUG === 'true') {

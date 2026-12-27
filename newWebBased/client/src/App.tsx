@@ -57,6 +57,7 @@ import TeamScoreCapture from '@/pages/GroupTeamScoring/TeamScoreCapture'
 import Documents from '@/pages/Documents'
 import Analyzer from '@/pages/Analyzer'
 import ScoreCaptureV2 from '@/pages/ScoreCaptureV2'
+import LabelSettings from '@/pages/LabelSettings'
 
 function App() {
   return (
@@ -117,6 +118,7 @@ function App() {
             <Route path="/locations-debug" element={<LocationsDebug />} />
             <Route path="/persons" element={<PersonsUnified />} />
             <Route path="/certificate-layouts" element={<CertificateLayouts />} />
+            <Route path="/label-settings" element={<LabelSettings />} />
             <Route path="/status-management" element={<StatusUnified />} />
             <Route path="/documents" element={<Documents />} />
             <Route path="/configuration" element={<Configuration />} />

@@ -3,6 +3,13 @@
     "name": "TurnFix",
     "title": "Turnwettkampf-Verwaltung"
   },
+  "labelSettings": {
+    "title": "Etiketten verwalten",
+    "subtitle": "Druckerprofile in der Datenbank und bisherige Standardwerte in der Serverkonfiguration verwalten",
+    "saveDefaults": "Standardwerte speichern",
+    "defaultsSaved": "Standardwerte gespeichert.",
+    "defaultsSaveError": "Standardwerte konnten nicht gespeichert werden."
+  },
   "navigation": {
     "managementCenter": "Verwaltungszentrale",
     "events": "Veranstaltungen",
@@ -25,7 +32,13 @@
     "subtitle": "Verwalten Sie Ihre Turnwettkämpfe und Veranstaltungen von diesem Startbildschirm aus.",
     "databaseManagement": {
       "title": "Datenverwaltung",
-      "subtitle": "Verwalten Sie Athleten, Vereine und Organisationsstrukturen",
+      "subtitle": "Stammdaten, Disziplinen und Vorlagen verwalten",
+      "groups": {
+        "people": { "title": "Personen und Organisationen", "description": "Athleten, Personen, Vereine und Verbandsstrukturen" },
+        "disciplines": { "title": "Sport und Disziplinen", "description": "Sportarten, Disziplinen und Bewertungsgrundlagen" },
+        "resources": { "title": "Vorlagen und weitere Daten", "description": "Layouts, Etiketten, Status und Dateien" }
+      },
+      "labelSettings": { "title": "Etiketten verwalten", "description": "Etiketten- und Druckerprofile sowie Standardwerte verwalten" },
       "regions": {
         "title": "Gebiete verwalten",
         "description": "Turngebiete und Bezirke verwalten"
@@ -3587,7 +3600,7 @@
     "labelConfig": {
       "title": "Etiketten-Konfiguration",
       "template": "Etiketten- und Druckerprofil",
-      "legacyTemplate": "Bisherige Einstellungen (nicht gespeichert)",
+      "legacyTemplate": "Bisherige Standardwerte",
       "legacyHint": "Bisherige Einstellungen und Formatvorlagen können als eigenes Profil gespeichert werden. Gespeicherte Profile gelten für alle Arbeitsplätze dieser Datenbank.",
       "templateName": "Profilname",
       "saveNew": "Als neues Profil speichern",

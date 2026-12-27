@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { LabelConfigModal } from '../components/LabelConfigModal'
+import { LabelConfigEditor, LabelConfigModal } from '../components/LabelConfigModal'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -18,7 +18,7 @@ vi.mock('@/utils/api', () => ({
   invalidateCache: vi.fn(),
 }))
 
-import { apiGet, apiPost, apiPut } from '@/utils/api'
+import { apiDelete, apiGet, apiPost, apiPut } from '@/utils/api'
 
 describe('LabelConfigModal numeric fields', () => {
   beforeEach(() => {
@@ -98,5 +98,55 @@ describe('LabelConfigModal numeric fields', () => {
     await screen.findByRole('alert')
     expect(screen.getByRole('button', { name: 'eventParticipants.labelConfig.generatePDF' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'eventParticipants.labelConfig.testPage' })).toBeDisabled()
+  })
+
+  it('edits legacy defaults on the management page without changing saved profiles', async () => {
+    vi.mocked(apiPut).mockResolvedValue({ success: true })
+    const onTestPrint = vi.fn()
+    render(<LabelConfigEditor isOpen management onTestPrint={onTestPrint} />)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'labelSettings.saveDefaults' })).toBeEnabled())
+    fireEvent.change(screen.getAllByRole('spinbutton')[0], { target: { value: '15' } })
+    fireEvent.click(screen.getByRole('button', { name: 'eventParticipants.labelConfig.testPage' }))
+    expect(onTestPrint).toHaveBeenCalledWith(expect.objectContaining({ rows: 15 }))
+    fireEvent.click(screen.getByRole('button', { name: 'labelSettings.saveDefaults' }))
+    await waitFor(() => expect(apiPut).toHaveBeenCalledWith('/configuration/label-defaults', expect.objectContaining({
+      rows: 15, columns: 4, gapX: 0, offsetX: 0,
+    })))
+    expect(await screen.findByRole('status')).toHaveTextContent('labelSettings.defaultsSaved')
+    expect(screen.queryByRole('button', { name: 'eventParticipants.labelConfig.generatePDF' })).not.toBeInTheDocument()
+  })
+
+  it('shows an error when saving legacy defaults fails', async () => {
+    vi.mocked(apiPut).mockRejectedValue(new Error('save failed'))
+    render(<LabelConfigEditor isOpen management />)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'labelSettings.saveDefaults' })).toBeEnabled())
+    fireEvent.click(screen.getByRole('button', { name: 'labelSettings.saveDefaults' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('labelSettings.defaultsSaveError')
+  })
+
+  it('updates and deletes a stored profile on the management page', async () => {
+    const config = {
+      rows: 7, columns: 2, width: 99.1, height: 38.1,
+      marginLeft: 4.65, marginRight: 4.65, marginTop: 15.15, marginBottom: 15.15,
+      gapX: 2.5, gapY: 0, offsetX: 0, offsetY: 0, showBorders: false,
+    }
+    vi.mocked(apiGet).mockImplementation((path: string) => Promise.resolve(
+      path.endsWith('/label-templates') ? [{ id: 5, name: 'Printer', config }] : {},
+    ))
+    vi.mocked(apiPut).mockImplementation(async (_path, payload) => ({ id: 5, ...payload }))
+    vi.mocked(apiDelete).mockResolvedValue({ success: true })
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<LabelConfigEditor isOpen management />)
+    await waitFor(() => expect(screen.getByLabelText('eventParticipants.labelConfig.template')).toHaveValue('5'))
+    fireEvent.change(document.getElementById('label-offsetX')!, { target: { value: '1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'eventParticipants.labelConfig.saveChanges' }))
+    await waitFor(() => expect(apiPut).toHaveBeenCalledWith('/configuration/label-templates/5', {
+      name: 'Printer', config: { ...config, offsetX: 1 },
+    }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'eventParticipants.labelConfig.deleteTemplate' })).toBeEnabled())
+    fireEvent.click(screen.getByRole('button', { name: 'eventParticipants.labelConfig.deleteTemplate' }))
+    await waitFor(() => expect(apiDelete).toHaveBeenCalledWith('/configuration/label-templates/5'))
+    expect(await screen.findByRole('button', { name: 'labelSettings.saveDefaults' })).toBeEnabled()
+    vi.restoreAllMocks()
   })
 })

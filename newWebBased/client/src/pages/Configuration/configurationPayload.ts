@@ -9,11 +9,7 @@ export const buildConfigurationPayload = (sections: ConfigSection[]): Configurat
       return settings
     }, {})
 
-    if (section.id === 'participant-labels') {
-      payload.printing = { ...payload.printing, ...sectionSettings }
-    } else {
-      payload[section.id] = sectionSettings
-    }
+    payload[section.id] = sectionSettings
 
     return payload
   }, {})

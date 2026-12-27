@@ -384,7 +384,7 @@ export const updateEnvFile = async (config: AppConfig): Promise<void> => {
  * Save configuration to file, update .env, and trigger Prisma regeneration + PM2 restart
  * Returns an object with success status and the currently connected database name.
  */
-export const saveConfig = async (config: AppConfig): Promise<{ success: boolean; connectedDatabase?: string }> => {
+export const saveConfig = async (config: AppConfig, options: { reconfigureDatabase?: boolean } = {}): Promise<{ success: boolean; connectedDatabase?: string }> => {
   try {
     await ensureConfigDir();
     
@@ -400,7 +400,7 @@ export const saveConfig = async (config: AppConfig): Promise<{ success: boolean;
     
     // Update .env file with database configuration
     let connectedDatabase: string | undefined;
-    if (config.database) {
+    if (config.database && options.reconfigureDatabase !== false) {
       await updateEnvFile(config);
 
       // Reconnect the running Prisma singleton to the (potentially new) database

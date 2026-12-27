@@ -3,6 +3,13 @@
     "name": "TurnFix",
     "title": "Gymnastics Competition Management"
   },
+  "labelSettings": {
+    "title": "Manage labels",
+    "subtitle": "Manage database-backed printer profiles and legacy defaults in the server configuration",
+    "saveDefaults": "Save defaults",
+    "defaultsSaved": "Defaults saved.",
+    "defaultsSaveError": "Could not save defaults."
+  },
   "navigation": {
     "managementCenter": "Management Center",
     "events": "Events",
@@ -25,7 +32,13 @@
     "subtitle": "Manage your gymnastics competitions and events from this home screen.",
     "databaseManagement": {
       "title": "Database Management",
-      "subtitle": "Manage athletes, clubs, and organizational structure",
+      "subtitle": "Manage master data, disciplines, and templates",
+      "groups": {
+        "people": { "title": "People and organizations", "description": "Athletes, people, clubs, and associations" },
+        "disciplines": { "title": "Sports and disciplines", "description": "Sports, disciplines, and scoring" },
+        "resources": { "title": "Templates and other data", "description": "Layouts, labels, statuses, and files" }
+      },
+      "labelSettings": { "title": "Manage labels", "description": "Manage label and printer profiles and defaults" },
       "regions": {
         "title": "Manage Regions",
         "description": "Manage gymnastics regions and districts"
@@ -3550,7 +3563,7 @@
     "labelConfig": {
       "title": "Label Configuration",
       "template": "Label and printer profile",
-      "legacyTemplate": "Previous settings (not saved)",
+      "legacyTemplate": "Previous defaults",
       "legacyHint": "Previous settings and format presets can be saved as a profile. Saved profiles are shared by all workstations using this database.",
       "templateName": "Profile name",
       "saveNew": "Save as new profile",

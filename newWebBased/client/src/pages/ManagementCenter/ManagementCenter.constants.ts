@@ -22,6 +22,7 @@ import {
   TagIcon,
   ClockIcon,
   RectangleGroupIcon,
+  PrinterIcon,
 } from '@heroicons/react/24/outline'
 
 export interface ActionItem {
@@ -96,6 +97,7 @@ export const getDatabaseManagementActions = (statistics: Statistics): DbActionIt
   { name: 'Manage Discipline Groups', description: 'Manage discipline groups and categories', href: '/discipline-groups', icon: TagIcon, color: 'bg-slate-500', count: statistics.totalDisciplineGroups, countLabel: 'Groups' },
   { name: 'Discipline Fields', description: 'Manage scoring fields for each discipline', href: '/discipline-fields', icon: CogIcon, color: 'bg-purple-500', count: statistics.totalDisciplineFields || 0, countLabel: 'Fields' },
   { name: 'Certificate Layouts', description: 'Design and manage certificate templates and layouts', href: '/certificate-layouts', icon: DocumentTextIcon, color: 'bg-pink-500', count: statistics.totalCertificateLayouts, countLabel: 'Layouts' },
+  { name: 'Label Settings', description: 'Manage label and printer profiles', href: '/label-settings', icon: PrinterIcon, color: 'bg-blue-500' },
   { name: 'Status Management', description: 'Manage participant statuses and squad states', href: '/status-management', icon: CogIcon, color: 'bg-violet-500', count: statistics.totalStatuses, countLabel: 'Statuses' },
   { name: 'Manage Documents', description: 'Manage icons, images, XML imports and preset files', href: '/documents', icon: DocumentTextIcon, color: 'bg-sky-500', count: statistics.totalDocuments, countLabel: 'Files' },
   { name: 'Create Event', description: 'Set up a new gymnastics competition', href: '/events', icon: CalendarDaysIcon, color: 'bg-blue-500', count: statistics.activeEvents, countLabel: 'Events' },

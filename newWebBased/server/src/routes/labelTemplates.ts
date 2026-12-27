@@ -6,9 +6,7 @@ import { authenticateToken } from '../middleware/authBypass';
 
 const router = Router();
 const spacing = z.number().finite().min(0).max(50);
-const templateSchema = z.object({
-  name: z.string().trim().min(1).max(100),
-  config: z.object({
+export const labelLayoutSchema = z.object({
     rows: z.number().int().min(1).max(20),
     columns: z.number().int().min(1).max(10),
     width: z.number().finite().min(10).max(200),
@@ -28,7 +26,11 @@ const templateSchema = z.object({
     c.marginLeft + c.offsetX >= 0 && c.marginTop + c.offsetY >= 0 &&
     c.marginLeft + c.offsetX + c.columns * c.width + (c.columns - 1) * c.gapX <= 210.0001 &&
     c.marginTop + c.offsetY + c.rows * c.height + (c.rows - 1) * c.gapY <= 297.0001,
-  'Label layout does not fit on A4'),
+  'Label layout does not fit on A4');
+
+const templateSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  config: labelLayoutSchema,
 }).strict();
 
 const serialize = (row: { int_etiketten_vorlagenid: number; var_name: string; js_einstellungen: Prisma.JsonValue }) => ({

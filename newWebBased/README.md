@@ -110,10 +110,14 @@ combination; profiles and printer correction offsets are shared through the
 active database. Apply the Prisma migrations and generate the Prisma client
 before using profiles.
 
-The previous JSON settings remain unchanged and can be selected as "Previous
-settings" in the label dialog, reviewed, and explicitly saved as a new profile.
-They do not overwrite saved profiles. Start row, start column and sorting are
-per print job and are not saved to the profile.
+In Database Management, open **Templates and other data → Manage labels** to
+create, update or delete profiles and edit the previous JSON defaults. The
+defaults are also available as "Previous defaults" in the print dialog and can
+be saved as a new profile; changing them does not overwrite existing profiles.
+Defaults remain in the server configuration file, while named profiles are
+stored in the active database.
+Start row, start column and sorting are per print job and are not saved to the
+profile.
 
 Print the test-page PDF on plain A4 paper at **100% / actual size**, without
 fit-to-page, and compare it with the label sheet. Adjust the horizontal and

@@ -15,14 +15,22 @@ interface Props {
   onToggle: () => void
 }
 
+const groups: ReadonlyArray<{ key: string; paths: readonly string[] }> = [
+  { key: 'people', paths: ['/countries', '/associations', '/regions', '/clubs', '/participants', '/persons', '/locations'] },
+  { key: 'disciplines', paths: ['/areas', '/disciplines', '/sports', '/formulas', '/discipline-groups', '/discipline-fields'] },
+  { key: 'resources', paths: ['/certificate-layouts', '/label-settings', '/status-management', '/documents', '/events'] },
+]
+
 export function DatabaseManagementSection({ statistics, isCollapsed, onToggle }: Props) {
   const { t } = useTranslation()
   const actions = getDatabaseManagementActions(statistics)
 
   return (
     <div>
-      <div
-        className="flex items-center justify-between mb-6 cursor-pointer hover:bg-gray-50 p-3 rounded-lg transition-colors border border-transparent hover:border-gray-200"
+      <button
+        type="button"
+        aria-expanded={!isCollapsed}
+        className="w-full text-left flex items-center justify-between mb-6 cursor-pointer hover:bg-gray-50 p-3 rounded-lg transition-colors border border-transparent hover:border-gray-200"
         onClick={onToggle}
       >
         <div className="flex items-center">
@@ -30,7 +38,7 @@ export function DatabaseManagementSection({ statistics, isCollapsed, onToggle }:
             <BuildingOfficeIcon className="h-6 w-6 text-gray-600" />
           </div>
           <div>
-            <h2 className="text-xl font-semibold text-gray-900">{t('managementCenter.databaseManagement.title')}</h2>
+            <span role="heading" aria-level={2} className="block text-xl font-semibold text-gray-900">{t('managementCenter.databaseManagement.title')}</span>
             <p className="text-sm text-gray-600">{t('managementCenter.databaseManagement.subtitle')}</p>
           </div>
         </div>
@@ -38,11 +46,21 @@ export function DatabaseManagementSection({ statistics, isCollapsed, onToggle }:
           <span>{isCollapsed ? t('managementCenter.buttons.expand') : t('managementCenter.buttons.collapse')}</span>
           {isCollapsed ? <ChevronDownIcon className="h-4 w-4" /> : <ChevronUpIcon className="h-4 w-4" />}
         </div>
-      </div>
+      </button>
 
       {!isCollapsed && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {actions.map((action) => {
+        <div className="space-y-6">
+          {groups.map(group => (
+            <details key={group.key} className="bg-white border rounded-lg group">
+              <summary className="flex cursor-pointer items-center justify-between p-4 hover:bg-gray-50 rounded-lg">
+                <span>
+                  <span className="block text-lg font-semibold text-gray-900">{t(`managementCenter.databaseManagement.groups.${group.key}.title`)}</span>
+                  <span className="block text-sm text-gray-600">{t(`managementCenter.databaseManagement.groups.${group.key}.description`)}</span>
+                </span>
+                <ChevronDownIcon className="h-5 w-5 text-gray-600 group-open:rotate-180 transition-transform" />
+              </summary>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 p-4 border-t">
+          {actions.filter(action => group.paths.includes(action.href)).map((action) => {
             const Icon = action.icon
             const translated = translateAction(action, t)
             return (
@@ -75,6 +93,9 @@ export function DatabaseManagementSection({ statistics, isCollapsed, onToggle }:
               </Link>
             )
           })}
+              </div>
+            </details>
+          ))}
         </div>
       )}
     </div>
