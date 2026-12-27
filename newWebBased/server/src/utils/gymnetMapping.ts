@@ -3,9 +3,8 @@
  * 
  * Maps GymNet discipline numbers (wedDisNr) and IDs (wedDisID) to TurnFix database discipline IDs.
  * 
- * The mapping is defined ONLY by IDs in src/data/json/gymnet-mapping.<profile>.json
- * (profile via env GYMNET_MAPPING_PROFILE: "preset" = DB from the DB wizard,
- * "existing" = grown DB). No name matching. See TD-08 in Instructions2.md.
+ * Runtime import/export mappings are loaded from the active database.
+ * JSON profiles provide preset data and explicit legacy migration input.
  * 
  * The wedDisNr numbering system:
  *   Tens digit = apparatus:
@@ -31,12 +30,10 @@ export { DISCIPLINE_IDS, DISCIPLINE_NAMES };
 // Every supported code is listed explicitly — no formula guessing.
 // ============================================================================
 
-// The tables live in JSON files (src/data/json/gymnet-mapping.<profile>.json) and map to
-// discipline IDs only. Profile "preset" = database created by the DB wizard,
-// profile "existing" = grown database with historical IDs.
+// JSON profiles are also retained for legacy callers and migration previews.
 
-interface MappingEntry { id: number; name?: string }
-interface MappingFile {
+export interface MappingEntry { id: number; name?: string }
+export interface MappingFile {
   profile: string;
   byWedDisId: Record<string, MappingEntry>;
   byWedDisNr: Record<string, MappingEntry>;
@@ -66,7 +63,7 @@ export function getActiveMappingProfile(): GymnetMappingProfile {
 
 const mappingCache = new Map<GymnetMappingProfile, MappingTables>();
 
-interface MappingTables {
+export interface MappingTables {
   byNr: Record<number, number>;
   byId: Record<number, number>;
   names: Record<number, string>;
@@ -90,6 +87,25 @@ function getMappingTables(): MappingTables {
     tables = { byNr: toIdTable(data.byWedDisNr, names), byId: toIdTable(data.byWedDisId, names), names };
     mappingCache.set(profile, tables);
     console.log(`[GymNetMapping] Loaded profile "${profile}": ${Object.keys(tables.byNr).length} wedDisNr, ${Object.keys(tables.byId).length} wedDisID entries`);
+  }
+  return tables;
+}
+
+export function loadMappingProfile(profile: GymnetMappingProfile): MappingFile {
+  return JSON.parse(fs.readFileSync(resolveMappingPath(profile), 'utf-8')) as MappingFile;
+}
+
+export async function loadDatabaseMapping(db: PrismaClientType): Promise<MappingTables> {
+  const rows = await db.tfx_disziplinen_import_ids.findMany({
+    where: { var_quelle: 'gymnet', var_typ: { in: ['wedDisID', 'wedDisNr'] } },
+  });
+  const tables: MappingTables = { byId: {}, byNr: {}, names: {} };
+  for (const row of rows) {
+    const code = Number(row.var_import_id);
+    if (!Number.isSafeInteger(code) || code <= 0) {
+      throw new Error(`Ungültige GymNet-Disziplinkennung in der Datenbank: ${row.var_import_id}`);
+    }
+    (row.var_typ === 'wedDisID' ? tables.byId : tables.byNr)[code] = row.int_disziplinenid;
   }
   return tables;
 }
@@ -133,8 +149,7 @@ export const BASE_DTB_MAPPING: Record<string, DisciplineMapping> = {
 /**
  * Maps a GymNet wedDisNr code to a TurnFix discipline database ID.
  * 
- * Uses an explicit lookup table — every supported code has a deterministic
- * mapping to a fixed discipline ID assigned by the DB Wizard.
+ * Uses an explicit lookup table. Runtime callers pass the active database mapping.
  * 
  * Supports:
  * - Kür codes: 100-150 (m), 160-190 (w)
@@ -150,9 +165,10 @@ export const BASE_DTB_MAPPING: Record<string, DisciplineMapping> = {
  */
 export function wedDisNrToTurnFixId(
   wedDisNr: string | number,
-  options?: { wedDisId?: string | number | null; wedDisName?: string | null }
+  options?: { wedDisId?: string | number | null; wedDisName?: string | null },
+  tables: MappingTables = getMappingTables(),
 ): number | null {
-  const { byId, byNr } = getMappingTables();
+  const { byId, byNr } = tables;
   const wedDisIdRaw = options?.wedDisId;
   const wedDisId = typeof wedDisIdRaw === 'string' ? parseInt(wedDisIdRaw, 10) : wedDisIdRaw;
   if (wedDisId !== undefined && wedDisId !== null && !isNaN(wedDisId)) {
@@ -186,8 +202,8 @@ export function wedDisNrToName(
  * If multiple wedDisNr values map to the same TurnFix discipline ID,
  * prefer the base DTB range (200-299), otherwise use the lowest code.
  */
-export function turnFixIdToWedDisNr(turnFixId: number): number | null {
-  const candidates = Object.entries(getMappingTables().byNr)
+export function turnFixIdToWedDisNr(turnFixId: number, tables: MappingTables = getMappingTables()): number | null {
+  const candidates = Object.entries(tables.byNr)
     .filter(([, id]) => id === turnFixId)
     .map(([wedDisNr]) => Number(wedDisNr))
     .filter((value) => !Number.isNaN(value));

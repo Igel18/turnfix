@@ -22,6 +22,7 @@ export interface GymNetPresetStats {
   totalDevices: number;
   createdFields: number;
   totalFields: number;
+  warnings?: string[];
 }
 
 export interface ProductionDisciplinesStats {

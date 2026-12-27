@@ -51,6 +51,16 @@
         "description": "Manage gender categories and areas"
       },
       "disciplines": {
+        "gymnet": {
+          "action": "Edit GymNet mappings",
+          "actionFor": "Edit GymNet mappings for {{name}}",
+          "title": "GymNet mappings: {{name}}",
+          "help": "Separate positive numbers with commas or spaces. Each number can be assigned to only one discipline. wedDisID takes precedence over wedDisNr.",
+          "loadError": "Could not load GymNet mappings.",
+          "saveError": "Could not save GymNet mappings.",
+          "conflict": "At least one code is already assigned to another discipline.",
+          "invalid": "Please enter distinct positive whole numbers."
+        },
         "title": "Manage Disciplines",
         "description": "Configure gymnastics disciplines and apparatus"
       },

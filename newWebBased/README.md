@@ -75,6 +75,32 @@ Each event must be reviewed separately. Existing mappings are never overwritten
 and the original files are retained. The same GymNet ID can be assigned to
 multiple events; such duplicates are displayed as warnings.
 
+## GymNet discipline mappings
+
+The database stores GymNet `wedDisID` and `wedDisNr` mappings separately;
+several codes can refer to one discipline, and `wedDisID` takes precedence.
+The database setup wizard installs mappings for the GymNet preset. Existing
+formulas and discipline fields are preserved, with differences reported in
+the wizard. Mappings can be edited in discipline management.
+
+Existing databases must be migrated and their mappings explicitly reviewed.
+From the `server` directory, with `DATABASE_URL` pointing to the intended
+database, run one of:
+
+```bash
+npx ts-node src/scripts/importLegacyGymnetDisciplineMappings.ts --profile preset
+npx ts-node src/scripts/importLegacyGymnetDisciplineMappings.ts --profile existing
+```
+
+The preview displays the database target, each code, expected and actual
+discipline names, and any conflicts. After reviewing it, repeat the chosen
+command with `--apply --confirm-target "<target>" --confirm-profile <profile>
+--confirm-preview <preview>`, using the exact values from the preview.
+If the proposed mappings change, a new preview and confirmation are required.
+Only entries whose local ID and name both match and which are not already
+assigned are imported. Existing assignments are never overwritten. Review
+skipped entries and correct them in discipline management.
+
 ## 🛡️ System Hardening (New!)
 
 TurnFix now includes **enterprise-grade stability features**:

@@ -50,6 +50,7 @@ model tfx_disziplinen {
   bol_w                         Boolean?                        @default(true)
   int_formelid                  Int?
   bol_berechnen                 Boolean?                        @default(true)
+  tfx_disziplinen_import_ids    tfx_disziplinen_import_ids[]
   tfx_disgrp_x_disziplinen      tfx_disgrp_x_disziplinen[]
   tfx_formeln                   tfx_formeln?                    @relation(fields: [int_formelid], references: [int_formelid], onDelete: Restrict, onUpdate: Restrict, map: "fky_formelid")
   tfx_sport                     tfx_sport                       @relation(fields: [int_sportid], references: [int_sportid], onUpdate: Restrict, map: "fky_sportid")
@@ -60,6 +61,18 @@ model tfx_disziplinen {
   tfx_wertungen_details         tfx_wertungen_details[]
   tfx_wertungen_x_disziplinen   tfx_wertungen_x_disziplinen[]
   tfx_wettkaempfe_x_disziplinen tfx_wettkaempfe_x_disziplinen[]
+}
+
+model tfx_disziplinen_import_ids {
+  int_disziplinen_import_idsid Int              @id @default(autoincrement())
+  int_disziplinenid            Int
+  var_quelle                   String           @db.VarChar(64)
+  var_typ                      String           @db.VarChar(64)
+  var_import_id                String           @db.VarChar(255)
+  tfx_disziplinen              tfx_disziplinen  @relation(fields: [int_disziplinenid], references: [int_disziplinenid], onDelete: Cascade, onUpdate: Cascade, map: "tfx_disziplinen_import_ids_discipline_fkey")
+
+  @@unique([var_quelle, var_typ, var_import_id], map: "tfx_disziplinen_import_ids_external_key")
+  @@index([int_disziplinenid], map: "tfx_disziplinen_import_ids_discipline_idx")
 }
 
 model tfx_disziplinen_felder {

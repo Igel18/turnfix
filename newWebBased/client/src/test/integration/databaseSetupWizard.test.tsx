@@ -995,6 +995,10 @@ describe('useDatabaseSetupWizard — executeStep all steps', () => {
   // ── gymnet-preset ─────────────────────────────────────────────
 
   it('gymnet-preset succeeds with stats', async () => {
+    cbs.onApplyGymNetPreset.mockResolvedValueOnce({
+      success: true,
+      stats: { createdFormulas: 0, totalFormulas: 1, createdDevices: 0, totalDevices: 1, createdFields: 0, totalFields: 1, warnings: ['Formula differs'] },
+    });
     const { result } = renderHook(() => useDatabaseSetupWizard(hookParams()), { wrapper: i18nWrapper });
     await completeRequiredSteps(result);
     await act(async () => { await result.current.executeStep('gymnet-preset'); });
@@ -1002,6 +1006,7 @@ describe('useDatabaseSetupWizard — executeStep all steps', () => {
     expect(cbs.onApplyGymNetPreset).toHaveBeenCalled();
     const output = result.current.steps[5].output || [];
     expect(output.some(l => l.includes('Formeln'))).toBe(true);
+    expect(output.some(l => l.includes('Formula differs'))).toBe(true);
   });
 
   it('gymnet-preset failure', async () => {

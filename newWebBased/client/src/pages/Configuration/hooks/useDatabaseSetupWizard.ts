@@ -347,6 +347,7 @@ export function useDatabaseSetupWizard({
                 addStepOutput(stepId, `  📊 ${result.stats.createdFormulas}/${result.stats.totalFormulas} Formeln angelegt`);
                 addStepOutput(stepId, `  📊 ${result.stats.createdDevices}/${result.stats.totalDevices} Geräte angelegt`);
                 addStepOutput(stepId, `  📊 ${result.stats.createdFields}/${result.stats.totalFields} Felder angelegt`);
+                result.stats.warnings?.forEach((warning: string) => addStepOutput(stepId, `  ⚠️ ${warning}`));
               }
               updateStepStatus(stepId, 'success');
             } else {

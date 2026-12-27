@@ -3,7 +3,7 @@ import { parseXmlAsync } from './gymnetXmlParser';
 import type { GymNetExportCompetition, GymNetExportParticipant } from './gymnetXmlExport';
 import { resolveCompetitionResults } from './gymnetXmlExport';
 import type { CompetitionRankingResult } from '@turnfix/shared';
-import { wedDisNrToTurnFixId } from './gymnetMapping';
+import { wedDisNrToTurnFixId, type MappingTables } from './gymnetMapping';
 
 interface MergeStats {
   competitionsMatched: number;
@@ -231,20 +231,19 @@ function extractTemplateCompetitionEntries(competitionNode: any): TemplatePartic
 
 function findDisciplineMatch(
   participant: GymNetExportParticipant,
-  templateDisciplineNode: any
+  templateDisciplineNode: any,
+  mapping?: MappingTables,
 ): GymNetExportParticipant['disciplines'][number] | null {
   const wedDisNrRaw = templateDisciplineNode?.wedDisNr;
   const wedDisIdRaw = templateDisciplineNode?.wedDisID;
   const mappedDisciplineId = wedDisNrToTurnFixId(wedDisNrRaw, {
     wedDisId: wedDisIdRaw,
     wedDisName: templateDisciplineNode?.wedDisName,
-  });
+  }, mapping);
 
   if (mappedDisciplineId !== null) {
-    const byMappedId = participant.disciplines.find((discipline) => discipline.disciplineId === mappedDisciplineId);
-    if (byMappedId) {
-      return byMappedId;
-    }
+    const matched = participant.disciplines.find((discipline) => discipline.disciplineId === mappedDisciplineId);
+    if (matched || mapping) return matched ?? null;
   }
 
   const templateByName = normalizeNameForComparison(templateDisciplineNode?.wedDisName);
@@ -317,7 +316,8 @@ function findCompetitionMatch(
 
 export async function mergeGymNetTemplateWithResults(
   templateXml: string,
-  exportCompetitions: GymNetExportCompetition[]
+  exportCompetitions: GymNetExportCompetition[],
+  mapping?: MappingTables,
 ): Promise<{ xml: string; stats: MergeStats; report: GymNetMatchReport }> {
   const parsed = await parseXmlAsync(templateXml, {
     explicitArray: false,
@@ -367,12 +367,12 @@ export async function mergeGymNetTemplateWithResults(
       applyOverallResultFields(resultNode, matchedParticipant, results);
 
       disciplineNodes.forEach((disciplineNode) => {
-        const hasTemplateDiscipline = normalizeText(disciplineNode?.wedDisName || disciplineNode?.wedDisNr);
+        const hasTemplateDiscipline = normalizeText(disciplineNode?.wedDisName || disciplineNode?.wedDisNr || disciplineNode?.wedDisID);
         if (!hasTemplateDiscipline) {
           return;
         }
 
-        const matchedDiscipline = findDisciplineMatch(matchedParticipant, disciplineNode);
+        const matchedDiscipline = findDisciplineMatch(matchedParticipant, disciplineNode, mapping);
 
         if (!matchedDiscipline) {
           const disciplineLabel = String(disciplineNode?.wedDisName || disciplineNode?.wedDisNr || 'Unknown discipline');
