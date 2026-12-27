@@ -9,10 +9,11 @@ import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import UnifiedModal from '@/components/UnifiedModal';
 import LocalizedNumberInput from '@/components/ui/LocalizedNumberInput';
-import { apiGet } from '@/utils/api';
+import { apiDelete, apiGet, apiPost, apiPut, invalidateCache } from '@/utils/api';
 
 const LABEL_NUMERIC_FIELDS = [
   'rows', 'columns', 'width', 'height', 'marginTop', 'marginLeft', 'marginRight', 'marginBottom', 'startRow', 'startColumn',
+  'gapX', 'gapY', 'offsetX', 'offsetY',
 ] as const;
 
 export interface LabelConfig {
@@ -24,21 +25,54 @@ export interface LabelConfig {
   marginLeft: number;
   marginRight: number;
   marginBottom: number;
+  gapX: number;
+  gapY: number;
+  offsetX: number;
+  offsetY: number;
   showBorders: boolean;
   startRow: number;
   startColumn: number;
+  sortBy: 'squad' | 'club';
 }
+
+type TemplateConfig = Omit<LabelConfig, 'startRow' | 'startColumn' | 'sortBy'>;
+interface LabelTemplate {
+  id: number;
+  name: string;
+  config: TemplateConfig;
+}
+
+const BUILT_IN_TEMPLATES: Array<{ key: string; config: TemplateConfig }> = [
+  {
+    key: 'a4-2x7',
+    config: { rows: 7, columns: 2, width: 99.1, height: 38.1, marginLeft: 4.65, marginRight: 4.65,
+      marginTop: 15.15, marginBottom: 15.15, gapX: 2.5, gapY: 0, offsetX: 0, offsetY: 0, showBorders: false },
+  },
+  {
+    key: 'a4-3x8',
+    config: { rows: 8, columns: 3, width: 63.5, height: 33.9, marginLeft: 7.25, marginRight: 7.25,
+      marginTop: 12.9, marginBottom: 12.9, gapX: 2.5, gapY: 0, offsetX: 0, offsetY: 0, showBorders: false },
+  },
+];
 
 interface LabelConfigModalProps {
   isOpen: boolean;
   onClose: () => void;
   onPrint: (config: LabelConfig) => void;
+  onTestPrint: (config: LabelConfig) => void;
   participantCount: number;
 }
 
-export function LabelConfigModal({ isOpen, onClose, onPrint, participantCount }: LabelConfigModalProps) {
+export function LabelConfigModal({ isOpen, onClose, onPrint, onTestPrint, participantCount }: LabelConfigModalProps) {
   const { t } = useTranslation();
-  
+  const [templates, setTemplates] = useState<LabelTemplate[]>([]);
+  const [selectedId, setSelectedId] = useState('');
+  const [templateName, setTemplateName] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [legacyConfig, setLegacyConfig] = useState<TemplateConfig | null>(null);
   const [config, setConfig] = useState<LabelConfig>({
     rows: 16,
     columns: 4,
@@ -48,46 +82,121 @@ export function LabelConfigModal({ isOpen, onClose, onPrint, participantCount }:
     marginLeft: 8, // mm
     marginRight: 8, // mm
     marginBottom: 13, // mm
+    gapX: 0,
+    gapY: 0,
+    offsetX: 0,
+    offsetY: 0,
     showBorders: true,
     startRow: 1,
     startColumn: 1,
+    sortBy: 'squad',
   });
 
   // Load label configuration from server on mount
   useEffect(() => {
     if (isOpen) {
-      loadLabelConfig();
+      void loadLabelConfig();
     }
   }, [isOpen]);
 
   const loadLabelConfig = async () => {
+    setLoading(true);
+    setLoaded(false);
+    setError('');
     try {
-      const serverConfig = await apiGet('/configuration');
-      if (serverConfig?.printing) {
-        const p = serverConfig.printing;
-        setConfig({
-          rows: p.label_rows ?? 16,
-          columns: p.label_columns ?? 4,
-          width: p.label_width ?? 48.5,
-          height: p.label_height ?? 16.9,
-          marginTop: p.label_margin_top ?? 13,
-          marginLeft: p.label_margin_left ?? 8,
-          marginRight: p.label_margin_right ?? 8,
-          marginBottom: p.label_margin_bottom ?? 13,
-          showBorders: p.label_show_borders ?? true,
-          startRow: 1,
-          startColumn: 1,
-        });
-      }
+      invalidateCache('/configuration/label-templates');
+      invalidateCache('/configuration');
+      const [serverConfig, loadedTemplates]: [{ printing?: Record<string, number | boolean> }, LabelTemplate[]] =
+        await Promise.all([apiGet('/configuration'), apiGet('/configuration/label-templates')]);
+      if (!Array.isArray(loadedTemplates)) throw new Error('Invalid template response');
+      const p = serverConfig.printing;
+      const legacy: TemplateConfig = {
+        rows: Number(p?.label_rows ?? 16),
+        columns: Number(p?.label_columns ?? 4),
+        width: Number(p?.label_width ?? 48.5),
+        height: Number(p?.label_height ?? 16.9),
+        marginTop: Number(p?.label_margin_top ?? 13),
+        marginLeft: Number(p?.label_margin_left ?? 8),
+        marginRight: Number(p?.label_margin_right ?? 8),
+        marginBottom: Number(p?.label_margin_bottom ?? 13),
+        gapX: 0, gapY: 0, offsetX: 0, offsetY: 0,
+        showBorders: p?.label_show_borders === undefined ? true : Boolean(p.label_show_borders),
+      };
+      setLegacyConfig(legacy);
+      setTemplates(loadedTemplates);
+      const first = loadedTemplates[0];
+      setSelectedId(first ? String(first.id) : '');
+      setTemplateName(first?.name ?? '');
+      setConfig({ ...(first?.config ?? legacy), startRow: 1, startColumn: 1, sortBy: 'squad' });
+      setLoaded(true);
     } catch (error) {
-      console.error('Failed to load label configuration, using defaults:', error);
+      console.error('Failed to load label templates:', error);
+      setError(t('eventParticipants.labelConfig.loadError'));
+    } finally {
+      setLoading(false);
     }
   };
 
   const handlePrint = () => {
-    if (!LABEL_NUMERIC_FIELDS.every(field => Number.isFinite(config[field]))) return;
+    if (!isConfigValid || loading || !loaded) return;
     onPrint(config);
     onClose();
+  };
+
+  const selectTemplate = (value: string) => {
+    const selected = templates.find(item => String(item.id) === value);
+    const builtIn = BUILT_IN_TEMPLATES.find(item => item.key === value);
+    const next = selected?.config ?? builtIn?.config ?? legacyConfig;
+    if (!next) return;
+    setSelectedId(value);
+    setTemplateName(selected?.name ?? '');
+    setConfig({ ...next, startRow: 1, startColumn: 1, sortBy: 'squad' });
+  };
+
+  const saveTemplate = async (update: boolean) => {
+    if (!isConfigValid || !templateName.trim() || loading || !loaded || saving) return;
+    const { rows, columns, width, height, marginTop, marginLeft, marginRight, marginBottom,
+      gapX, gapY, offsetX, offsetY, showBorders } = config;
+    const payload = {
+      name: templateName.trim(),
+      config: { rows, columns, width, height, marginTop, marginLeft, marginRight, marginBottom,
+        gapX, gapY, offsetX, offsetY, showBorders },
+    };
+    setSaving(true);
+    setError('');
+    try {
+      const saved: LabelTemplate = update
+        ? await apiPut(`/configuration/label-templates/${selectedId}`, payload)
+        : await apiPost('/configuration/label-templates', payload);
+      setTemplates(previous => [...previous.filter(item => item.id !== saved.id), saved]
+        .sort((a, b) => a.name.localeCompare(b.name)));
+      setSelectedId(String(saved.id));
+      setTemplateName(saved.name);
+      invalidateCache('/configuration/label-templates');
+    } catch (error) {
+      console.error('Failed to save label template:', error);
+      setError(t('eventParticipants.labelConfig.saveError'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const isStoredTemplate = templates.some(item => String(item.id) === selectedId);
+  const deleteTemplate = async () => {
+    if (!isStoredTemplate || saving || !window.confirm(t('eventParticipants.labelConfig.deleteConfirm'))) return;
+    setSaving(true);
+    setError('');
+    try {
+      await apiDelete(`/configuration/label-templates/${selectedId}`);
+      setTemplates(previous => previous.filter(item => String(item.id) !== selectedId));
+      selectTemplate('');
+      invalidateCache('/configuration/label-templates');
+    } catch (error) {
+      console.error('Failed to delete label template:', error);
+      setError(t('eventParticipants.labelConfig.deleteError'));
+    } finally {
+      setSaving(false);
+    }
   };
 
   const updateNumericField = (fieldIndex: number, value: string | number, integer = false) => {
@@ -99,6 +208,7 @@ export function LabelConfigModal({ isOpen, onClose, onPrint, participantCount }:
   };
 
   const isConfigValid = LABEL_NUMERIC_FIELDS.every(field => Number.isFinite(config[field]))
+    && [config.rows, config.columns, config.startRow, config.startColumn].every(Number.isInteger)
     && config.rows >= 1 && config.rows <= 20
     && config.columns >= 1 && config.columns <= 10
     && config.width >= 10 && config.width <= 200
@@ -107,6 +217,13 @@ export function LabelConfigModal({ isOpen, onClose, onPrint, participantCount }:
     && config.marginLeft >= 0 && config.marginLeft <= 50
     && config.marginRight >= 0 && config.marginRight <= 50
     && config.marginBottom >= 0 && config.marginBottom <= 50
+    && config.gapX >= 0 && config.gapX <= 50 && config.gapY >= 0 && config.gapY <= 50
+    && config.offsetX >= -20 && config.offsetX <= 20 && config.offsetY >= -20 && config.offsetY <= 20
+    && config.marginLeft + config.columns * config.width + (config.columns - 1) * config.gapX + config.marginRight <= 210.0001
+    && config.marginTop + config.rows * config.height + (config.rows - 1) * config.gapY + config.marginBottom <= 297.0001
+    && config.marginLeft + config.offsetX >= 0 && config.marginTop + config.offsetY >= 0
+    && config.marginLeft + config.offsetX + config.columns * config.width + (config.columns - 1) * config.gapX <= 210.0001
+    && config.marginTop + config.offsetY + config.rows * config.height + (config.rows - 1) * config.gapY <= 297.0001
     && config.startRow >= 1 && config.startRow <= config.rows
     && config.startColumn >= 1 && config.startColumn <= config.columns;
 
@@ -120,6 +237,24 @@ export function LabelConfigModal({ isOpen, onClose, onPrint, participantCount }:
       fullHeight={true}
     >
       <div className="space-y-4">
+        <div className="space-y-2 rounded border p-3">
+          <label htmlFor="label-template" className="block font-medium">{t('eventParticipants.labelConfig.template')}</label>
+          <select id="label-template" value={selectedId} onChange={event => selectTemplate(event.target.value)} disabled={loading || saving} className="w-full rounded border p-2">
+            <option value="">{t('eventParticipants.labelConfig.legacyTemplate')}</option>
+            {BUILT_IN_TEMPLATES.map(template => <option key={template.key} value={template.key}>{t(`eventParticipants.labelConfig.preset.${template.key}`)}</option>)}
+            {templates.map(template => <option key={template.id} value={template.id}>{template.name}</option>)}
+          </select>
+          <p className="text-sm text-gray-600">{t('eventParticipants.labelConfig.legacyHint')}</p>
+          <label htmlFor="label-template-name" className="block">{t('eventParticipants.labelConfig.templateName')}</label>
+          <input id="label-template-name" maxLength={100} value={templateName} onChange={event => setTemplateName(event.target.value)} className="w-full rounded border p-2" />
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => void saveTemplate(false)} disabled={loading || !loaded || saving || !isConfigValid || !templateName.trim()} className="rounded border px-3 py-1 disabled:opacity-50">{t('eventParticipants.labelConfig.saveNew')}</button>
+            <button type="button" onClick={() => void saveTemplate(true)} disabled={loading || !loaded || saving || !isConfigValid || !isStoredTemplate || !templateName.trim()} className="rounded border px-3 py-1 disabled:opacity-50">{t('eventParticipants.labelConfig.saveChanges')}</button>
+            <button type="button" onClick={() => void deleteTemplate()} disabled={loading || !loaded || saving || !isStoredTemplate} className="rounded border px-3 py-1 disabled:opacity-50">{t('eventParticipants.labelConfig.deleteTemplate')}</button>
+          </div>
+        </div>
+        {error && <div role="alert" className="text-red-700">{error} <button type="button" onClick={() => void loadLabelConfig()} className="underline">{t('eventParticipants.labelConfig.retry')}</button></div>}
+        <p className="text-sm text-gray-700">{t('eventParticipants.labelConfig.printHint')}</p>
         {/* Rows and Columns */}
         <div className="grid grid-cols-2 gap-4">
           <div>
@@ -251,6 +386,18 @@ export function LabelConfigModal({ isOpen, onClose, onPrint, participantCount }:
           </div>
         </div>
 
+        <div className="grid grid-cols-2 gap-4">
+          {(['gapX', 'gapY', 'offsetX', 'offsetY'] as const).map((field, index) => (
+            <div key={field}>
+              <label htmlFor={`label-${field}`} className="block text-sm font-medium text-gray-700 mb-1">{t(`eventParticipants.labelConfig.${field}`)} (mm)</label>
+              <LocalizedNumberInput id={`label-${field}`} required min={index < 2 ? 0 : -20} max={index < 2 ? 50 : 20}
+                value={config[field]} onValueChange={value => updateNumericField(index + 10, value)}
+                className="w-full rounded-md border border-gray-300 px-3 py-2" />
+            </div>
+          ))}
+        </div>
+        {!isConfigValid && <p role="alert" className="text-red-700">{t('eventParticipants.labelConfig.invalidLayout')}</p>}
+
         {/* Show Borders Checkbox */}
         <div className="flex items-center">
           <input
@@ -263,6 +410,14 @@ export function LabelConfigModal({ isOpen, onClose, onPrint, participantCount }:
           <label htmlFor="showBorders" className="ml-2 block text-sm text-gray-900">
             {t('eventParticipants.labelConfig.showBorders')}
           </label>
+        </div>
+
+        <div>
+          <label htmlFor="label-sort" className="block font-medium">{t('eventParticipants.labelConfig.sortBy')}</label>
+          <select id="label-sort" value={config.sortBy} onChange={event => setConfig(previous => ({ ...previous, sortBy: event.target.value === 'club' ? 'club' : 'squad' }))} className="w-full rounded border p-2">
+            <option value="squad">{t('eventParticipants.labelConfig.sortSquad')}</option>
+            <option value="club">{t('eventParticipants.labelConfig.sortClub')}</option>
+          </select>
         </div>
 
         {/* Start Row / Start Column (48c) */}
@@ -335,6 +490,9 @@ export function LabelConfigModal({ isOpen, onClose, onPrint, participantCount }:
 
         {/* Action Buttons */}
         <div className="flex justify-end space-x-3 mt-6">
+          <button type="button" onClick={() => onTestPrint(config)} disabled={loading || !loaded || !isConfigValid} className="px-4 py-2 border rounded-md disabled:opacity-50">
+            {t('eventParticipants.labelConfig.testPage')}
+          </button>
           <button
             onClick={onClose}
             className="px-4 py-2 text-gray-700 bg-gray-200 rounded-lg hover:bg-gray-300 transition-colors"
@@ -343,7 +501,7 @@ export function LabelConfigModal({ isOpen, onClose, onPrint, participantCount }:
           </button>
           <button
             onClick={handlePrint}
-            disabled={!isConfigValid}
+            disabled={loading || !loaded || !isConfigValid}
             className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {t('eventParticipants.labelConfig.generatePDF')}

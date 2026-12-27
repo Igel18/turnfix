@@ -9,6 +9,7 @@ import {
   calcLabelPagesNeeded,
   sortParticipantsForLabels,
   getParticipantSquadLabel,
+  getLabelPosition,
 } from '../hooks/useLabelPrinting';
 import type { Participant } from '../EventParticipants.types';
 
@@ -109,6 +110,13 @@ const makeParticipant = (
   }) as unknown as Participant;
 
 describe('sortParticipantsForLabels', () => {
+  it('can group labels by club before squad', () => {
+    const participants = [
+      makeParticipant(1, 'female', 'A', 'Z'),
+      makeParticipant(2, 'female', 'B', 'A'),
+    ];
+    expect(sortParticipantsForLabels(participants, 'club').map(p => p.id)).toEqual([2, 1]);
+  });
   it('sorts by squad first and club second regardless of gender', () => {
     const p = [
       makeParticipant(1, 'female', 'Riege B', 'TSV A'),
@@ -118,6 +126,21 @@ describe('sortParticipantsForLabels', () => {
     ];
     const sorted = sortParticipantsForLabels(p);
     expect(sorted.map(participant => participant.id)).toEqual([4, 3, 2, 1]);
+  });
+
+  describe('label geometry', () => {
+    it('uses the physical dimensions, gaps and printer correction', () => {
+      const config = {
+        rows: 8, columns: 3, width: 63.5, height: 33.9,
+        marginLeft: 7.25, marginTop: 12.9, marginRight: 7.25, marginBottom: 12.9,
+        gapX: 2.5, gapY: 1.2, offsetX: -0.5, offsetY: 0.8,
+        startRow: 1, startColumn: 1, sortBy: 'squad' as const, showBorders: true,
+      };
+      expect(getLabelPosition(config, 0, 0).x).toBeCloseTo(6.75);
+      expect(getLabelPosition(config, 0, 0).y).toBeCloseTo(13.7);
+      expect(getLabelPosition(config, 2, 1).x).toBeCloseTo(72.75);
+      expect(getLabelPosition(config, 2, 1).y).toBeCloseTo(83.9);
+    });
   });
 
   it('sorts by squad name within same gender', () => {

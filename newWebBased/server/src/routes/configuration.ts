@@ -17,6 +17,7 @@ import { validateBackupSettings } from '../utils/backup';
 // Import sub-routers
 import seedingRouter from './configurationSeeding';
 import databaseRouter from './configurationDatabase';
+import labelTemplatesRouter from './labelTemplates';
 
 const router = express.Router();
 
@@ -28,6 +29,7 @@ router.get('/backup/status', (_req, res) => {
 // Mount sub-routers (all routes are relative to /api/configuration)
 router.use('/', seedingRouter);
 router.use('/', databaseRouter);
+router.use('/', labelTemplatesRouter);
 
 // GET /api/configuration/connected-database - Which database is Prisma actually connected to?
 router.get('/connected-database', async (_req, res) => {

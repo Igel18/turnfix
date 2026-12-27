@@ -14,6 +14,12 @@ datasource db {
   relationMode = "prisma"
 }
 
+model tfx_etiketten_vorlagen {
+  int_etiketten_vorlagenid Int    @id @default(autoincrement())
+  var_name                 String @unique @db.VarChar(100)
+  js_einstellungen         Json
+}
+
 model tfx_bereiche {
   int_bereicheid  Int               @id(map: "pkx_bereicheid") @default(autoincrement())
   var_name        String?           @db.VarChar(150)

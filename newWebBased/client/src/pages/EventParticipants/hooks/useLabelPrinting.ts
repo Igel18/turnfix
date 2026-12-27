@@ -63,36 +63,48 @@ export function getParticipantSquadLabel(participant: Participant): string {
 /**
  * Sorts participants by: 1. Squad name, 2. Club name.
  */
-export function sortParticipantsForLabels(participants: Participant[]): Participant[] {
+export function sortParticipantsForLabels(participants: Participant[], sortBy: 'squad' | 'club' = 'squad'): Participant[] {
   return [...participants].sort((a, b) => {
     const squadA = getParticipantSquadLabel(a).toLowerCase();
     const squadB = getParticipantSquadLabel(b).toLowerCase();
-    if (squadA !== squadB) return squadA.localeCompare(squadB, 'de');
-
-    return (a.club || '').toLowerCase().localeCompare((b.club || '').toLowerCase(), 'de');
+    const squadOrder = squadA.localeCompare(squadB, 'de');
+    const clubOrder = (a.club || '').toLowerCase().localeCompare((b.club || '').toLowerCase(), 'de');
+    return sortBy === 'club' ? clubOrder || squadOrder : squadOrder || clubOrder;
   });
+}
+
+export function getLabelPosition(config: LabelConfig, row: number, column: number) {
+  return {
+    x: config.marginLeft + config.offsetX + column * (config.width + config.gapX),
+    y: config.marginTop + config.offsetY + row * (config.height + config.gapY),
+  };
 }
 
 export function useLabelPrinting({ participants, competitions, eventId, squads = [] }: UseLabelPrintingProps) {
   const { t } = useTranslation();
+  const generateLabelTestPDF = (config: LabelConfig) => {
+    const doc = new jsPDF('p', 'mm', 'a4');
+    doc.setFontSize(6);
+    doc.setLineWidth(0.1);
+    for (let row = 0; row < config.rows; row++) {
+      for (let column = 0; column < config.columns; column++) {
+        const { x, y } = getLabelPosition(config, row, column);
+        doc.rect(x, y, config.width, config.height);
+        doc.text(`${row + 1}/${column + 1}`, x + 1, y + 3);
+      }
+    }
+    doc.save(`label-test-${eventId}.pdf`);
+  };
+
   const generateLabelsPDF = (config: LabelConfig) => {
     const doc = new jsPDF('p', 'mm', 'a4');
 
-    // A4 dimensions
-    const pageWidth = 210;
-    const pageHeight = 297;
-
-    // Calculate available area for labels
-    const availableWidth = pageWidth - config.marginLeft - config.marginRight;
-    const availableHeight = pageHeight - config.marginTop - config.marginBottom;
-
-    // Calculate actual label dimensions including spacing
-    const labelWidth = availableWidth / config.columns;
-    const labelHeight = availableHeight / config.rows;
+    const labelWidth = config.width;
+    const labelHeight = config.height;
 
     let currentRow = 0;
     let currentCol = 0;
-    let hasSmallSquadText = false;
+    let hasSmallText = false;
 
     // Apply start offset for 48c: skip already-used label positions on first page
     const startOffset = calcLabelStartOffset(config.startRow, config.startColumn, config.columns);
@@ -110,7 +122,7 @@ export function useLabelPrinting({ participants, competitions, eventId, squads =
     }
 
     // Sort participants by squad, then club.
-    const sortedParticipants = sortParticipantsForLabels(participants);
+    const sortedParticipants = sortParticipantsForLabels(participants, config.sortBy);
 
     const participantsWithoutSquad = sortedParticipants.filter((p) => getParticipantSquadLabel(p) === '');
     if (participantsWithoutSquad.length > 0) {
@@ -130,8 +142,7 @@ export function useLabelPrinting({ participants, competitions, eventId, squads =
       }
 
       // Calculate position
-      const x = config.marginLeft + currentCol * labelWidth;
-      const y = config.marginTop + currentRow * labelHeight;
+      const { x, y } = getLabelPosition(config, currentRow, currentCol);
 
       // Draw border if enabled
       if (config.showBorders) {
@@ -154,56 +165,39 @@ export function useLabelPrinting({ participants, competitions, eventId, squads =
       // Get squad information
       const squadInfo = getParticipantSquadLabel(participant);
 
-      // Set font for label content
-      doc.setTextColor(...pdfColors.text.primary);
-      doc.setFont(pdfFonts.tableHeader.family, 'bold');
-      doc.setFontSize(10);
-
-      // Name (top of label)
-      const nameY = y + 4;
-      doc.text(name, x + 2, nameY, { maxWidth: labelWidth - 4 });
-
-      // Start number (top right)
-      if (startNumber) {
-        doc.setFont(pdfFonts.tableHeader.family, 'bold');
-        doc.setFontSize(12);
-        const startNumberWidth = doc.getTextWidth(startNumber);
-        doc.text(startNumber, x + labelWidth - startNumberWidth - 2, nameY);
-      }
-
-      // Club
-      doc.setFont(pdfFonts.tableBody.family, 'normal');
-      doc.setFontSize(8);
-      const clubY = nameY + 4;
-      doc.text(club, x + 2, clubY, { maxWidth: labelWidth - 4 });
-
-      // Competition information
-      if (participantCompetitions) {
-        doc.setFontSize(7);
-        const competitionY = clubY + 3;
-        doc.text(participantCompetitions, x + 2, competitionY, { maxWidth: labelWidth - 4 });
-      }
-
-      // Squad information (bottom of label)
-      if (squadInfo) {
-        doc.setFontSize(7);
-        const squadWidth = labelWidth - 4;
-        const textWidth = doc.getTextWidth(squadInfo);
-        if (textWidth > squadWidth) {
-          const fontSize = 7 * squadWidth / textWidth;
-          if (fontSize < 4) hasSmallSquadText = true;
-          doc.setFontSize(fontSize);
+      const lines = [
+        { text: `${name}${startNumber ? ` ${startNumber}` : ''}`, size: 10, bold: true, squad: false },
+        { text: club, size: 8, bold: false, squad: false },
+        { text: participantCompetitions, size: 7, bold: false, squad: false },
+        { text: squadInfo, size: 7, bold: false, squad: true },
+      ].filter(line => line.text);
+      const lineHeight = (labelHeight - 2) / lines.length;
+      const textWidth = labelWidth - 4;
+      lines.forEach((line, lineIndex) => {
+        const lineTop = y + 1 + lineIndex * lineHeight;
+        const colors = line.squad ? getPdfSquadColors(squads.find(squad => squad.name === squadInfo)) : null;
+        if (colors?.fillColor) {
+          doc.setFillColor(...colors.fillColor);
+          doc.rect(x + 2, lineTop, textWidth, lineHeight, 'F');
         }
-        const squadY = y + labelHeight - 2;
-        const { fillColor, textColor } = getPdfSquadColors(squads.find(squad => squad.name === squadInfo));
-        if (fillColor) {
-          doc.setFillColor(...fillColor);
-          doc.rect(x + 2, squadY - 2.5, squadWidth, 3, 'F');
-        }
-        const [red, green, blue] = textColor ?? pdfColors.text.primary;
+        const [red, green, blue] = colors?.textColor ?? pdfColors.text.primary;
         doc.setTextColor(red, green, blue);
-        doc.text(squadInfo, x + 2, squadY);
-      }
+        doc.setFont(line.bold ? pdfFonts.tableHeader.family : pdfFonts.tableBody.family, line.bold ? 'bold' : 'normal');
+        let fontSize = Math.min(line.size, lineHeight * 72 / 25.4 * 0.8);
+        doc.setFontSize(fontSize);
+        const measuredWidth = doc.getTextWidth(line.text);
+        if (measuredWidth > textWidth) fontSize *= textWidth / measuredWidth;
+        if (fontSize < 6) hasSmallText = true;
+        doc.setFontSize(Math.max(fontSize, 4));
+        let text = line.text;
+        if (doc.getTextWidth(text) > textWidth) {
+          const characters = Array.from(text);
+          while (characters.length > 0 && doc.getTextWidth(`${characters.join('')}...`) > textWidth) characters.pop();
+          text = `${characters.join('')}...`;
+          hasSmallText = true;
+        }
+        doc.text(text, x + 2, lineTop + lineHeight * 0.78);
+      });
 
       // Move to next position
       currentCol++;
@@ -221,10 +215,11 @@ export function useLabelPrinting({ participants, competitions, eventId, squads =
     const filename = `participant-labels-${eventId}-${timestamp}.pdf`;
 
     doc.save(filename);
-    if (hasSmallSquadText) alert(t('eventParticipants.labelSquadTextTooSmall'));
+    if (hasSmallText) alert(t('eventParticipants.labelTextTooSmall'));
   };
 
   return {
     generateLabelsPDF,
+    generateLabelTestPDF,
   };
 }

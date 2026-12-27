@@ -634,7 +634,7 @@
       },
       "participantLabels": {
         "title": "Teilnehmer-Etiketten",
-        "description": "Einstellungen für Teilnehmer-Etiketten (z.B. Avery 3474 oder ähnliche Formate)",
+        "description": "Bisherige Standardwerte. Gespeicherte Druckvorlagen werden im Etikettendialog verwaltet und hiervon nicht verändert.",
         "rows": {
           "label": "Zeilen",
           "description": "Standard-Anzahl der Zeilen für Teilnehmer-Etiketten (z.B. Avery 3474: 8 Zeilen)"
@@ -3324,6 +3324,7 @@
     "noEventSelected": "Keine Veranstaltung ausgewählt",
     "selectEventPrompt": "Bitte wählen Sie eine Veranstaltung aus, um Teilnehmer zu verwalten.",
     "labelSquadTextTooSmall": "Einige Riegennamen sind auf den Etiketten sehr klein. Bitte verwenden Sie größere Etiketten.",
+    "labelTextTooSmall": "Einige Angaben sind sehr klein oder wurden gekürzt. Bitte größere Etiketten verwenden und das PDF vor dem Druck prüfen.",
     "editParticipant": {
       "title": "Teilnehmer bearbeiten",
       "firstName": "Vorname",
@@ -3467,6 +3468,32 @@
     },
     "labelConfig": {
       "title": "Etiketten-Konfiguration",
+      "template": "Etiketten- und Druckerprofil",
+      "legacyTemplate": "Bisherige Einstellungen (nicht gespeichert)",
+      "legacyHint": "Bisherige Einstellungen und Formatvorlagen können als eigenes Profil gespeichert werden. Gespeicherte Profile gelten für alle Arbeitsplätze dieser Datenbank.",
+      "templateName": "Profilname",
+      "saveNew": "Als neues Profil speichern",
+      "saveChanges": "Profil aktualisieren",
+      "deleteTemplate": "Profil löschen",
+      "deleteConfirm": "Dieses Profil wirklich löschen?",
+      "loadError": "Etiketteneinstellungen konnten nicht geladen werden. Drucken und Speichern sind gesperrt.",
+      "saveError": "Profil konnte nicht gespeichert werden. Prüfe insbesondere, ob der Name bereits existiert.",
+      "deleteError": "Profil konnte nicht gelöscht werden.",
+      "retry": "Erneut laden",
+      "printHint": "PDF auf A4 mit 100 % bzw. tatsächlicher Größe drucken, ohne Seitenanpassung. Testseite auf Normalpapier drucken und mit dem Etikettenbogen vergleichen.",
+      "gapX": "Abstand zwischen Spalten",
+      "gapY": "Abstand zwischen Zeilen",
+      "offsetX": "Druckerkorrektur horizontal",
+      "offsetY": "Druckerkorrektur vertikal",
+      "invalidLayout": "Ungültige Eingabe: Etiketten und Korrektur müssen auf das A4-Blatt passen.",
+      "sortBy": "Sortierung",
+      "sortSquad": "Riege, dann Verein",
+      "sortClub": "Verein, dann Riege",
+      "testPage": "Testseite als PDF",
+      "preset": {
+        "a4-2x7": "A4: 2 × 7, 99,1 × 38,1 mm",
+        "a4-3x8": "A4: 3 × 8, 63,5 × 33,9 mm"
+      },
       "rows": "Zeilen",
       "columns": "Spalten",
       "labelWidth": "Etikettenbreite",

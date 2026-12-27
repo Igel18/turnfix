@@ -165,7 +165,7 @@ export default function EventParticipants() {
   const paginatedParticipants = sortedParticipants.slice(startIndex, endIndex);
 
   // Label Printing Hook
-  const { generateLabelsPDF } = useLabelPrinting({
+  const { generateLabelsPDF, generateLabelTestPDF } = useLabelPrinting({
     participants: filteredParticipants,
     competitions,
     eventId: eventId || '',
@@ -454,6 +454,7 @@ export default function EventParticipants() {
               }
               generateLabelsPDF(config);
             }}
+            onTestPrint={generateLabelTestPDF}
             participantCount={filteredParticipants.length}
           />
 

@@ -104,18 +104,42 @@ describe('squad colors in PDF exports', () => {
     const { result } = renderHook(() => useLabelPrinting({ participants, competitions: [], eventId: '1', squads: [red] }));
     result.current.generateLabelsPDF({
       rows: 8, columns: 4, startRow: 1, startColumn: 1,
-      width: 48, height: 34, marginTop: 10, marginBottom: 10, marginLeft: 10, marginRight: 10, showBorders: false,
+      width: 48, height: 34, marginTop: 10, marginBottom: 10, marginLeft: 10, marginRight: 10, gapX: 0, gapY: 0, offsetX: 0, offsetY: 0, sortBy: 'squad', showBorders: false,
     });
     expect(mocks.doc.setFillColor).toHaveBeenCalledWith(255, 0, 0);
-    expect(mocks.doc.rect).toHaveBeenCalledWith(expect.any(Number), expect.any(Number), expect.any(Number), 3, 'F');
+    expect(mocks.doc.rect).toHaveBeenCalledWith(expect.any(Number), expect.any(Number), expect.any(Number), expect.any(Number), 'F');
     expect(mocks.doc.setTextColor).toHaveBeenCalledWith(255, 255, 255);
     expect(mocks.doc.setTextColor).toHaveBeenLastCalledWith(0, 0, 0);
+  });
+
+  it('uses the same measured positions for the test page and participant labels across pages', () => {
+    const participants = Array.from({ length: 4 }, (_, index) => ({
+      id: index + 1, firstname: 'A', lastname: String(index), club: 'Club',
+      squad_name: '', assignedCompetitions: [], startNumber: null,
+    })) as Participant[];
+    const { result } = renderHook(() => useLabelPrinting({ participants, competitions: [], eventId: '1' }));
+    const config = {
+      rows: 2, columns: 2, width: 50, height: 20,
+      marginTop: 10, marginBottom: 10, marginLeft: 10, marginRight: 10,
+      gapX: 3, gapY: 4, offsetX: 1, offsetY: 2,
+      startRow: 1, startColumn: 2, sortBy: 'squad' as const, showBorders: true,
+    };
+    result.current.generateLabelTestPDF(config);
+    expect(mocks.doc.rect.mock.calls).toEqual([
+      [11, 12, 50, 20], [64, 12, 50, 20], [11, 36, 50, 20], [64, 36, 50, 20],
+    ]);
+    vi.clearAllMocks();
+    result.current.generateLabelsPDF(config);
+    expect(mocks.doc.rect.mock.calls).toEqual([
+      [64, 12, 50, 20], [11, 36, 50, 20], [64, 36, 50, 20], [11, 12, 50, 20],
+    ]);
+    expect(mocks.doc.addPage).toHaveBeenCalledTimes(1);
   });
 
   it('fits a long squad name on the label instead of overflowing its edge', () => {
     const alert = vi.spyOn(window, 'alert').mockImplementation(() => {});
     const name = 'Lange Riege '.repeat(8);
-    mocks.doc.getTextWidth.mockReturnValueOnce(500);
+    mocks.doc.getTextWidth.mockImplementation((text: string) => text.length > 25 ? 500 : 5);
     const participants = [{
       id: 1, firstname: 'Anna', lastname: 'A', club: 'Verein',
       squad_name: name, assignedCompetitions: [], startNumber: null,
@@ -125,11 +149,12 @@ describe('squad colors in PDF exports', () => {
     }));
     result.current.generateLabelsPDF({
       rows: 16, columns: 4, startRow: 1, startColumn: 1,
-      width: 48, height: 17, marginTop: 10, marginBottom: 10, marginLeft: 10, marginRight: 10, showBorders: false,
+      width: 48, height: 17, marginTop: 10, marginBottom: 10, marginLeft: 10, marginRight: 10, gapX: 0, gapY: 0, offsetX: 0, offsetY: 0, sortBy: 'squad', showBorders: false,
     });
-    expect(mocks.doc.setFontSize).toHaveBeenCalledWith(expect.closeTo(0.609, 2));
-    expect(mocks.doc.text).toHaveBeenCalledWith(name.trim(), expect.any(Number), expect.any(Number));
+    expect(mocks.doc.setFontSize).toHaveBeenCalledWith(4);
+    expect(mocks.doc.text).toHaveBeenCalledWith(`${name.trim().slice(0, 22)}...`, expect.any(Number), expect.any(Number));
     expect(alert).toHaveBeenCalledOnce();
     alert.mockRestore();
+    mocks.doc.getTextWidth.mockReturnValue(5);
   });
 });

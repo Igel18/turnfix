@@ -101,6 +101,26 @@ Only entries whose local ID and name both match and which are not already
 assigned are imported. Existing assignments are never overwritten. Review
 skipped entries and correct them in discipline management.
 
+## Participant label printing
+
+Label sheets use their measured width, height, margins and horizontal and
+vertical gaps in millimetres. Select a format preset or adjust the measurements
+to match the actual sheet. Save a named profile for each sheet/printer
+combination; profiles and printer correction offsets are shared through the
+active database. Apply the Prisma migrations and generate the Prisma client
+before using profiles.
+
+The previous JSON settings remain unchanged and can be selected as "Previous
+settings" in the label dialog, reviewed, and explicitly saved as a new profile.
+They do not overwrite saved profiles. Start row, start column and sorting are
+per print job and are not saved to the profile.
+
+Print the test-page PDF on plain A4 paper at **100% / actual size**, without
+fit-to-page, and compare it with the label sheet. Adjust the horizontal and
+vertical printer correction if necessary, then save the profile. Check the
+PDF before printing, especially if a warning reports small or shortened text.
+Browser and printer settings and physical printer margins can affect alignment.
+
 ## 🛡️ System Hardening (New!)
 
 TurnFix now includes **enterprise-grade stability features**:
