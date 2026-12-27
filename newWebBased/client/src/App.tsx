@@ -35,6 +35,7 @@ import { ParticipantStatusManagement } from '@/pages/ParticipantStatusManagement
 import CompetitionStatusManagement from '@/pages/CompetitionStatusManagement'
 import EventParticipants from '@/pages/EventParticipants'
 import EventStaff from '@/pages/EventStaff'
+import JudgeAssignments from '@/pages/JudgeAssignments'
 import CertificateLayouts from '@/pages/CertificateLayouts'
 import StatusUnified from '@/pages/StatusUnified'
 import LocationsUnified from '@/pages/LocationsUnified'
@@ -76,6 +77,7 @@ function App() {
               <Route path="/competitions" element={<Competitions />} />
               <Route path="/event-participants" element={<EventParticipants />} />
               <Route path="/event-staff" element={<EventStaff />} />
+              <Route path="/judge-assignments" element={<JudgeAssignments />} />
               <Route path="/squads" element={<SquadManagement />} />
               <Route path="/groups" element={<Groups />} />
               <Route path="/teams" element={<Teams />} />

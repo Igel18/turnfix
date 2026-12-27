@@ -43,6 +43,21 @@ it('preserves existing persons and club contacts when adding memberships and ide
     expect(afterStaffMigration.rows).toEqual([{
       var_vorname: 'Existing', var_gymnet_id: null, dat_geburtstag: null, int_personenid: id,
     }]);
+    const event = await client.query(
+      'INSERT INTO "tfx_veranstaltungen" ("var_name", "dat_von", "dat_bis") VALUES ($1, $2, $3) RETURNING "int_veranstaltungenid"',
+      ['Existing event', '2026-01-01', '2026-01-01']
+    );
+    const staff = await client.query(
+      'INSERT INTO "tfx_veranstaltungen_mitarbeiter" ("int_veranstaltungenid", "int_personenid") VALUES ($1, $2) RETURNING "int_veranstaltungen_mitarbeiterid"',
+      [event.rows[0].int_veranstaltungenid, id]
+    );
+    await client.query(migration('20261227160000_judge_assignments'));
+    const afterJudgeMigration = await client.query(
+      'SELECT p."var_vorname", m."int_veranstaltungen_mitarbeiterid" FROM "tfx_personen" p JOIN "tfx_veranstaltungen_mitarbeiter" m ON m."int_personenid" = p."int_personenid"'
+    );
+    expect(afterJudgeMigration.rows).toEqual([{
+      var_vorname: 'Existing', int_veranstaltungen_mitarbeiterid: staff.rows[0].int_veranstaltungen_mitarbeiterid,
+    }]);
   } finally {
     await client.query('ROLLBACK');
     await client.end();

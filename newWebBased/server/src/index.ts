@@ -104,6 +104,7 @@ import personsRoutes from './routes/persons';
 import participantRoutes from './routes/participants';
 import eventParticipantRoutes from './routes/eventParticipants';
 import eventStaffRoutes from './routes/eventStaff';
+import judgeAssignmentRoutes from './routes/judgeAssignments';
 import resultRoutes from './routes/results';
 import competitionRoutes from './routes/competitions';
 import squadManagementRoutes from './routes/squadManagement';
@@ -288,6 +289,7 @@ app.use('/api/clubs', clubRoutes);
 app.use('/api/participants', participantRoutes);
 app.use('/api/event-participants', eventParticipantRoutes);
 app.use('/api/event-staff', eventStaffRoutes);
+app.use('/api/judge-assignments', judgeAssignmentRoutes);
 app.use('/api/events', eventRoutes); // Re-enabled with simple version
 app.use('/api/areas', areaRoutes);
 app.use('/api/sports', sportRoutes);

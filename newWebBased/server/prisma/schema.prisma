@@ -67,6 +67,7 @@ model tfx_disziplinen {
   tfx_wertungen_details         tfx_wertungen_details[]
   tfx_wertungen_x_disziplinen   tfx_wertungen_x_disziplinen[]
   tfx_wettkaempfe_x_disziplinen tfx_wettkaempfe_x_disziplinen[]
+  tfx_kampfrichter_einteilungen tfx_kampfrichter_einteilungen[]
 }
 
 model tfx_disziplinen_import_ids {
@@ -374,9 +375,23 @@ model tfx_veranstaltungen_mitarbeiter {
   tfx_veranstaltungen tfx_veranstaltungen @relation(fields: [int_veranstaltungenid], references: [int_veranstaltungenid], onDelete: Cascade, onUpdate: Cascade, map: "tfx_event_staff_event_fkey")
   tfx_personen tfx_personen @relation(fields: [int_personenid], references: [int_personenid], onDelete: Restrict, onUpdate: Cascade, map: "tfx_event_staff_person_fkey")
   tfx_aufgaben tfx_veranstaltungen_mitarbeiter_aufgaben[]
+  tfx_kampfrichter_einteilungen tfx_kampfrichter_einteilungen[]
 
   @@unique([int_veranstaltungenid, int_personenid], map: "tfx_event_staff_event_person_key")
   @@index([int_personenid], map: "tfx_event_staff_person_idx")
+}
+
+model tfx_kampfrichter_einteilungen {
+  int_kampfrichter_einteilungenid Int @id @default(autoincrement())
+  int_veranstaltungen_mitarbeiterid Int
+  int_disziplinenid Int
+  int_durchgang Int @db.SmallInt
+  int_bahn Int @db.SmallInt
+  tfx_mitarbeiter tfx_veranstaltungen_mitarbeiter @relation(fields: [int_veranstaltungen_mitarbeiterid], references: [int_veranstaltungen_mitarbeiterid], onDelete: Cascade, onUpdate: Cascade, map: "tfx_judge_assignment_staff_fkey")
+  tfx_disziplinen tfx_disziplinen @relation(fields: [int_disziplinenid], references: [int_disziplinenid], onDelete: Restrict, onUpdate: Cascade, map: "tfx_judge_assignment_discipline_fkey")
+
+  @@unique([int_veranstaltungen_mitarbeiterid, int_durchgang, int_bahn, int_disziplinenid], map: "tfx_judge_assignment_unique")
+  @@index([int_disziplinenid], map: "tfx_judge_assignment_discipline_idx")
 }
 
 model tfx_veranstaltungen_mitarbeiter_aufgaben {

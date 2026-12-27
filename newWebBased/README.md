@@ -160,6 +160,19 @@ tasks are updated by reimport; the separately editable task is not overwritten.
 If a staff import from the event wizard fails, the event remains created and the
 file can be imported again from the event staff page.
 
+## Judge assignments
+
+The judge assignment page uses each competition's round, lane and disciplines
+from time planning. Assign competitions without a lane in time planning first;
+they are listed on the assignment page instead of being placed on lane 1.
+Any event staff member can be assigned to multiple apparatus or lanes, while
+duplicate assignments to the same station are prevented.
+
+Assignments remain saved if time planning changes. Stations no longer present
+in the schedule are marked as stale; their assignments can be removed, but no
+new judges can be added there. Removing an event staff member also removes their
+judge assignments, without deleting the person.
+
 ## 🛡️ System Hardening (New!)
 
 TurnFix now includes **enterprise-grade stability features**:
