@@ -172,6 +172,9 @@ Assignments remain saved if time planning changes. Stations no longer present
 in the schedule are marked as stale; their assignments can be removed, but no
 new judges can be added there. Removing an event staff member also removes their
 judge assignments, without deleting the person.
+The PDF export includes all rounds, with apparatus and lanes in a grid. It marks
+stale assignments and lists competitions without a lane; more than three lanes
+are continued on additional pages.
 
 ## 🛡️ System Hardening (New!)
 

@@ -4,22 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { ClipboardDocumentCheckIcon } from '@heroicons/react/24/outline';
 import { EventManagementTemplate } from '@/components/templates/EventManagementTemplate';
 import { useEvent } from '@/contexts/EventContext';
-
-interface Judge {
-  id: number;
-  staffId: number;
-  firstName: string | null;
-  lastName: string | null;
-  club: string | null;
-}
-interface Station {
-  round: number;
-  lane: number;
-  disciplineId: number;
-  disciplineName: string | null;
-  stale: boolean;
-  judges: Judge[];
-}
+import { createJudgeAssignmentsPdf, personName } from './judgeAssignmentsPdf';
+import type { PlanningData, Station } from './judgeAssignmentsPdf';
 interface Staff {
   int_veranstaltungen_mitarbeiterid: number;
   var_aufgabe: string | null;
@@ -30,14 +16,7 @@ interface Staff {
   };
   tfx_aufgaben: Array<{ var_bezeichnung: string }>;
 }
-interface PlanningData {
-  rounds: number[];
-  stations: Station[];
-  unassignedCompetitions: Array<{ id: number; round: number; name: string | null; number: string | null }>;
-}
-
 const keyForStation = (station: Station) => `${station.round}:${station.lane}:${station.disciplineId}`;
-const personName = (first: string | null, last: string | null) => [first, last].filter(Boolean).join(' ');
 
 export default function JudgeAssignments() {
   const { t } = useTranslation();
@@ -132,6 +111,20 @@ export default function JudgeAssignments() {
     } finally { setBusy(false); }
   };
 
+  const exportPdf = () => {
+    if (!data || !eventId || busy || loading || !data.rounds.length) return;
+    try {
+      const event = selectedEvent || {
+        int_eventid: Number(eventId), var_eventname: `${t('judgeAssignments.pdf.event')} #${eventId}`,
+        dat_eventstartdate: '', dat_eventenddate: '', var_location: '', status: 'active' as const,
+      };
+      createJudgeAssignmentsPdf(data, event, t).save(`judge-assignments-${eventId}.pdf`);
+    } catch (exportError) {
+      console.error('Failed to export judge assignments:', exportError);
+      setError(t('judgeAssignments.pdf.error'));
+    }
+  };
+
   return <EventManagementTemplate title={t('judgeAssignments.title')} description={t('judgeAssignments.description')}
     icon={ClipboardDocumentCheckIcon} showViewToggle={false} loading={loading}>
     <div className="space-y-4 p-4">
@@ -149,6 +142,8 @@ export default function JudgeAssignments() {
             </select>
           </label>
           <Link className="text-sm underline" to={`/event-staff?eventId=${eventId}`}>{t('judgeAssignments.manageStaff')}</Link>
+          <button type="button" onClick={exportPdf} disabled={busy || !data.rounds.length}
+            className="rounded border px-3 py-2 text-sm disabled:opacity-40">{t('judgeAssignments.pdf.export')}</button>
         </div>
         {unassigned.length > 0 && <div role="status" className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
           {t('judgeAssignments.unassignedCompetitions')} {unassigned.map(item =>

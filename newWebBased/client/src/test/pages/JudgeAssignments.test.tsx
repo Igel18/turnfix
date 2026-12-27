@@ -1,7 +1,9 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import jsPDF from 'jspdf';
 import JudgeAssignments from '../../pages/JudgeAssignments';
+import * as pdf from '../../pages/judgeAssignmentsPdf';
 
 const t = (key: string) => key;
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t }) }));
@@ -10,7 +12,10 @@ vi.mock('../../components/templates/EventManagementTemplate', () => ({
   EventManagementTemplate: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 function setup(conflict = false) {
   const judge = { id: 11, staffId: 9, firstName: 'Alex', lastName: 'Test', club: 'Club A' };
@@ -87,5 +92,25 @@ describe('judge assignments page', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('judgeAssignments.conflict');
     expect(within(screen.getByRole('region', { name: 'judgeAssignments.assigned' }))
       .queryByRole('button', { name: 'judgeAssignments.removePerson' })).not.toBeInTheDocument();
+  });
+
+  it('exports the complete event, not only the selected round', async () => {
+    const doc = new jsPDF();
+    const save = vi.spyOn(doc, 'save').mockReturnValue(doc);
+    const create = vi.spyOn(pdf, 'createJudgeAssignmentsPdf').mockReturnValue(doc);
+    setup();
+    fireEvent.change(await screen.findByLabelText('judgeAssignments.round'), { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'judgeAssignments.pdf.export' }));
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({
+      rounds: [1, 2], stations: expect.arrayContaining([expect.objectContaining({ round: 1 }), expect.objectContaining({ round: 2 })]),
+    }), expect.objectContaining({ int_eventid: 42 }), t);
+    expect(save).toHaveBeenCalledWith('judge-assignments-42.pdf');
+  });
+
+  it('reports PDF creation errors', async () => {
+    vi.spyOn(pdf, 'createJudgeAssignmentsPdf').mockImplementation(() => { throw new Error('PDF failed'); });
+    setup();
+    fireEvent.click(await screen.findByRole('button', { name: 'judgeAssignments.pdf.export' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('judgeAssignments.pdf.error');
   });
 });

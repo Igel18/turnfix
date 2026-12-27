@@ -1623,7 +1623,13 @@
     "selectStation": "Select an apparatus and lane on the left.",
     "noJudges": "No judges assigned yet.",
     "removePerson": "Remove {{name}} from this assignment",
-    "remove": "Remove"
+    "remove": "Remove",
+    "pdf": {
+      "export": "PDF: all rounds",
+      "event": "Event",
+      "noLane": "Competition without a lane",
+      "error": "Could not create the PDF."
+    }
   },
   "eventStaff": {
     "title": "Event staff",

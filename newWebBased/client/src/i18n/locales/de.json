@@ -1623,7 +1623,13 @@
     "selectStation": "Bitte links ein Gerät und eine Bahn auswählen.",
     "noJudges": "Noch keine Kampfrichter zugeordnet.",
     "removePerson": "{{name}} aus der Einteilung entfernen",
-    "remove": "Entfernen"
+    "remove": "Entfernen",
+    "pdf": {
+      "export": "PDF: alle Durchgänge",
+      "event": "Veranstaltung",
+      "noLane": "Wettkampf ohne Bahn",
+      "error": "Das PDF konnte nicht erstellt werden."
+    }
   },
   "eventStaff": {
     "title": "Veranstaltungsmitarbeiter",
