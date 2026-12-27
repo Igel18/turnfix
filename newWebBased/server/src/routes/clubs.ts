@@ -2,8 +2,10 @@ import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { authenticateToken, AuthRequest } from '../middleware/authBypass';
 import prisma from '../lib/prisma';
+import clubImportIdsRouter from './clubImportIds';
 
 const router = Router();
+router.use('/', clubImportIdsRouter);
 
 // Validation schemas based on tfx_vereine table structure
 const clubCreateSchema = z.object({
@@ -347,6 +349,11 @@ router.delete('/:id', authenticateToken, async (req: AuthRequest, res: Response)
       return res.status(409).json({
         error: 'Cannot delete club with existing athletes. Please reassign or remove athletes first.'
       });
+    }
+
+    const memberCount = await prisma.tfx_personen.count({ where: { int_vereineid: id } });
+    if (memberCount > 0) {
+      return res.status(409).json({ error: 'Cannot delete club with assigned persons. Please reassign or remove the club from those persons first.' });
     }
 
     await (prisma as any).$queryRawUnsafe('DELETE FROM tfx_vereine WHERE int_vereineid = $1', id);

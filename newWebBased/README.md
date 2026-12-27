@@ -121,6 +121,19 @@ vertical printer correction if necessary, then save the profile. Check the
 PDF before printing, especially if a warning reports small or shortened text.
 Browser and printer settings and physical printer margins can affect alignment.
 
+## Persons and club identifiers
+
+Persons can optionally be assigned to a club independently of a club's contact
+person. A club with assigned persons cannot be deleted until they have been
+reassigned or unassigned.
+
+Existing clubs can store GymNet `verID` and `verDTBKennung` in their edit
+dialog. Values are stored as strings, including leading zeroes. Because their
+global uniqueness is not established, identical values on different clubs
+are displayed as conflicts rather than merged. These identifiers are currently
+maintained manually; importing them and matching clubs from GymNet files is a
+separate implementation step.
+
 ## 🛡️ System Hardening (New!)
 
 TurnFix now includes **enterprise-grade stability features**:

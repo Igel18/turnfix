@@ -1,0 +1,43 @@
+import { randomUUID } from 'crypto';
+import { readFileSync } from 'fs';
+import path from 'path';
+import { Client } from 'pg';
+
+it('preserves existing persons and club contacts when adding memberships and identifiers', async () => {
+  const client = new Client({ connectionString: process.env.DATABASE_URL });
+  const schema = `person_club_test_${randomUUID().replace(/-/g, '')}`;
+  const root = path.resolve(__dirname, '../../prisma/migrations');
+  const migration = (name: string) => readFileSync(path.join(root, name, 'migration.sql'), 'utf8');
+  await client.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(`CREATE SCHEMA "${schema}"`);
+    await client.query(`SET LOCAL search_path TO "${schema}"`);
+    for (const name of [
+      '0_init',
+      '20261226140000_optional_event_venue',
+      '20261226160000_event_squads',
+      '20261227090000_event_import_ids',
+      '20261227110000_discipline_import_ids',
+      '20261227120000_label_templates',
+    ]) await client.query(migration(name));
+    const person = await client.query(
+      'INSERT INTO "tfx_personen" ("var_vorname", "var_nachname") VALUES ($1, $2) RETURNING "int_personenid"',
+      ['Existing', 'Contact']
+    );
+    const id = person.rows[0].int_personenid;
+    await client.query(
+      'INSERT INTO "tfx_vereine" ("var_name", "int_gaueid", "int_personenid") VALUES ($1, $2, $3)',
+      ['Existing club', 1, id]
+    );
+
+    await client.query(migration('20261227130000_person_club_import_ids'));
+    const result = await client.query(
+      'SELECT p."var_vorname", p."int_vereineid", v."int_personenid" FROM "tfx_personen" p JOIN "tfx_vereine" v ON v."int_personenid" = p."int_personenid"'
+    );
+    expect(result.rows).toEqual([{ var_vorname: 'Existing', int_vereineid: null, int_personenid: id }]);
+  } finally {
+    await client.query('ROLLBACK');
+    await client.end();
+  }
+});

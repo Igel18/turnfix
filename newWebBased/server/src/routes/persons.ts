@@ -13,7 +13,8 @@ const createPersonSchema = z.object({
   var_fax: z.string().optional(),
   var_adresse: z.string().optional(),
   var_plz: z.string().optional(),
-  var_ort: z.string().optional()
+  var_ort: z.string().optional(),
+  int_vereineid: z.number().int().positive().max(2147483647).nullable().optional()
 });
 
 const updatePersonSchema = createPersonSchema.partial();
@@ -65,6 +66,8 @@ router.get('/', async (req, res) => {
     const dataQuery = `
       SELECT 
         int_personenid,
+        int_vereineid,
+        (SELECT var_name FROM tfx_vereine WHERE tfx_vereine.int_vereineid = tfx_personen.int_vereineid) AS verein_name,
         var_vorname,
         var_nachname,
         var_email,
@@ -114,6 +117,8 @@ router.get('/:id', async (req, res) => {
     const query = `
       SELECT 
         int_personenid,
+        int_vereineid,
+        (SELECT var_name FROM tfx_vereine WHERE tfx_vereine.int_vereineid = tfx_personen.int_vereineid) AS verein_name,
         var_vorname,
         var_nachname,
         var_email,
@@ -148,12 +153,15 @@ router.get('/:id', async (req, res) => {
 router.post('/', async (req, res) => {
   try {
     const validatedData = createPersonSchema.parse(req.body);
+    if (validatedData.int_vereineid != null && !await prisma.tfx_vereine.findUnique({
+      where: { int_vereineid: validatedData.int_vereineid }, select: { int_vereineid: true },
+    })) return res.status(400).json({ error: 'Club not found' });
 
     const query = `
       INSERT INTO tfx_personen (
         var_vorname, var_nachname, var_email, var_telefon, var_fax,
-        var_adresse, var_plz, var_ort
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        var_adresse, var_plz, var_ort, int_vereineid
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
       RETURNING int_personenid
     `;
 
@@ -165,7 +173,8 @@ router.post('/', async (req, res) => {
       validatedData.var_fax || null,
       validatedData.var_adresse || null,
       validatedData.var_plz || null,
-      validatedData.var_ort || null
+      validatedData.var_ort || null,
+      validatedData.int_vereineid ?? null
     ) as any[];
 
     const newPersonId = Number(result[0].int_personenid);
@@ -192,6 +201,9 @@ router.put('/:id', async (req, res) => {
     }
 
     const validatedData = updatePersonSchema.parse(req.body);
+    if (validatedData.int_vereineid != null && !await prisma.tfx_vereine.findUnique({
+      where: { int_vereineid: validatedData.int_vereineid }, select: { int_vereineid: true },
+    })) return res.status(400).json({ error: 'Club not found' });
 
     const updateFields = [];
     const values = [];

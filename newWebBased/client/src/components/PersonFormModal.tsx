@@ -1,5 +1,6 @@
 import React from 'react';
 import UnifiedModal from './UnifiedModal';
+import { useTranslation } from 'react-i18next';
 
 interface Person {
   int_personenid: number;
@@ -22,6 +23,7 @@ interface FormData {
   var_adresse: string;
   var_plz: string;
   var_ort: string;
+  int_vereineid: string;
 }
 
 interface PersonFormModalProps {
@@ -31,6 +33,9 @@ interface PersonFormModalProps {
   formData: FormData;
   setFormData: React.Dispatch<React.SetStateAction<FormData>>;
   onSubmit: (e: React.FormEvent) => void;
+  clubs: Array<{ int_vereineid: number; var_name: string }>;
+  clubsStatus: 'loading' | 'ready' | 'error';
+  onRetryClubs: () => void;
 }
 
 const PersonFormModal: React.FC<PersonFormModalProps> = ({
@@ -39,8 +44,12 @@ const PersonFormModal: React.FC<PersonFormModalProps> = ({
   editingPerson,
   formData,
   setFormData,
-  onSubmit
+  onSubmit,
+  clubs,
+  clubsStatus,
+  onRetryClubs
 }) => {
+  const { t } = useTranslation();
   const handleInputChange = (field: keyof FormData, value: string) => {
     setFormData(prev => ({
       ...prev,
@@ -83,6 +92,20 @@ const PersonFormModal: React.FC<PersonFormModalProps> = ({
                 required
               />
             </div>
+          </div>
+
+          <div>
+            <label htmlFor="person-club" className="block text-sm font-medium text-gray-700 mb-1">
+              {t('persons.club.label')}
+            </label>
+            <select id="person-club" value={formData.int_vereineid} disabled={clubsStatus !== 'ready'}
+              onChange={event => handleInputChange('int_vereineid', event.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2">
+              <option value="">{t('persons.club.none')}</option>
+              {clubs.map(club => <option key={club.int_vereineid} value={club.int_vereineid}>{club.var_name}</option>)}
+            </select>
+            {clubsStatus === 'loading' && <p>{t('persons.club.loading')}</p>}
+            {clubsStatus === 'error' && <p role="alert">{t('persons.club.loadError')} <button type="button" onClick={onRetryClubs} className="underline">{t('persons.club.retry')}</button></p>}
           </div>
 
           {/* Contact fields */}
@@ -172,6 +195,7 @@ const PersonFormModal: React.FC<PersonFormModalProps> = ({
             </button>
             <button
               type="submit"
+              disabled={clubsStatus !== 'ready'}
               className="px-4 py-2 text-sm font-medium text-white bg-blue-600 border border-transparent rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
             >
               {editingPerson ? 'Update Person' : 'Create Person'}

@@ -1171,6 +1171,18 @@
   },
   "clubs": {
     "title": "Club Management",
+    "importIds": {
+      "title": "GymNet club identifiers",
+      "hint": "Save identifiers separately. Identifiers used by other clubs are displayed, but clubs are not merged automatically.",
+      "verID": "GymNet verID",
+      "verDTBKennung": "GymNet verDTBKennung",
+      "save": "Save identifiers",
+      "saved": "Identifiers saved.",
+      "conflicts": "These identifiers are also assigned to other clubs. Please review:",
+      "loadError": "Could not load identifiers.",
+      "saveError": "Could not save identifiers.",
+      "retry": "Reload"
+    },
     "subtitle": "Manage gymnastics clubs and their information",
     "searchPlaceholder": "Search clubs...",
     "addClub": "Add Club",
@@ -1583,6 +1595,13 @@
   },
   "persons": {
     "title": "Person Management",
+    "club": {
+      "label": "Club",
+      "none": "No club",
+      "loading": "Loading clubs…",
+      "loadError": "Could not load clubs; saving is disabled.",
+      "retry": "Reload"
+    },
     "subtitle": "Manage contact persons",
     "searchPlaceholder": "Search persons...",
     "addPerson": "Add Person",

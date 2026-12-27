@@ -224,6 +224,7 @@ model tfx_mannschaften_abzug {
 
 model tfx_personen {
   int_personenid                                                            Int                   @id(map: "pky_personenid") @default(autoincrement())
+  int_vereineid                                                             Int?
   var_vorname                                                               String?               @db.VarChar(150)
   var_nachname                                                              String?               @db.VarChar(150)
   var_adresse                                                               String?               @db.VarChar(200)
@@ -234,7 +235,10 @@ model tfx_personen {
   var_email                                                                 String?               @db.VarChar(200)
   tfx_veranstaltungen_tfx_veranstaltungen_int_ansprechpartnerTotfx_personen tfx_veranstaltungen[] @relation("tfx_veranstaltungen_int_ansprechpartnerTotfx_personen")
   tfx_veranstaltungen_tfx_veranstaltungen_int_meldung_anTotfx_personen      tfx_veranstaltungen[] @relation("tfx_veranstaltungen_int_meldung_anTotfx_personen")
-  tfx_vereine                                                               tfx_vereine[]
+  tfx_vereine                                                               tfx_vereine[]         @relation("VereinKontakt")
+  tfx_verein                                                                tfx_vereine?          @relation("PersonVerein", fields: [int_vereineid], references: [int_vereineid], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([int_vereineid], map: "tfx_personen_verein_idx")
 }
 
 model tfx_quali_leistungen {
@@ -388,7 +392,21 @@ model tfx_vereine {
   tfx_mannschaften tfx_mannschaften[]
   tfx_teilnehmer   tfx_teilnehmer[]
   tfx_gaue         tfx_gaue           @relation(fields: [int_gaueid], references: [int_gaueid], onUpdate: Restrict, map: "fky_gaueid")
-  tfx_personen     tfx_personen?      @relation(fields: [int_personenid], references: [int_personenid], onDelete: Restrict, onUpdate: Restrict, map: "fky_personenid")
+  tfx_personen     tfx_personen?      @relation("VereinKontakt", fields: [int_personenid], references: [int_personenid], onDelete: Restrict, onUpdate: Restrict, map: "fky_personenid")
+  tfx_mitglieder   tfx_personen[]     @relation("PersonVerein")
+  tfx_vereine_import_ids tfx_vereine_import_ids[]
+}
+
+model tfx_vereine_import_ids {
+  int_vereine_import_idsid Int         @id @default(autoincrement())
+  int_vereineid            Int
+  var_quelle               String      @db.VarChar(64)
+  var_typ                  String      @db.VarChar(64)
+  var_import_id            String      @db.VarChar(255)
+  tfx_vereine              tfx_vereine @relation(fields: [int_vereineid], references: [int_vereineid], onDelete: Cascade, onUpdate: Cascade, map: "tfx_vereine_import_ids_club_fkey")
+
+  @@unique([int_vereineid, var_quelle, var_typ], map: "tfx_vereine_import_ids_club_source_type_key")
+  @@index([var_quelle, var_typ, var_import_id], map: "tfx_vereine_import_ids_lookup_idx")
 }
 
 model tfx_wertungen {

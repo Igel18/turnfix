@@ -1171,6 +1171,18 @@
   },
   "clubs": {
     "title": "Vereinsverwaltung",
+    "importIds": {
+      "title": "GymNet-Vereinskennungen",
+      "hint": "Kennungen separat speichern. Gleiche Kennungen bei anderen Vereinen werden angezeigt, aber Vereine werden nicht automatisch zusammengeführt.",
+      "verID": "GymNet verID",
+      "verDTBKennung": "GymNet verDTBKennung",
+      "save": "Kennungen speichern",
+      "saved": "Kennungen gespeichert.",
+      "conflicts": "Diese Kennungen sind auch anderen Vereinen zugeordnet. Bitte prüfen:",
+      "loadError": "Kennungen konnten nicht geladen werden.",
+      "saveError": "Kennungen konnten nicht gespeichert werden.",
+      "retry": "Erneut laden"
+    },
     "subtitle": "Turnvereine und ihre Informationen verwalten",
     "searchPlaceholder": "Vereine suchen...",
     "addClub": "Verein hinzufügen",
@@ -1583,6 +1595,13 @@
   },
   "persons": {
     "title": "Personenverwaltung",
+    "club": {
+      "label": "Verein",
+      "none": "Kein Verein",
+      "loading": "Vereine werden geladen …",
+      "loadError": "Vereine konnten nicht geladen werden; Speichern ist deaktiviert.",
+      "retry": "Erneut laden"
+    },
     "subtitle": "Kontaktpersonen verwalten",
     "searchPlaceholder": "Personen suchen...",
     "addPerson": "Person hinzufügen",
