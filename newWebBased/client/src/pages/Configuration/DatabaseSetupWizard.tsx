@@ -64,7 +64,7 @@ export default function DatabaseSetupWizard(props: DatabaseSetupWizardProps) {
     skipStep,
     retryStep,
     resetWizard,
-    useExistingDatabase,
+    useExistingDatabase: selectExistingDatabase,
     usingExistingDatabase,
     allRequiredStepsComplete,
     skippedCriticalSteps,
@@ -124,7 +124,7 @@ export default function DatabaseSetupWizard(props: DatabaseSetupWizardProps) {
       }
       setExistingDatabaseName(data.connectedDatabase);
       setImportWarningAccepted(false);
-      useExistingDatabase();
+      selectExistingDatabase();
       setCurrentPhase('import');
     } catch (error) {
       console.error('Failed to check the connected database:', error);

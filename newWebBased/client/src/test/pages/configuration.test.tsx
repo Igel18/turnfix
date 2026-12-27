@@ -35,7 +35,7 @@ vi.mock('@/components/UnifiedPageHeader', () => ({
 }))
 
 vi.mock('@/pages/Configuration/DatabaseSetupWizard', () => ({
-  default: (props: DatabaseSetupWizardProps) => {
+  default: function DatabaseSetupWizardMock(props: DatabaseSetupWizardProps) {
     const [callbackResult, setCallbackResult] = useState('')
     const run = (callback: () => Promise<unknown>) => async () => {
       setCallbackResult(JSON.stringify(await callback()))
