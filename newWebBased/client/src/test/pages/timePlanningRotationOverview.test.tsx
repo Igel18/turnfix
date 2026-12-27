@@ -27,6 +27,20 @@ vi.mock('react-i18next', () => ({
 describe('TimePlanningRotationOverview', () => {
   const devices = [{ name: 'Boden' }, { name: 'Sprung' }]
 
+  it('displays configured squad colors in rotation headers', () => {
+    render(
+      <TimePlanningRotationOverview
+        selectedRound={1}
+        devices={devices}
+        competitions={[{ id: 11, name: 'WK', round: 1, participantCount: 1, int_bahn: 1 }]}
+        squads={[{ name: 'rot', participantCount: 1, competitionIds: [11], backgroundColor: '#ff0000', textColor: '#ffffff' }]}
+      />,
+    )
+    expect(screen.getByRole('columnheader', { name: 'rot' })).toHaveStyle({
+      backgroundColor: '#ff0000', color: '#ffffff',
+    })
+  })
+
   it('uses the selected round without rendering a round selector', () => {
     const onSelectedRoundChange = vi.fn()
 

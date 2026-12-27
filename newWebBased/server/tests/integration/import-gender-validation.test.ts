@@ -59,6 +59,13 @@ describe('Import Gender Validation', () => {
       `, d.int_disziplinenid, sportId, d.var_name, d.bol_m, d.bol_w);
       createdDisciplineIds.push(d.int_disziplinenid);
     }
+    await prisma.tfx_disziplinen_import_ids.createMany({
+      data: [
+        { int_disziplinenid: DISCIPLINE_IDS.RINGE, var_quelle: 'gymnet', var_typ: 'wedDisNr', var_import_id: '220' },
+        { int_disziplinenid: DISCIPLINE_IDS.STUFENBARREN, var_quelle: 'gymnet', var_typ: 'wedDisNr', var_import_id: '270' },
+        { int_disziplinenid: DISCIPLINE_IDS.MINITRAMPOLIN, var_quelle: 'gymnet', var_typ: 'wedDisNr', var_import_id: '630' },
+      ],
+    });
 
     // Create test event
     const testEvent = await TestUtils.createTestEvent({
@@ -285,6 +292,9 @@ describe('Import Gender Validation', () => {
           bol_m = EXCLUDED.bol_m,
           bol_w = EXCLUDED.bol_w
     `, mappedId, sportId, 'Par.-Barren Kür', false, true);
+    await prisma.tfx_disziplinen_import_ids.create({
+      data: { int_disziplinenid: mappedId, var_quelle: 'gymnet', var_typ: 'wedDisNr', var_import_id: '140' },
+    });
 
     await prisma.$executeRawUnsafe(`
       INSERT INTO tfx_disziplinen (int_disziplinenid, int_sportid, var_name, bol_m, bol_w)
@@ -344,6 +354,9 @@ describe('Import Gender Validation', () => {
       expect(linkedDiscs.find(l => l.int_disziplinenid === mappedId)).toBeDefined();
       expect(linkedDiscs.find(l => l.int_disziplinenid === fallbackId)).toBeUndefined();
     } finally {
+      await prisma.tfx_disziplinen_import_ids.deleteMany({
+        where: { var_quelle: 'gymnet', var_typ: 'wedDisNr', var_import_id: '140', int_disziplinenid: mappedId },
+      });
       if (originalMapped) {
         await prisma.tfx_disziplinen.update({
           where: { int_disziplinenid: mappedId },

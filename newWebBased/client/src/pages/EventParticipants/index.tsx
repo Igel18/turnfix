@@ -17,6 +17,8 @@ import type { ExportMenuItem } from '@/components/ui/ExportMenu';
 import { useEvent } from '@/contexts/EventContext';
 import { usePagination } from '@/hooks/usePagination';
 import { useFilterPanel } from '@/hooks';
+import { useEventSquads } from '@/hooks/useEventSquads';
+import { SquadLoadError } from '@/components/SquadLoadError';
 import { useTableSort } from '@/components/SortableTableHeader';
 
 // Local Hooks & Types
@@ -39,6 +41,7 @@ import {
 import { addPDFHeaderFooter, getUnifiedTableStyles, createPDFDocument } from '@/utils/pdfUtils';
 import { getUnifiedParticipantHeaderLabels } from '@/utils/headerLabels';
 import autoTable from 'jspdf-autotable';
+import { pdfSquadCell } from '@/utils/pdfSquadColors';
 
 /**
  * Main EventParticipants Component
@@ -52,6 +55,7 @@ export default function EventParticipants() {
   // Event Context
   const { selectedEvent } = useEvent();
   const eventId = selectedEvent?.int_eventid.toString() || urlEventId;
+  const { squads: eventSquads, loading: squadsLoading, error: squadsError, retry: retrySquads } = useEventSquads(eventId);
 
   // Data Management Hook
   const {
@@ -165,6 +169,7 @@ export default function EventParticipants() {
     participants: filteredParticipants,
     competitions,
     eventId: eventId || '',
+    squads: eventSquads,
   });
 
   // Handlers
@@ -192,6 +197,10 @@ export default function EventParticipants() {
   // PDF Export: Participants List (landscape for wider tables)
   const exportParticipantsListPDF = () => {
     if (!selectedEvent) return;
+    if (squadsLoading || squadsError) {
+      alert(t(squadsError ? 'eventParticipants.editParticipant.squadsError' : 'eventParticipants.editParticipant.loadingSquads'));
+      return;
+    }
 
     const { doc } = createPDFDocument('landscape');
     const pageWidth = doc.internal.pageSize.getWidth();
@@ -217,7 +226,7 @@ export default function EventParticipants() {
       p.age.toString(),
       t(`common.gender.${p.gender}`),
       competitionLabel(p.assignedCompetitions),
-      p.squad_name || '-',
+      pdfSquadCell(p.squad_name || '-', eventSquads.find(squad => squad.name === p.squad_name)),
       p.startet_nicht ? t('eventParticipants.status.notStarting') : t('eventParticipants.status.active'),
     ]);
 
@@ -344,6 +353,7 @@ export default function EventParticipants() {
     >
       {() => (
         <div className="p-6">
+          {squadsError && <SquadLoadError onRetry={retrySquads} />}
           <div className="space-y-6">
             {/* Participants Section */}
             <div>
@@ -374,6 +384,7 @@ export default function EventParticipants() {
                   ) : (
                     <ParticipantTable
                       participants={paginatedParticipants}
+                      squads={eventSquads}
                       competitions={competitions}
                       sortKey={sortKey || 'lastname'}
                       sortDirection={sortDirection}
@@ -436,7 +447,13 @@ export default function EventParticipants() {
           <LabelConfigModal
             isOpen={showLabelModal}
             onClose={() => setShowLabelModal(false)}
-            onPrint={generateLabelsPDF}
+            onPrint={config => {
+              if (squadsLoading || squadsError) {
+                alert(t(squadsError ? 'eventParticipants.editParticipant.squadsError' : 'eventParticipants.editParticipant.loadingSquads'));
+                return;
+              }
+              generateLabelsPDF(config);
+            }}
             participantCount={filteredParticipants.length}
           />
 

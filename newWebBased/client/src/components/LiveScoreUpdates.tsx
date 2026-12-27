@@ -9,6 +9,9 @@ import {
   ClockIcon
 } from '@heroicons/react/24/outline'
 import GenderBadge from './GenderBadge'
+import { useEventSquads } from '@/hooks/useEventSquads'
+import { getSquadStyle } from '@/components/SquadLabel'
+import { SquadLoadError } from '@/components/SquadLoadError'
 
 interface LiveScore {
   id: number
@@ -34,6 +37,7 @@ interface LiveScoreUpdatesProps {
 
 const LiveScoreUpdates = ({ eventId, maxEntries = 10, showSquad = true, className = '' }: LiveScoreUpdatesProps) => {
   const { t } = useTranslation()
+  const { squads, error: squadsError, retry: retrySquads } = useEventSquads(showSquad ? String(eventId) : null)
   const [liveScores, setLiveScores] = useState<LiveScore[]>([])
   const [isConnected, setIsConnected] = useState(false)
 
@@ -142,6 +146,7 @@ const LiveScoreUpdates = ({ eventId, maxEntries = 10, showSquad = true, classNam
       </div>
 
       {/* Scores List */}
+      {squadsError && <SquadLoadError onRetry={retrySquads} />}
       <div className="divide-y divide-gray-100">
         {liveScores.length === 0 ? (
           <div className="px-4 py-8 text-center text-gray-500">
@@ -175,7 +180,8 @@ const LiveScoreUpdates = ({ eventId, maxEntries = 10, showSquad = true, classNam
                     {showSquad && score.squadName && (
                       <>
                         <span className="text-gray-400">•</span>
-                        <span className="text-xs px-2 py-0.5 bg-blue-100 text-blue-700 rounded">
+                        <span className="text-xs px-2 py-0.5 bg-blue-100 text-blue-700 rounded"
+                          style={getSquadStyle(squads.find(squad => squad.name === score.squadName))}>
                           {score.squadName}
                         </span>
                       </>

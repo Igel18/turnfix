@@ -189,20 +189,31 @@ export function useEventImportWizard({
       })
       const result: ImportApiResult = await response.json()
       if (response.ok && result.success) {
+        if (standardExportData && result.createdEvent?.id) {
+          try {
+            const linkResponse = await fetch(`/api/results/gymnet-event-id/${result.createdEvent.id}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(standardExportData),
+            })
+            const linkResult = await linkResponse.json()
+            if (!linkResponse.ok) throw new Error(linkResult.error || t('events.import.standardExport.linkError'))
+            if (linkResult.warning) {
+              result.warnings = [...(result.warnings || []), { type: 'warning', category: 'general', message: linkResult.warning }]
+            }
+          } catch (error) {
+            console.error('Failed to link GymNet event ID:', error)
+            result.warnings = [...(result.warnings || []), {
+              type: 'warning', category: 'general',
+              message: t('events.import.standardExport.linkError'),
+              details: error instanceof Error ? error.message : undefined,
+            }]
+          }
+        }
         setProgressText(t('events.import.progress.completed'))
         setProgressPercent(100)
         setImportResult(result)
         setImportState('completed')
-
-        if (standardExportData && result.createdEvent?.id) {
-          // Best-effort: link the previously parsed evID to the newly created event.
-          // The results export wizard can still add/fix this later, so failures here are non-fatal.
-          void fetch(`/api/results/gymnet-event-id/${result.createdEvent.id}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(standardExportData),
-          }).catch(() => {})
-        }
       } else {
         throw new Error(result.message || 'Import failed')
       }

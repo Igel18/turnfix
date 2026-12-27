@@ -2,9 +2,11 @@ import { Router } from 'express';
 import prisma from '../lib/prisma';
 import { authenticateToken, AuthRequest } from '../middleware/authBypass';
 import mutationsRouter from './disciplineMutations';
+import gymnetMappingRouter from './disciplineGymnetMapping';
 
 const router = Router();
 
+router.use('/', gymnetMappingRouter);
 // Mount mutations sub-router (POST /, PUT /:id, DELETE /:id)
 router.use('/', mutationsRouter);
 

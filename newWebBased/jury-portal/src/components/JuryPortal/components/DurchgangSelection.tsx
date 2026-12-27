@@ -8,7 +8,7 @@
 
 import React from 'react';
 import { Layers, Clock, CheckCircle2, AlertCircle } from 'lucide-react';
-import type { ActiveSquadInfo, Durchgang } from '../JuryPortal.types';
+import type { ActiveSquadInfo, Durchgang, Squad } from '../JuryPortal.types';
 import {
   formatDurchgangStartTime,
   getDurchgangStatus,
@@ -21,6 +21,7 @@ interface DurchgangSelectionProps {
   loading: boolean;
   activeSquadInfos: ActiveSquadInfo[];
   currentTime: string;
+  squads?: Squad[];
   onDurchgangSelect: (durchgang: Durchgang) => void;
   onBack: () => void;
 }
@@ -32,6 +33,7 @@ const DurchgangSelection: React.FC<DurchgangSelectionProps> = ({
   loading,
   activeSquadInfos,
   currentTime,
+  squads = [],
   onDurchgangSelect,
   onBack,
 }) => {
@@ -154,6 +156,10 @@ const DurchgangSelection: React.FC<DurchgangSelectionProps> = ({
                         <span
                           key={squad.name}
                           className="text-xs bg-gray-100 text-gray-700 px-2 py-0.5 rounded-full"
+                          style={{
+                            backgroundColor: squads.find(item => item.name === squad.name)?.backgroundColor ?? undefined,
+                            color: squads.find(item => item.name === squad.name)?.textColor ?? undefined,
+                          }}
                         >
                           {squad.name}
                         </span>

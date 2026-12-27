@@ -8,6 +8,7 @@
 import React from 'react';
 import { MISSING_ICON_EMOJI, getMissingIconUrl } from '../../../utils/iconUtils';
 import type { Device, Squad } from '../JuryPortal.types';
+import { SquadName } from './SquadName';
 
 interface DeviceSelectionProps {
   devices: Device[];
@@ -40,7 +41,7 @@ const DeviceSelection: React.FC<DeviceSelectionProps> = ({
             </button>
             <div>
               <h1 className="text-2xl font-bold text-gray-900">Gerät auswählen</h1>
-              <p className="text-gray-600">{selectedSquad?.name}</p>
+              <p className="text-gray-600">{selectedSquad && <SquadName name={selectedSquad.name} colors={selectedSquad} />}</p>
             </div>
           </div>
 

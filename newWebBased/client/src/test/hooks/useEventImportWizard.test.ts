@@ -712,6 +712,28 @@ describe('useEventImportWizard – handleStandardExportFile', () => {
     });
   });
 
+  it.each([
+    { status: 200, body: { warning: 'Duplicate event ID' }, expected: 'Duplicate event ID' },
+    { status: 500, body: { error: 'Database unavailable' }, expected: 'events.import.standardExport.linkError' },
+  ])('retains the successful import and surfaces linking warnings (HTTP $status)', async ({ status, body, expected }) => {
+    server.use(
+      http.post('/api/events/gymnet-standard-export/parse', () =>
+        HttpResponse.json({ evName: 'Test Event', evStart: '2026-05-01', evStop: '2026-05-02', evId: '654321' })),
+      http.post('/api/events/import-gymnet', () => HttpResponse.json(successImportResponse)),
+      http.put('/api/results/gymnet-event-id/:eventId', () => HttpResponse.json(body, { status })),
+    );
+    const { result } = renderHook(() => useEventImportWizard({ ...baseProps, isOpen: true }));
+    await act(async () => { await result.current.handleStandardExportFile(standardExportFile()); });
+    setEventName(result);
+    act(() => { result.current.setImportFiles([makeFile()]); });
+    await act(async () => {
+      result.current.goNextFromFileSelection();
+      await new Promise(r => setTimeout(r, 50));
+    });
+    expect(result.current.importState).toBe('completed');
+    expect(result.current.importResult?.warnings).toEqual(expect.arrayContaining([expect.objectContaining({ message: expected })]));
+  });
+
   it('does not attempt to link when no Standardexport.xls was uploaded', async () => {
     server.use(
       http.post('/api/events/import-gymnet', () => HttpResponse.json(successImportResponse)),

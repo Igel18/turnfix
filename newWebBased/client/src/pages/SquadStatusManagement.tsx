@@ -17,6 +17,9 @@ import getSocket from '@/utils/socket'
 import LiveUpdateIndicator from '@/components/LiveUpdateIndicator'
 import SortableTableHeader, { useTableSort } from '@/components/SortableTableHeader'
 import { useFilterPanel } from '@/hooks'
+import { useEventSquads } from '@/hooks/useEventSquads'
+import { getSquadStyle, SquadLabel } from '@/components/SquadLabel'
+import { SquadLoadError } from '@/components/SquadLoadError'
 
 // Types
 interface SquadDisciplineStatus {
@@ -62,6 +65,8 @@ export function SquadStatusManagement() {
   const [statuses, setStatuses] = useState<Status[]>([])
   const [events, setEvents] = useState<Event[]>([])
   const [selectedEventId, setSelectedEventId] = useState<string>(eventId || '')
+  const { squads: eventSquads, error: squadsError, retry: retrySquads } = useEventSquads(selectedEventId)
+  const getSquad = (name: string) => eventSquads.find(squad => squad.name === name)
   
   // Filters
   const [filterSquad, setFilterSquad] = useState('')
@@ -293,12 +298,13 @@ export function SquadStatusManagement() {
                 </label>
                 <select
                   value={filterSquad}
+                  style={getSquadStyle(getSquad(filterSquad))}
                   onChange={(e) => setFilterSquad(e.target.value)}
                   className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
                 >
                   <option value="">{t('common.all')}</option>
                   {uniqueSquads.map(squad => (
-                    <option key={squad} value={squad}>{squad}</option>
+                    <option key={squad} value={squad} style={getSquadStyle(getSquad(squad))}>{squad}</option>
                   ))}
                 </select>
               </div>
@@ -363,6 +369,7 @@ export function SquadStatusManagement() {
     >
       {() => (
         <>
+      {squadsError && <SquadLoadError onRetry={retrySquads} />}
 
       {/* Event Selection */}
       {!selectedEvent && (
@@ -410,7 +417,7 @@ export function SquadStatusManagement() {
             
             return {
               id: squadName,
-              label: squadName,
+              label: <SquadLabel name={squadName} squad={getSquad(squadName)} />,
               data: rowData
             } as MatrixRow
           })}
@@ -525,7 +532,7 @@ export function SquadStatusManagement() {
                 {sortedFilteredData.map((item: SquadDisciplineStatus) => (
                   <tr key={item.id} className="hover:bg-gray-50">
                     <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
-                      {item.squadName}
+                      <SquadLabel name={item.squadName} squad={getSquad(item.squadName)} />
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
                       <div>
@@ -590,7 +597,7 @@ export function SquadStatusManagement() {
             <div key={item.id} className="bg-white rounded-lg border p-6 hover:shadow-md transition-shadow">
               <div className="flex items-start justify-between mb-4">
                 <div>
-                  <h3 className="text-lg font-medium text-gray-900">{item.squadName}</h3>
+                  <h3 className="text-lg font-medium text-gray-900"><SquadLabel name={item.squadName} squad={getSquad(item.squadName)} /></h3>
                   <p className="text-sm text-gray-500">{item.disciplineName}</p>
                   <p className="text-xs text-gray-400">{item.disciplineShort}</p>
                 </div>

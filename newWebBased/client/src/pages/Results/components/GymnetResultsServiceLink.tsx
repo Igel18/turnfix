@@ -47,9 +47,9 @@ export function GymnetResultsServiceLink({ eventId, showUploadForm = true }: Gym
             {t('results.exportWizard.gymnetEventId.openLink')}
           </a>
         </div>
-      ) : (
+      ) : !error ? (
         <p className="text-sm text-gray-500">{t('results.exportWizard.gymnetEventId.notLinked')}</p>
-      )}
+      ) : null}
 
       {showUploadForm && (
         <div className="space-y-2">
@@ -71,10 +71,10 @@ export function GymnetResultsServiceLink({ eventId, showUploadForm = true }: Gym
             }}
             className="block w-full text-sm text-gray-700 file:mr-3 file:rounded-md file:border-0 file:bg-blue-600 file:px-3 file:py-2 file:text-sm file:font-medium file:text-white hover:file:bg-blue-700"
           />
-          {warning && <p className="text-xs text-amber-600">{warning}</p>}
-          {error && <p className="text-xs text-red-600">{error}</p>}
         </div>
       )}
+      {warning && <p className="text-xs text-amber-600">{warning}</p>}
+      {error && <p className="text-xs text-red-600" role="alert">{error}</p>}
     </div>
   )
 }

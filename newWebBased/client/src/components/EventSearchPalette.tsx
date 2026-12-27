@@ -10,6 +10,9 @@ import {
 } from '@heroicons/react/24/outline'
 import { useOptionalEvent } from '../contexts/EventContext'
 import { useEventSearch, SearchResult } from '../hooks/useEventSearch'
+import { useEventSquads } from '@/hooks/useEventSquads'
+import { getSquadStyle } from '@/components/SquadLabel'
+import { SquadLoadError } from '@/components/SquadLoadError'
 
 interface EventSearchPaletteProps {
   open: boolean
@@ -46,6 +49,12 @@ export default function EventSearchPalette({ open, onClose }: EventSearchPalette
 
   const eventId = selectedEvent?.int_eventid
   const { results, isLoading } = useEventSearch(eventId, query)
+  const { squads, error: squadsError, retry: retrySquads } = useEventSquads(
+    open && results.some(result => result.type === 'squad') ? eventId?.toString() : null,
+  )
+  const resultSquadStyle = (result: SearchResult) => getSquadStyle(
+    result.type === 'squad' ? squads.find(squad => squad.name === String(result.id)) : undefined,
+  )
 
   // Group results by type, preserving relevance order within each group
   const grouped: Partial<Record<SearchResult['type'], SearchResult[]>> = {}
@@ -169,6 +178,7 @@ export default function EventSearchPalette({ open, onClose }: EventSearchPalette
         )}
 
         {/* Results */}
+        {squadsError && <SquadLoadError onRetry={retrySquads} />}
         {selectedEvent && query.trim().length >= 2 && (
           <div ref={listRef} className="max-h-96 overflow-y-auto">
             {flat.length === 0 && !isLoading && (
@@ -206,7 +216,8 @@ export default function EventSearchPalette({ open, onClose }: EventSearchPalette
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="text-sm font-medium text-gray-900 truncate">
+                            <span className="text-sm font-medium text-gray-900 truncate"
+                              style={resultSquadStyle(result)}>
                               {result.title}
                             </span>
                             {result.badge && (

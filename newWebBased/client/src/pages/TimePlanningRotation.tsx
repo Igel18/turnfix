@@ -3,6 +3,7 @@ import {
   forwardRef,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { SquadLabel } from "@/components/SquadLabel";
 import { squadMatchesCompetition } from "./TimePlanning/rotationUtils";
 import {
   useTimePlanningRotationModel,
@@ -217,9 +218,12 @@ const TimePlanningRotation = forwardRef<
                           </div>
                           {compWithSquads.squads.length > 0 && (
                             <div className="mt-2 text-xs text-gray-600">
-                              {compWithSquads.squads
-                                .map((s) => `${s.name} (${s.participantCount})`)
-                                .join(', ')}
+                              {compWithSquads.squads.map((s, index) => (
+                                <span key={s.name}>
+                                  {index > 0 && ', '}
+                                  <SquadLabel name={s.name} squad={s} /> ({s.participantCount})
+                                </span>
+                              ))}
                             </div>
                           )}
                         </div>

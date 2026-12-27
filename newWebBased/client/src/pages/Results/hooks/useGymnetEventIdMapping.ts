@@ -8,7 +8,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react'
-import { apiGet } from '@/utils/api'
+import { apiGet, invalidateCache } from '@/utils/api'
 
 export interface GymnetEventIdMapping {
   gymnetEventId: string
@@ -30,12 +30,23 @@ export function useGymnetEventIdMapping(eventId: string | null | undefined) {
       return
     }
     try {
+      invalidateCache(`/results/gymnet-event-id/${eventId}`)
       const data = await apiGet(`/results/gymnet-event-id/${eventId}`)
       setMapping(data.mapping)
       setResultsServiceUrl(data.resultsServiceUrl)
-    } catch {
+      setWarning(data.warning ?? null)
+      setError(null)
+    } catch (err) {
       setMapping(null)
       setResultsServiceUrl(null)
+      setWarning(null)
+      const status = err && typeof err === 'object' && 'response' in err
+        && err.response && typeof err.response === 'object' && 'status' in err.response
+        ? err.response.status : undefined
+      if (status !== 404) {
+        console.error('Failed to load GymNet event ID:', err)
+        setError(err instanceof Error ? err.message : 'GymNet-Event-ID konnte nicht geladen werden')
+      }
     }
   }, [eventId])
 
@@ -71,6 +82,7 @@ export function useGymnetEventIdMapping(eventId: string | null | undefined) {
       setMapping(data.mapping)
       setResultsServiceUrl(data.resultsServiceUrl)
       setWarning(data.warning ?? null)
+      invalidateCache(`/results/gymnet-event-id/${eventId}`)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Import fehlgeschlagen')
     } finally {

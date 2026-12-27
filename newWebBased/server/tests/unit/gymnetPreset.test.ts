@@ -24,6 +24,7 @@ function createMockDb() {
   const sports: any[] = [];
   const disciplines: any[] = [];
   const fields: any[] = [];
+  const mappings: any[] = [];
   let formulaIdCounter = 1;
   let sportIdCounter = 1;
   // Disciplines use FIXED IDs from the preset, not auto-increment
@@ -33,6 +34,18 @@ function createMockDb() {
     _sports: sports,
     _disciplines: disciplines,
     _fields: fields,
+    _mappings: mappings,
+
+    tfx_disziplinen_import_ids: {
+      findUnique: jest.fn().mockImplementation(({ where }: any) => {
+        const key = where.var_quelle_var_typ_var_import_id;
+        return Promise.resolve(mappings.find(row => row.var_quelle === key.var_quelle && row.var_typ === key.var_typ && row.var_import_id === key.var_import_id) || null);
+      }),
+      create: jest.fn().mockImplementation(({ data }: any) => {
+        mappings.push(data);
+        return Promise.resolve(data);
+      }),
+    },
 
     tfx_formeln: {
       count: jest.fn().mockResolvedValue(0),
@@ -68,6 +81,8 @@ function createMockDb() {
     },
 
     tfx_disziplinen: {
+      findMany: jest.fn().mockImplementation(({ where }: any) =>
+        Promise.resolve(disciplines.filter(d => d.var_name === where.var_name))),
       findFirst: jest.fn().mockImplementation(({ where }: any) => {
         // Support both name-based and ID-based lookup
         if (where.var_name) {
@@ -81,7 +96,7 @@ function createMockDb() {
         return Promise.resolve(null);
       }),
       create: jest.fn().mockImplementation(({ data }: any) => {
-        const record = { ...data };
+        const record = { ...data, int_disziplinenid: data.int_disziplinenid ?? 1000 + disciplines.length };
         disciplines.push(record);
         return Promise.resolve(record);
       }),
@@ -96,6 +111,8 @@ function createMockDb() {
     },
 
     tfx_disziplinen_felder: {
+      findMany: jest.fn().mockImplementation(({ where }: any) =>
+        Promise.resolve(fields.filter(field => field.int_disziplinenid === where.int_disziplinenid))),
       findFirst: jest.fn().mockImplementation(({ where }: any) => {
         const found = fields.find(
           f => f.int_disziplinenid === where.int_disziplinenid && f.var_name === where.var_name
@@ -127,9 +144,55 @@ describe('GymNet Preset Import', () => {
     result = await applyGymNetPreset(mockDb as any);
   });
 
+  describe('GymNet preset conflict handling', () => {
+    it('preserves existing formulas and mappings and reports differences', async () => {
+      const db = createMockDb();
+      db._formulas.push({ int_formelid: 900, var_name: 'LK', var_formel: 'custom', int_typ: 99 });
+      db._mappings.push({ int_disziplinenid: 999, var_quelle: 'gymnet', var_typ: 'wedDisNr', var_import_id: '100' });
+      const result = await applyGymNetPreset(db as any);
+      expect(db._formulas.find(formula => formula.var_name === 'LK').var_formel).toBe('custom');
+      expect(db._mappings.find(mapping => mapping.var_typ === 'wedDisNr' && mapping.var_import_id === '100').int_disziplinenid).toBe(999);
+      expect(result.warnings.some(warning => warning.includes('Formel "LK"'))).toBe(true);
+      expect(result.warnings.some(warning => warning.includes('wedDisNr 100'))).toBe(true);
+    });
+
+    it('does not replace a different discipline occupying a preset ID', async () => {
+      const db = createMockDb();
+      db._disciplines.push({ int_disziplinenid: 1, var_name: 'Existing discipline', int_sportid: 123 });
+      const result = await applyGymNetPreset(db as any);
+      expect(db._disciplines.find(discipline => discipline.int_disziplinenid === 1).var_name).toBe('Existing discipline');
+      const boden = db._disciplines.find(discipline => discipline.var_name === 'Boden');
+      expect(boden.int_disziplinenid).not.toBe(1);
+      expect(db._mappings.find(mapping => mapping.var_typ === 'wedDisNr' && mapping.var_import_id === '200').int_disziplinenid).toBe(boden.int_disziplinenid);
+      expect(result.warnings.some(warning => warning.includes('Preset-ID 1 war belegt'))).toBe(true);
+    });
+
+    it('leaves conflicting existing fields unchanged and reports them', async () => {
+      const db = createMockDb();
+      db._sports.push({ int_sportid: 1, var_name: 'Turnen DTB' });
+      db._disciplines.push({
+        int_disziplinenid: 1, int_sportid: 1, var_name: 'Boden',
+        int_formelid: null, bol_m: true, bol_w: true,
+      });
+      db._fields.push({
+        int_disziplinenid: 1, var_name: 'Endwert', int_sortierung: 9,
+        bol_endwert: true, bol_ausgangswert: false, bol_enabled: true, int_gruppe: 1,
+      });
+      const result = await applyGymNetPreset(db as any);
+      expect(db._fields.find(field => field.int_disziplinenid === 1).int_sortierung).toBe(9);
+      expect(result.warnings.some(warning => warning.includes('Boden – Endwert'))).toBe(true);
+    });
+  });
+
   // ---------- Basic success ----------
 
   describe('Basic execution', () => {
+    it('stores GymNet IDs and numbers for the actual created disciplines', () => {
+      expect(mockDb._mappings).toEqual(expect.arrayContaining([
+        expect.objectContaining({ var_typ: 'wedDisID', var_import_id: '1731', int_disziplinenid: 67 }),
+        expect.objectContaining({ var_typ: 'wedDisNr', var_import_id: '160', int_disziplinenid: 28 }),
+      ]));
+    });
     it('should return success', () => {
       expect(result.success).toBe(true);
     });

@@ -9,6 +9,7 @@
 import React from 'react';
 import { Users, Clock, CheckCircle2, AlertCircle } from 'lucide-react';
 import type { Squad, ActiveSquadInfo } from '../JuryPortal.types';
+import { SquadName } from './SquadName';
 
 interface SquadSelectionProps {
   squads: Squad[];
@@ -143,12 +144,7 @@ const SquadSelection: React.FC<SquadSelectionProps> = ({
                     {/* Top row: name + icon */}
                     <div className="flex items-center justify-between mb-2">
                       <h3 className="text-xl font-semibold">
-                        <span
-                          className={squad.backgroundColor ? 'rounded px-2 py-1' : ''}
-                          style={{ backgroundColor: squad.backgroundColor ?? undefined, color: squad.textColor ?? undefined }}
-                        >
-                          {squad.name}
-                        </span>
+                        <SquadName name={squad.name} colors={squad} />
                       </h3>
                       <Users className={`h-6 w-6 ${status === 'active' ? 'text-green-600' : status === 'upcoming' ? 'text-orange-500' : 'text-blue-600'}`} />
                     </div>

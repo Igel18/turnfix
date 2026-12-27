@@ -12,6 +12,9 @@ import getSocket from '@/utils/socket'
 import SortableTableHeader, { useTableSort } from '@/components/SortableTableHeader'
 import { useFilterPanel } from '@/hooks'
 import { StatusBadge } from '@/components/status'
+import { useEventSquads } from '@/hooks/useEventSquads'
+import { getSquadStyle, SquadLabel } from '@/components/SquadLabel'
+import { SquadLoadError } from '@/components/SquadLoadError'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -56,6 +59,7 @@ export function ParticipantStatusManagement() {
   const [statusOptions, setStatusOptions] = useState<StatusOption[]>([])
   const [events, setEvents] = useState<Event[]>([])
   const [selectedEventId, setSelectedEventId] = useState<string>(eventId || '')
+  const { squads, error: squadsError, retry: retrySquads } = useEventSquads(selectedEventId)
 
   // Filters
   const [filterSquad, setFilterSquad] = useState('')
@@ -256,12 +260,13 @@ export function ParticipantStatusManagement() {
               </label>
               <select
                 value={filterSquad}
+                style={getSquadStyle(squads.find(squad => squad.name === filterSquad))}
                 onChange={e => setFilterSquad(e.target.value)}
                 className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 text-sm"
               >
                 <option value="">{t('participantStatus.filters.allSquads')}</option>
                 {uniqueSquads.map(s => (
-                  <option key={s} value={s}>{s}</option>
+                  <option key={s} value={s} style={getSquadStyle(squads.find(squad => squad.name === s))}>{s}</option>
                 ))}
               </select>
             </div>
@@ -313,6 +318,7 @@ export function ParticipantStatusManagement() {
     >
       {() => (
         <div className="bg-white rounded-lg border">
+          {squadsError && <SquadLoadError onRetry={retrySquads} />}
           {sortedData.length === 0 ? (
             <div className="p-8 text-center">
               <CheckCircleIcon className="mx-auto h-10 w-10 text-gray-300 mb-3" />
@@ -389,7 +395,9 @@ export function ParticipantStatusManagement() {
 
                         {/* Squad */}
                         <td className="px-4 py-3 text-gray-600">
-                          {p.riege || <span className="text-gray-400">—</span>}
+                          {p.riege
+                            ? <SquadLabel name={p.riege} squad={squads.find(squad => squad.name === p.riege)} />
+                            : <span className="text-gray-400">—</span>}
                         </td>
 
                         {/* Competition */}

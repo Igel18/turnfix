@@ -16,7 +16,7 @@
  */
 
 import prisma from '../lib/prisma';
-import { wedDisNrToTurnFixId, wedDisNrToName, getDisciplinesForCompetition, getActiveMappingProfile } from './gymnetMapping';
+import { wedDisNrToTurnFixId, getDisciplinesForCompetition, loadDatabaseMapping } from './gymnetMapping';
 import { resolveBereich } from './competitionHelpers';
 import { generateStartNumbersForEvent } from './startNumberUtils';
 import type { ExtractedData } from './gymnetXmlParser';
@@ -434,6 +434,7 @@ async function linkDisciplines(
     SELECT int_disziplinenid, var_name, bol_m, bol_w FROM tfx_disziplinen ORDER BY int_disziplinenid ASC
   `) as DisciplineRow[];
   const disciplineById = new Map(allDisciplines.map((d) => [d.int_disziplinenid, d]));
+  const mapping = await loadDatabaseMapping(prisma);
 
   // Group devices by competition waNr
   const devicesByCompetition = new Map<string, any[]>();
@@ -480,9 +481,14 @@ async function linkDisciplines(
       let sortOrder = 0;
       for (const device of uniqueCompDevices) {
         sortOrder++;
-        const wedDisNr = device.code;
-        if (!wedDisNr) {
-          console.log(`    ⚠️ Device "${device.name}" has no wedDisNr code, skipping`);
+        const wedDisNr = device.code || '';
+        if (!wedDisNr && !device.id) {
+          warnings.push({
+            type: 'warning', category: 'discipline',
+            message: `Disziplin "${device.name || 'unbekannt'}" hat weder wedDisID noch wedDisNr und konnte nicht zugeordnet werden.`,
+            details: `Wettkampf="${competition.var_name}"`,
+          });
+          results.devices.errors++;
           continue;
         }
 
@@ -490,14 +496,12 @@ async function linkDisciplines(
         const compIsMale = competition.bol_maennlich === true;
         const compIsFemale = competition.bol_weiblich === true;
 
-        // Mapping is ID-only (gymnet-mapping.<profile>.json, see GYMNET_MAPPING_PROFILE).
-        const mappedId = wedDisNrToTurnFixId(wedDisNr, { wedDisId: device.id, wedDisName: device.name });
-        const mappedName = wedDisNrToName(wedDisNr, { wedDisId: device.id, wedDisName: device.name });
+        const mappedId = wedDisNrToTurnFixId(wedDisNr, { wedDisId: device.id }, mapping);
         const row = mappedId !== null ? disciplineById.get(mappedId) : undefined;
 
         if (!row) {
           const reason = mappedId === null
-            ? `kein Eintrag für wedDisNr=${wedDisNr}${device.id ? `/wedDisID=${device.id}` : ''} im Mapping-Profil "${getActiveMappingProfile()}"`
+            ? `keine Datenbank-Zuordnung für wedDisNr=${wedDisNr}${device.id ? `/wedDisID=${device.id}` : ''}`
             : `Disziplin-ID ${mappedId} existiert nicht in der Datenbank`;
           console.log(`    ⚠️ ${reason} ("${device.name}") — not linked`);
           warnings.push({
@@ -511,7 +515,7 @@ async function linkDisciplines(
         }
 
         const turnfixId: number = row.int_disziplinenid;
-        console.log(`    🎯 wedDisNr=${wedDisNr} ("${device.name}") → ID ${turnfixId} "${row.var_name}"${mappedName && mappedName !== row.var_name ? ` [Mapping-Name: "${mappedName}"]` : ''}`);
+        console.log(`    🎯 wedDisNr=${wedDisNr} ("${device.name}") → ID ${turnfixId} "${row.var_name}"`);
         const disciplineName = row.var_name;
         const discMale = row.bol_m === true;
         const discFemale = row.bol_w === true;

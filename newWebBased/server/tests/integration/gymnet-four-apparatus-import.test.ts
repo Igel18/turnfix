@@ -3,7 +3,7 @@ import { TestUtils } from '../utils/testUtils';
 import { importGymnetData, type ImportResult } from '../../src/utils/gymnetDbImport';
 import type { ExtractedData } from '../../src/utils/gymnetXmlParser';
 import { DISCIPLINE_IDS } from '../../src/utils/gymnetDisciplineIds';
-import { clearMappingCache } from '../../src/utils/gymnetMapping';
+import { loadMappingProfile } from '../../src/utils/gymnetMapping';
 
 describe('GymNet four-apparatus import', () => {
   let prisma: PrismaClient;
@@ -37,6 +37,12 @@ describe('GymNet four-apparatus import', () => {
       `, d.int_disziplinenid, sportId, d.var_name, d.bol_m, d.bol_w);
       createdDisciplineIds.push(d.int_disziplinenid);
     }
+    const preset = loadMappingProfile('preset');
+    await prisma.tfx_disziplinen_import_ids.createMany({
+      data: Object.entries(preset.byWedDisId)
+        .filter(([, entry]) => createdDisciplineIds.includes(entry.id))
+        .map(([code, entry]) => ({ int_disziplinenid: entry.id, var_quelle: 'gymnet', var_typ: 'wedDisID', var_import_id: code })),
+    });
 
     const testEvent = await TestUtils.createTestEvent({
       name: 'GymNet 4-Apparatus Import Test Event'
@@ -146,8 +152,14 @@ describe('GymNet four-apparatus import', () => {
     return { result, linkedIds: linked.map((l) => l.int_disziplinenid) };
   }
 
-  describe('profile "existing" (grown database, ID-only mapping)', () => {
-    const originalProfile = process.env.GYMNET_MAPPING_PROFILE;
+  it('resolves a known wedDisID even if wedDisNr is absent', async () => {
+    const { linkedIds } = await importMaleCompetition('Geräteeinzel m (ID only)', '0197', [
+      { name: 'Boden m. P1-P9', code: '', id: '1727' },
+    ]);
+    expect(linkedIds).toEqual([DISCIPLINE_IDS.BODEN_M_P]);
+  });
+
+  describe('existing database mappings', () => {
     // IDs from gymnet-mapping.existing.json for the P1-P9 set of the anonymized fixture
     const existingIds: Array<[number, string, boolean]> = [
       [354, 'Boden m. P1-P9', true], [345, 'Pauschenpferd P1-P9', true], [346, 'Ringe P1-P9', true],
@@ -167,14 +179,16 @@ describe('GymNet four-apparatus import', () => {
         );
         if (inserted > 0) createdDisciplineIds.push(id);
       }
-      process.env.GYMNET_MAPPING_PROFILE = 'existing';
-      clearMappingCache();
-    });
-
-    afterAll(() => {
-      if (originalProfile === undefined) delete process.env.GYMNET_MAPPING_PROFILE;
-      else process.env.GYMNET_MAPPING_PROFILE = originalProfile;
-      clearMappingCache();
+      const profile = loadMappingProfile('existing');
+      const codes = Object.keys(profile.byWedDisId);
+      await prisma.tfx_disziplinen_import_ids.deleteMany({
+        where: { var_quelle: 'gymnet', var_typ: 'wedDisID', var_import_id: { in: codes } },
+      });
+      await prisma.tfx_disziplinen_import_ids.createMany({
+        data: Object.entries(profile.byWedDisId).map(([code, entry]) => ({
+          int_disziplinenid: entry.id, var_quelle: 'gymnet', var_typ: 'wedDisID', var_import_id: code,
+        })),
+      });
     });
 
     it('imports the anonymized GymNet P-level export onto the IDs of the existing profile', async () => {

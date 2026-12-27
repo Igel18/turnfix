@@ -5,6 +5,15 @@ import { DeviceRotationProgress } from '../components/JuryPortal/components/Scor
 import type { RotationDevice } from '../components/JuryPortal/JuryPortal.types';
 
 describe('ScoringContextBar', () => {
+  it('uses squad colors without changing the other context labels', () => {
+    render(<ScoringContextBar durchgang={2} squadName="Riege A" bahn={3}
+      squadColors={{ backgroundColor: '#ff0000', textColor: '#ffffff' }} />);
+    expect(within(screen.getByTestId('context-squad')).getByText('Riege A')).toHaveStyle({
+      backgroundColor: '#ff0000', color: '#ffffff',
+    });
+    expect(within(screen.getByTestId('context-bahn')).getByText('3')).not.toHaveStyle({ backgroundColor: '#ff0000' });
+  });
+
   it('shows Durchgang, Riege and Bahn', () => {
     render(<ScoringContextBar durchgang={2} squadName="Riege A" bahn={3} />);
 

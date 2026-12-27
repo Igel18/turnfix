@@ -15,6 +15,8 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { ClipboardDocumentCheckIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline';
 import { useEvent } from '@/contexts/EventContext';
+import { useEventSquads } from '@/hooks/useEventSquads';
+import { SquadLoadError } from '@/components/SquadLoadError';
 import { EventManagementTemplate } from '@/components/templates/EventManagementTemplate';
 import { BlueInfoBox } from '@/components/InfoBoxes';
 import { SquadDisciplineSelector } from '@/components/scoreCapture/SquadDisciplineSelector';
@@ -66,6 +68,7 @@ export default function ScoreCaptureV2() {
   const urlCompetitionId = searchParams.get('competitionId');
 
   const eventId = selectedEvent?.int_eventid.toString() || urlEventId;
+  const { squads: eventSquads, error: squadsError, retry: retrySquads } = useEventSquads(eventId);
   const competitionId = selectedCompetition?.id.toString() || urlCompetitionId;
 
   // ── Local state ──────────────────────────────────────────────────────────────
@@ -470,8 +473,10 @@ export default function ScoreCaptureV2() {
       showViewToggle={false}
     >
       {/* Squad & Discipline selection */}
+      {squadsError && <SquadLoadError onRetry={retrySquads} />}
       <SquadDisciplineSelector
         squads={squads}
+        squadColors={eventSquads}
         activeSquad={activeSquad}
         onSquadChange={(name) => {
           setActiveSquad(name);
@@ -513,6 +518,7 @@ export default function ScoreCaptureV2() {
               }}
               disciplineName={selectedDiscipline?.var_name}
               squadName={activeSquad}
+              squadColors={eventSquads.find(squad => squad.name === activeSquad)}
             />
             <ScoringPanel
               participant={currentParticipant}

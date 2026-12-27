@@ -1,6 +1,6 @@
 import { Builder } from 'xml2js';
 import { rankCompetition, type CompetitionRankingResult } from '@turnfix/shared';
-import { BASE_DTB_MAPPING, turnFixIdToWedDisNr } from './gymnetMapping';
+import { BASE_DTB_MAPPING, turnFixIdToWedDisNr, type MappingTables } from './gymnetMapping';
 
 export interface GymNetExportDiscipline {
   disciplineId: number;
@@ -148,7 +148,7 @@ function getWedDisNrByDisciplineName(name: string): number | null {
   return null;
 }
 
-export function buildGymNetResultsXml(competitions: GymNetExportCompetition[]): string {
+export function buildGymNetResultsXml(competitions: GymNetExportCompetition[], mapping?: MappingTables): string {
   const xmlObject = {
     Wettkämpfe: {
       Wettkampf: competitions.map((competition) => {
@@ -181,14 +181,18 @@ export function buildGymNetResultsXml(competitions: GymNetExportCompetition[]): 
                 etErfasst: String(captured),
                 Disziplinen: {
                   Disziplin: participant.disciplines.map((discipline) => {
-                    const wedDisNrById = turnFixIdToWedDisNr(discipline.disciplineId);
+                    const wedDisNrById = turnFixIdToWedDisNr(discipline.disciplineId, mapping);
                     const wedDisNrByName = getWedDisNrByDisciplineName(discipline.name || '');
-                    const wedDisNr = wedDisNrByName ?? wedDisNrById;
+                    const wedDisNr = mapping ? wedDisNrById ?? wedDisNrByName : wedDisNrByName ?? wedDisNrById;
+                    const wedDisId = mapping && Object.entries(mapping.byId)
+                      .filter(([, id]) => id === discipline.disciplineId)
+                      .map(([code]) => Number(code))
+                      .sort((a, b) => a - b)[0];
                     const formattedScore = formatScore(discipline.score);
                     const formattedPoints = formatScore(discipline.points ?? discipline.score);
 
                     return {
-                      wedDisID: String(discipline.disciplineId),
+                      wedDisID: String(wedDisId ?? discipline.disciplineId),
                       wedDisNr: wedDisNr !== null ? String(wedDisNr) : '',
                       wedDisName: discipline.name || '',
                       wtdPosition: String(discipline.position),

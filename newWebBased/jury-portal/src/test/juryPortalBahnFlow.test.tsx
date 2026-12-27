@@ -98,7 +98,7 @@ describe('JuryPortal — Bahn after the discipline', () => {
     pickDevice('Boden');
 
     expect(await screen.findByRole('heading', { name: 'Bahn auswählen' })).toBeInTheDocument();
-    expect(screen.getByText('A · Boden')).toBeInTheDocument();
+    expect(screen.getByText('A').parentElement).toHaveTextContent('A · Boden');
     expect(screen.getByTestId('bahn-card-1')).toBeInTheDocument();
     expect(screen.getByTestId('bahn-card-2')).toBeInTheDocument();
     expect(screen.queryByTestId('bahn-card-3')).not.toBeInTheDocument();

@@ -1,9 +1,8 @@
 /**
  * Fixed Discipline IDs for the GymNet Preset (DB Wizard)
  * 
- * IMPORTANT: These IDs are explicitly assigned when the DB Wizard creates
- * disciplines in an empty database. They are the SINGLE SOURCE OF TRUTH
- * for all GymNet-related discipline references.
+ * These IDs identify the preset devices used when the DB Wizard creates
+ * disciplines in an empty database. Runtime GymNet mappings use database IDs.
  * 
  * Used by:
  *  - gymnetPreset.ts   → creates disciplines with these IDs

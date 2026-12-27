@@ -14,9 +14,12 @@
  */
 
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import type { Participant } from '../../pages/EventParticipants/EventParticipants.types';
+
+const api = vi.hoisted(() => ({ apiGet: vi.fn().mockResolvedValue({ squads: [] }) }));
+vi.mock('@/utils/api', () => api);
 
 // ── i18n mock ────────────────────────────────────────────────────────────
 vi.mock('react-i18next', () => ({
@@ -69,13 +72,15 @@ function buildParticipant(overrides: Partial<Participant> = {}): Participant {
   };
 }
 
-function renderForm(participant: Participant) {
+function renderForm(participant: Participant, onSave = vi.fn().mockResolvedValue(undefined), eventId = '') {
   return render(
     <EditParticipantForm
       participant={participant}
+      eventId={eventId}
       clubs={[{ id: 1, name: 'TSV München' }]}
       competitions={[]}
-      onSave={vi.fn()}
+      statusOptions={[{ id: 1, name: 'Active', colorCode: null }]}
+      onSave={onSave}
       onCancel={vi.fn()}
     />
   );
@@ -91,6 +96,47 @@ describe('EditParticipantForm — birthday initialisation', () => {
 
     const dateInput = screen.getByDisplayValue('2005-03-22');
     expect(dateInput).toBeTruthy();
+  });
+
+  describe('EditParticipantForm — squad selection', () => {
+    it('offers the event squads and can remove a previous assignment', async () => {
+      api.apiGet.mockResolvedValueOnce({ squads: [
+        { name: 'rot', backgroundColor: '#ff0000', textColor: '#ffffff' },
+        { name: 'blau', backgroundColor: null, textColor: null },
+      ] });
+      const onSave = vi.fn().mockResolvedValue(undefined);
+      renderForm(buildParticipant({ squad_name: 'rot' }), onSave, '4');
+      const select = screen.getByRole('combobox', { name: 'eventParticipants.editParticipant.squad' });
+      await screen.findByRole('option', { name: 'blau' });
+      expect(api.apiGet).toHaveBeenCalledWith(expect.stringMatching(/squad-management\?eventId=4&/));
+      expect(select).toHaveValue('rot');
+      expect(select).toHaveStyle({ backgroundColor: '#ff0000', color: '#ffffff' });
+      fireEvent.change(select, { target: { value: '' } });
+      fireEvent.click(screen.getByRole('button', { name: 'eventParticipants.editParticipant.save' }));
+      await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ squad_name: '' })));
+    });
+
+    it('preserves an existing name when it is absent from the returned list', async () => {
+      api.apiGet.mockResolvedValueOnce({ squads: [{ name: 'blau' }] });
+      renderForm(buildParticipant({ squad_name: 'rot' }), undefined, '4');
+      await screen.findByRole('option', { name: 'blau' });
+      expect(screen.getByRole('combobox', { name: 'eventParticipants.editParticipant.squad' })).toHaveValue('rot');
+    });
+
+    it('disables the selection and allows retry after a load error', async () => {
+      api.apiGet.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ squads: [{ name: 'blau' }] });
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        renderForm(buildParticipant({ squad_name: 'rot' }), undefined, '4');
+        expect(await screen.findByRole('alert')).toHaveTextContent('eventParticipants.editParticipant.squadsError');
+        expect(screen.getByRole('combobox', { name: 'eventParticipants.editParticipant.squad' })).toBeDisabled();
+        fireEvent.click(screen.getByRole('button', { name: 'eventParticipants.editParticipant.retrySquads' }));
+        await screen.findByRole('option', { name: 'blau' });
+        expect(screen.getByRole('combobox', { name: 'eventParticipants.editParticipant.squad' })).toHaveValue('rot');
+      } finally {
+        consoleError.mockRestore();
+      }
+    });
   });
 
   it('input value must include correct month (March = 03), not default 01', () => {

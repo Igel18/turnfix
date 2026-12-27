@@ -14,6 +14,9 @@ import { useEvent } from '../contexts/EventContext'
 import { apiGet } from '../utils/api'
 import { useTranslation } from 'react-i18next'
 import { useEventSearch, SearchResult } from '../hooks/useEventSearch'
+import { useEventSquads } from '@/hooks/useEventSquads'
+import { getSquadStyle } from '@/components/SquadLabel'
+import { SquadLoadError } from '@/components/SquadLoadError'
 
 // ── Search helpers ────────────────────────────────────────────────────────────
 
@@ -127,9 +130,15 @@ export function EventSelector({
   const selectedEvent = eventContext?.selectedEvent || localSelectedEvent
   const selectedCompetition = eventContext?.selectedCompetition || localSelectedCompetition
   const selectedSquad = eventContext?.selectedSquad || localSelectedSquad
+  const { squads: eventSquads, error: squadsError, retry: retrySquads } = useEventSquads(
+    showSquads || searchQuery.trim().length >= 2 ? selectedEvent?.int_eventid.toString() : null,
+  )
 
   // Search hook — only fires when query.length >= 2
   const { results, isLoading: searchLoading } = useEventSearch(selectedEvent?.int_eventid, searchQuery)
+  const resultSquadStyle = (result: SearchResult) => getSquadStyle(
+    result.type === 'squad' ? eventSquads.find(squad => squad.name === String(result.id)) : undefined,
+  )
 
   // Group results by type
   const grouped: Partial<Record<SearchResult['type'], SearchResult[]>> = {}
@@ -315,6 +324,7 @@ export function EventSelector({
 
   return (
     <div className={`space-y-4 ${className}`}>
+      {squadsError && <SquadLoadError onRetry={retrySquads} />}
       {/* Event Selection */}
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -401,7 +411,8 @@ export function EventSelector({
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="text-sm font-medium text-gray-900 truncate">
+                            <span className="text-sm font-medium text-gray-900 truncate"
+                              style={resultSquadStyle(result)}>
                               {result.title}
                             </span>
                             {result.badge && (
@@ -469,6 +480,7 @@ export function EventSelector({
           <div className="relative">
             <select
               value={selectedSquad?.squad_name || ''}
+              style={getSquadStyle(eventSquads.find(squad => squad.name === selectedSquad?.squad_name))}
               onChange={(e) => {
                 const squadName = e.target.value || null
                 const squad = squadName ? squads.find(s => s.squad_name === squadName) || null : null
@@ -482,7 +494,8 @@ export function EventSelector({
                  squads.length === 0 ? 'No squads available' : 'Select a squad'}
               </option>
               {squads.map((squad) => (
-                <option key={squad.squad_name} value={squad.squad_name}>
+                <option key={squad.squad_name} value={squad.squad_name}
+                  style={getSquadStyle(eventSquads.find(item => item.name === squad.squad_name))}>
                   {squad.squad_name}
                 </option>
               ))}

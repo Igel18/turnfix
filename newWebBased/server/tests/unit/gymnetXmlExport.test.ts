@@ -212,6 +212,15 @@ describe('gymnetXmlExport', () => {
     [...xml.matchAll(/<perID>(\d+)<\/perID>[\s\S]*?<etPlatzierung>(\d+)<\/etPlatzierung>/g)]
       .reduce<Record<string, string>>((acc, match) => ({ ...acc, [match[1]]: match[2] }), {});
 
+  it('exports GymNet IDs from the active database mapping instead of local IDs', () => {
+    const xml = buildGymNetResultsXml(
+      [competitionWith([participantWithScores(1, [12])])],
+      { byId: { 1731: 1 }, byNr: { 160: 1 }, names: {} },
+    );
+    expect(xml).toContain('<wedDisID>1731</wedDisID>');
+    expect(xml).toContain('<wedDisNr>160</wedDisNr>');
+  });
+
   it('gives equal totals the same placement despite floating-point summation order', () => {
     const xml = buildGymNetResultsXml([competitionWith([
       participantWithScores(11, [13.35, 14.15, 12.1, 12.6]),

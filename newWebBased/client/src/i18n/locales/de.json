@@ -51,6 +51,16 @@
         "description": "Geschlechtskategorien und Bereiche verwalten"
       },
       "disciplines": {
+        "gymnet": {
+          "action": "GymNet-Zuordnungen bearbeiten",
+          "actionFor": "GymNet-Zuordnungen für {{name}} bearbeiten",
+          "title": "GymNet-Zuordnungen: {{name}}",
+          "help": "Mehrere positive Nummern mit Komma oder Leerzeichen trennen. Jede Nummer darf nur einer Disziplin zugeordnet sein. wedDisID hat Vorrang vor wedDisNr.",
+          "loadError": "GymNet-Zuordnungen konnten nicht geladen werden.",
+          "saveError": "GymNet-Zuordnungen konnten nicht gespeichert werden.",
+          "conflict": "Mindestens eine Kennung ist bereits einer anderen Disziplin zugeordnet.",
+          "invalid": "Bitte unterschiedliche positive ganze Zahlen eingeben."
+        },
         "title": "Disziplinen verwalten",
         "description": "Turndisziplinen und Geräte konfigurieren"
       },
@@ -940,7 +950,8 @@
         "help": "In GymNet unter \"Meldungen erfassen\" → Reiter \"Meldungen\" → Funktionen → Standardexport.xls. Diese Datei füllt Veranstaltungsname, Start- und Enddatum automatisch aus.",
         "uploadLabel": "Standardexport.xls hochladen",
         "parsing": "Datei wird gelesen...",
-        "applied": "Übernommen: {{name}} ({{start}} – {{stop}})"
+        "applied": "Übernommen: {{name}} ({{start}} – {{stop}})",
+        "linkError": "Die GymNet-Event-ID konnte nicht verknüpft werden. Bitte im Ergebnisexport erneut zuordnen."
       },
       "progress": {
         "parsing": "XML-Datei wird geparst...",
@@ -3312,6 +3323,7 @@
     "addParticipant": "Teilnehmer hinzufügen",
     "noEventSelected": "Keine Veranstaltung ausgewählt",
     "selectEventPrompt": "Bitte wählen Sie eine Veranstaltung aus, um Teilnehmer zu verwalten.",
+    "labelSquadTextTooSmall": "Einige Riegennamen sind auf den Etiketten sehr klein. Bitte verwenden Sie größere Etiketten.",
     "editParticipant": {
       "title": "Teilnehmer bearbeiten",
       "firstName": "Vorname",
@@ -3324,7 +3336,10 @@
       "male": "Männlich",
       "female": "Weiblich",
       "squad": "Riege",
-      "squadPlaceholder": "Riegennamen eingeben",
+      "noSquad": "Keine Riege",
+      "loadingSquads": "Riegen werden geladen …",
+      "squadsError": "Riegen konnten nicht geladen werden.",
+      "retrySquads": "Erneut versuchen",
       "status": "Personen Status",
       "notStarting": "Startet nicht",
       "outOfCompetition": "Außer Konkurrenz (AK)",

@@ -23,6 +23,9 @@ import {
 import WizardModal, { type WizardStepDef } from '@/components/WizardModal';
 import { YellowInfoBox, BlueInfoBox } from '@/components/InfoBoxes';
 import LocalizedNumberInput from '@/components/ui/LocalizedNumberInput';
+import { useEventSquads } from '@/hooks/useEventSquads';
+import { SquadLabel } from '@/components/SquadLabel';
+import { SquadLoadError } from '@/components/SquadLoadError';
 import type { Competition, TimeSettings } from '../TimePlanning.types';
 import {
   useTimePlanningWizard,
@@ -70,6 +73,7 @@ export function TimePlanningWizard({
   onViewMatrix,
 }: TimePlanningWizardProps) {
   const { t } = useTranslation();
+  const { squads, error: squadsError, retry: retrySquads } = useEventSquads(isOpen ? eventId : null);
   const steps = buildSteps(t);
 
   const wizard = useTimePlanningWizard({
@@ -312,7 +316,7 @@ export function TimePlanningWizard({
                 <tbody className="divide-y divide-gray-100 bg-white">
                   {d.squads.map(squad => (
                     <tr key={squad}>
-                      <td className="px-3 py-2 font-mono text-gray-800">{squad}</td>
+                      <td className="px-3 py-2 font-mono text-gray-800"><SquadLabel name={squad} squad={squads.find(item => item.name === squad)} /></td>
                       <td className="px-3 py-2">
                         <select
                           value={wizard.startAssignments[d.durchgang]?.[squad] ?? d.disciplines[0]?.id ?? ''}
@@ -427,6 +431,7 @@ export function TimePlanningWizard({
       currentStep={wizard.currentStep}
       size="2xl"
     >
+      {squadsError && <SquadLoadError onRetry={retrySquads} />}
       {stepContent[wizard.currentStep]}
     </WizardModal>
   );

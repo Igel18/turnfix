@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next';
 import type { MatrixData, SessionGroup, TimeSettings } from './TimePlanning.types';
 import { buildRoundTimeMap, calculateRoundTime } from './scheduleMatrixUtils';
 import type { AnyColumn, DisciplineColumn } from './matrixColumnHelpers';
+import { pdfSquadCell } from '@/utils/pdfSquadColors';
 
 interface ScheduleMatrixPdfOptions {
   eventId: string;
@@ -74,11 +75,12 @@ export async function printScheduleMatrixPdf({
 
       body.push([
         time,
-        ...disciplineColumns.map(column =>
-          matrixData?.assignments.find(assignment =>
+        ...disciplineColumns.map(column => {
+          const name = matrixData?.assignments.find(assignment =>
             assignment.disciplineId === column.id && assignment.round === round,
-          )?.squadName || '',
-        ),
+          )?.squadName || '';
+          return pdfSquadCell(name, matrixData?.squadStyles?.find(squad => squad.name === name));
+        }),
       ]);
     }
 

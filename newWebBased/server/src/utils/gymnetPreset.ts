@@ -15,6 +15,7 @@ import fs from 'fs';
 import path from 'path';
 import prisma from '../lib/prisma';
 import { PrismaClient } from '@prisma/client';
+import { loadMappingProfile } from './gymnetMapping';
 
 // ---------------------------------------------------------------------------
 // Types for the JSON schema
@@ -135,6 +136,8 @@ export async function applyGymNetPreset(customPrismaClient?: PrismaClient) {
 
     // Load preset data from JSON (no hardcoded data!)
     const preset = loadGymNetPreset();
+    const warnings: string[] = [];
+    const presetToDatabaseId = new Map<number, number>();
 
     // --- 1. Create/update formulas ---
     let createdFormulas = 0;
@@ -151,11 +154,7 @@ export async function applyGymNetPreset(customPrismaClient?: PrismaClient) {
         console.log(`[GymNetPreset] Formel hinzugefügt: ${formula.name}`);
         createdFormulas++;
       } else if (existing.var_formel !== formula.formula || existing.int_typ !== formula.type) {
-        await db.tfx_formeln.update({
-          where: { int_formelid: existing.int_formelid },
-          data: formulaData
-        });
-        console.log(`[GymNetPreset] Formel aktualisiert: ${formula.name}`);
+        warnings.push(`Formel "${formula.name}" weicht vom Preset ab und wurde nicht geändert.`);
       }
     }
 
@@ -207,19 +206,31 @@ export async function applyGymNetPreset(customPrismaClient?: PrismaClient) {
       };
 
       // Check if device already exists (by name or by ID)
-      const existingByName = await db.tfx_disziplinen.findFirst({ where: { var_name: device.name } });
+      const matchesByName = await db.tfx_disziplinen.findMany({ where: { var_name: device.name } });
+      if (matchesByName.length > 1) {
+        warnings.push(`Disziplin "${device.name}" existiert mehrfach; keine automatische GymNet-Zuordnung.`);
+        continue;
+      }
+      const existingByName = matchesByName[0];
       const existingById = await db.tfx_disziplinen.findFirst({ where: { int_disziplinenid: device.id } });
       let disziplinId: number | null = null;
+      let isNew = false;
 
       if (existingByName) {
         disziplinId = existingByName.int_disziplinenid;
+        if (existingByName.int_sportid !== sportId) {
+          warnings.push(`Disziplin "${device.name}" gehört zu einer anderen Sportart; keine automatische GymNet-Zuordnung.`);
+          continue;
+        }
+        if (existingByName.int_sportid !== sportId || existingByName.int_formelid !== disziplinData.int_formelid ||
+            existingByName.bol_m !== device.bol_m || existingByName.bol_w !== device.bol_w) {
+          warnings.push(`Disziplin "${device.name}" weicht vom Preset ab und wurde nicht geändert.`);
+        }
       } else if (existingById) {
-        await db.tfx_disziplinen.update({
-          where: { int_disziplinenid: device.id },
-          data: disziplinData
-        });
-        disziplinId = device.id;
-        console.log(`[GymNetPreset] Gerät aktualisiert (ID=${device.id} war belegt): ${device.name} (${device.kurzname})`);
+        const created = await db.tfx_disziplinen.create({ data: disziplinData });
+        disziplinId = created.int_disziplinenid;
+        isNew = true;
+        warnings.push(`Preset-ID ${device.id} war belegt; "${device.name}" wurde mit ID ${disziplinId} angelegt.`);
         createdDevices++;
       } else {
         const created = await db.tfx_disziplinen.create({
@@ -229,9 +240,12 @@ export async function applyGymNetPreset(customPrismaClient?: PrismaClient) {
           }
         });
         disziplinId = created.int_disziplinenid;
+        isNew = true;
         console.log(`[GymNetPreset] Gerät hinzugefügt: ${device.name} (ID=${device.id}, ${device.kurzname})`);
         createdDevices++;
       }
+
+      presetToDatabaseId.set(device.id, disziplinId);
 
       // Create fields for this device
       if (disziplinId && device.fields && device.fields.length > 0) {
@@ -239,7 +253,7 @@ export async function applyGymNetPreset(customPrismaClient?: PrismaClient) {
           const existingField = await db.tfx_disziplinen_felder.findFirst({
             where: { int_disziplinenid: disziplinId, var_name: field.name }
           });
-          if (!existingField) {
+          if (!existingField && isNew) {
             await db.tfx_disziplinen_felder.create({
               data: {
                 int_disziplinenid: disziplinId,
@@ -253,7 +267,42 @@ export async function applyGymNetPreset(customPrismaClient?: PrismaClient) {
             });
             createdFields++;
             console.log(`[GymNetPreset]   Feld hinzugefügt: ${device.name} - ${field.name}`);
+          } else if (!existingField || existingField.int_sortierung !== field.sortierung ||
+              existingField.bol_endwert !== (field.name === 'Endwert') ||
+              existingField.bol_ausgangswert !== (field.name === 'Ausgangswert') ||
+              existingField.bol_enabled !== true || existingField.int_gruppe !== 1) {
+            warnings.push(`Feld "${device.name} – ${field.name}" weicht vom Preset ab und wurde nicht geändert.`);
           }
+        }
+      }
+      if (!isNew) {
+        const existingFields = await db.tfx_disziplinen_felder.findMany({ where: { int_disziplinenid: disziplinId } });
+        const expectedNames = new Set((device.fields || []).map(field => field.name));
+        for (const field of existingFields) {
+          if (!field.var_name || !expectedNames.has(field.var_name)) {
+            warnings.push(`Zusätzliches Feld "${device.name} – ${field.var_name}" wurde nicht geändert.`);
+          }
+        }
+      }
+    }
+
+    const profile = loadMappingProfile('preset');
+    for (const [type, entries] of [['wedDisID', profile.byWedDisId], ['wedDisNr', profile.byWedDisNr]] as const) {
+      for (const [code, entry] of Object.entries(entries)) {
+        const disciplineId = presetToDatabaseId.get(entry.id);
+        if (!disciplineId) {
+          warnings.push(`Keine Preset-Disziplin für ${type} ${code} gefunden.`);
+          continue;
+        }
+        const existing = await db.tfx_disziplinen_import_ids.findUnique({
+          where: { var_quelle_var_typ_var_import_id: { var_quelle: 'gymnet', var_typ: type, var_import_id: code } },
+        });
+        if (existing && existing.int_disziplinenid !== disciplineId) {
+          warnings.push(`${type} ${code} ist bereits Disziplin ${existing.int_disziplinenid} zugeordnet und wurde nicht geändert.`);
+        } else if (!existing) {
+          await db.tfx_disziplinen_import_ids.create({
+            data: { int_disziplinenid: disciplineId, var_quelle: 'gymnet', var_typ: type, var_import_id: code },
+          });
         }
       }
     }
@@ -271,7 +320,8 @@ export async function applyGymNetPreset(customPrismaClient?: PrismaClient) {
       createdFields,
       totalFormulas,
       totalDevices,
-      totalFields
+      totalFields,
+      warnings,
     };
   } catch (error: any) {
     console.error('[GymNetPreset] Error:', error);

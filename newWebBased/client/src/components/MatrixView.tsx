@@ -14,7 +14,7 @@ export interface MatrixColumn {
 
 export interface MatrixRow {
   id: string | number
-  label: string
+  label: ReactNode
   data?: Record<string | number, any> // Data for each column, keyed by column id
   className?: string // Optional CSS class for the row
   isHighlighted?: boolean // Optional flag for special styling (e.g., totals row)

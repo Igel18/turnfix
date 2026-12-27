@@ -6,14 +6,18 @@
  */
 
 import jsPDF from 'jspdf';
+import { useTranslation } from 'react-i18next';
 import { pdfColors, pdfFonts } from '@/utils/pdfStyles';
 import type { Participant } from '../EventParticipants.types';
 import type { LabelConfig } from '../components/LabelConfigModal';
+import type { EventSquad } from '@/hooks/useEventSquads';
+import { getPdfSquadColors } from '@/utils/pdfSquadColors';
 
 interface UseLabelPrintingProps {
   participants: Participant[];
   competitions: Array<{ id: number; name: string; number?: string }>;
   eventId: string;
+  squads?: EventSquad[];
 }
 
 /**
@@ -69,13 +73,8 @@ export function sortParticipantsForLabels(participants: Participant[]): Particip
   });
 }
 
-interface UseLabelPrintingProps {
-  participants: Participant[];
-  competitions: Array<{ id: number; name: string; number?: string }>;
-  eventId: string;
-}
-
-export function useLabelPrinting({ participants, competitions, eventId }: UseLabelPrintingProps) {
+export function useLabelPrinting({ participants, competitions, eventId, squads = [] }: UseLabelPrintingProps) {
+  const { t } = useTranslation();
   const generateLabelsPDF = (config: LabelConfig) => {
     const doc = new jsPDF('p', 'mm', 'a4');
 
@@ -93,6 +92,7 @@ export function useLabelPrinting({ participants, competitions, eventId }: UseLab
 
     let currentRow = 0;
     let currentCol = 0;
+    let hasSmallSquadText = false;
 
     // Apply start offset for 48c: skip already-used label positions on first page
     const startOffset = calcLabelStartOffset(config.startRow, config.startColumn, config.columns);
@@ -155,6 +155,7 @@ export function useLabelPrinting({ participants, competitions, eventId }: UseLab
       const squadInfo = getParticipantSquadLabel(participant);
 
       // Set font for label content
+      doc.setTextColor(...pdfColors.text.primary);
       doc.setFont(pdfFonts.tableHeader.family, 'bold');
       doc.setFontSize(10);
 
@@ -186,8 +187,22 @@ export function useLabelPrinting({ participants, competitions, eventId }: UseLab
       // Squad information (bottom of label)
       if (squadInfo) {
         doc.setFontSize(7);
+        const squadWidth = labelWidth - 4;
+        const textWidth = doc.getTextWidth(squadInfo);
+        if (textWidth > squadWidth) {
+          const fontSize = 7 * squadWidth / textWidth;
+          if (fontSize < 4) hasSmallSquadText = true;
+          doc.setFontSize(fontSize);
+        }
         const squadY = y + labelHeight - 2;
-        doc.text(squadInfo, x + 2, squadY, { maxWidth: labelWidth - 4 });
+        const { fillColor, textColor } = getPdfSquadColors(squads.find(squad => squad.name === squadInfo));
+        if (fillColor) {
+          doc.setFillColor(...fillColor);
+          doc.rect(x + 2, squadY - 2.5, squadWidth, 3, 'F');
+        }
+        const [red, green, blue] = textColor ?? pdfColors.text.primary;
+        doc.setTextColor(red, green, blue);
+        doc.text(squadInfo, x + 2, squadY);
       }
 
       // Move to next position
@@ -206,6 +221,7 @@ export function useLabelPrinting({ participants, competitions, eventId }: UseLab
     const filename = `participant-labels-${eventId}-${timestamp}.pdf`;
 
     doc.save(filename);
+    if (hasSmallSquadText) alert(t('eventParticipants.labelSquadTextTooSmall'));
   };
 
   return {

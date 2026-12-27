@@ -10,6 +10,8 @@ import { useTranslation } from 'react-i18next';
 import { Info } from 'lucide-react';
 import { apiGet, apiPut } from '@/utils/api';
 import { BlueInfoBox } from '@/components/InfoBoxes';
+import type { EventSquad } from '@/hooks/useEventSquads';
+import { SquadLabel } from '@/components/SquadLabel';
 
 interface SquadDiscipline {
   tfx_disziplinen: {
@@ -36,6 +38,7 @@ interface SquadWithDevices {
 }
 
 interface Props {
+  squadColors?: EventSquad[];
   eventId: number;
   competitionId: number;
   competitionName: string;
@@ -45,6 +48,7 @@ interface Props {
 }
 
 const SquadStartDeviceEditor: React.FC<Props> = ({
+  squadColors = [],
   eventId,
   competitionId,
   competitionName,
@@ -237,7 +241,7 @@ const SquadStartDeviceEditor: React.FC<Props> = ({
                     {squadsWithDevices.map(squad => (
                       <tr key={squad.name}>
                         <td className="px-6 py-4 whitespace-nowrap">
-                          <div className="text-sm font-medium text-gray-900">{squad.name}</div>
+                          <div className="text-sm font-medium text-gray-900"><SquadLabel name={squad.name} squad={squadColors.find(item => item.name === squad.name)} /></div>
                           <div className="text-xs text-gray-500">{squad.devices.length} {t('timePlanning.devices')}</div>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">

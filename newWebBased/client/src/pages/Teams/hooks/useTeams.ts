@@ -13,6 +13,8 @@ import { apiGet } from '@/utils/api';
 interface SquadOption {
   name: string;
   isVirtual?: boolean;
+  backgroundColor?: string | null;
+  textColor?: string | null;
 }
 
 export const useTeams = (
@@ -132,7 +134,7 @@ export const useTeams = (
       const data = await apiGet(`/squad-management?eventId=${eventId}&_t=${Date.now()}`);
       setSquads((data.squads || [])
         .filter((squad: SquadOption) => !squad.isVirtual)
-        .map((squad: SquadOption) => ({ name: squad.name })));
+        .map((squad: SquadOption) => ({ name: squad.name, backgroundColor: squad.backgroundColor, textColor: squad.textColor })));
     } catch (error) {
       console.error('Error fetching squads:', error);
       setSquads([]);

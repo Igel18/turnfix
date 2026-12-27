@@ -32,10 +32,16 @@ const baseProps = () => ({
 });
 
 describe('BahnSelection', () => {
+  it('displays the squad colors in the heading', () => {
+    const props = baseProps();
+    render(<BahnSelection {...props} squad={{ ...props.squad, backgroundColor: '#ff0000', textColor: '#ffffff' }} />);
+    expect(screen.getByText('Riege A')).toHaveStyle({ backgroundColor: '#ff0000', color: '#ffffff' });
+  });
+
   it('shows the heading with squad and device and one card per Bahn', () => {
     render(<BahnSelection {...baseProps()} />);
     expect(screen.getByRole('heading', { name: 'Bahn auswählen' })).toBeInTheDocument();
-    expect(screen.getByText('Riege A · Boden')).toBeInTheDocument();
+    expect(screen.getByText('Riege A').parentElement).toHaveTextContent('Riege A · Boden');
     expect(screen.getByRole('heading', { name: 'Bahn 1' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Bahn 2' })).toBeInTheDocument();
   });

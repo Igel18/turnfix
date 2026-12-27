@@ -99,6 +99,7 @@ const ScoringView: React.FC<ScoringViewProps> = ({
         completedDisciplineIds={completedDisciplineIds}
         durchgang={durchgangNumber}
         squadName={selectedSquad?.name}
+        squadColors={selectedSquad}
         bahn={bahnNumber}
         currentDevice={selectedDevice}
         currentDisciplineId={selectedDevice?.disciplineId ?? null}
@@ -147,6 +148,7 @@ interface ScoringHeaderProps {
   onDeviceComplete: () => void;
   durchgang: number | null;
   squadName: string | undefined;
+  squadColors: Squad | null;
   bahn: number | null;
   rotation: RotationDevice[];
   completedDisciplineIds: number[];
@@ -159,6 +161,7 @@ const ScoringHeader: React.FC<ScoringHeaderProps> = ({
   onDeviceComplete,
   durchgang,
   squadName,
+  squadColors,
   bahn,
   rotation,
   completedDisciplineIds,
@@ -174,7 +177,7 @@ const ScoringHeader: React.FC<ScoringHeaderProps> = ({
         >
           ← Zurück
         </button>
-        <ScoringContextBar durchgang={durchgang} squadName={squadName} bahn={bahn} />
+        <ScoringContextBar durchgang={durchgang} squadName={squadName} squadColors={squadColors} bahn={bahn} />
       </div>
       <DeviceRotationProgress
         rotation={rotation}

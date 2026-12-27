@@ -216,6 +216,7 @@ const JuryPortal: React.FC = () => {
     return (
       <DurchgangSelection
         durchgaenge={durchgaenge}
+        squads={data.squads}
         loading={durchgaengeLoading}
         activeSquadInfos={activeSquadInfos}
         currentTime={currentTime}

@@ -24,13 +24,14 @@ describe('Team squad assignments', () => {
       });
     vi.stubGlobal('fetch', fetchMock);
     const onChanged = vi.fn().mockResolvedValue(undefined);
-    render(<TeamSquadAssignments eventId="4" squads={[{ name: 'A' }]} onChanged={onChanged} />);
+    render(<TeamSquadAssignments eventId="4" squads={[{ name: 'A', backgroundColor: '#ff0000', textColor: '#ffffff' }]} onChanged={onChanged} />);
     expect(await screen.findByText('Anna Test')).toBeTruthy();
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'A' } });
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
     expect(fetchMock.mock.calls[1][0]).toBe('/api/squad-management/team');
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ eventId: 4, teamId: 8, squadName: 'A' });
     await waitFor(() => expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('A'));
+    expect(screen.getByRole('combobox')).toHaveStyle({ backgroundColor: '#ff0000', color: '#ffffff' });
   });
 
   it('shows an error when loading teams fails', async () => {

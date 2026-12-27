@@ -6,6 +6,8 @@ import { authenticateToken, AuthRequest } from '../middleware/authBypass';
 import { buildGymNetResultsXml } from '../utils/gymnetXmlExport';
 import { mergeGymNetTemplateWithResults } from '../utils/gymnetTemplateResultsExport';
 import { loadGymNetExportPayload } from '../utils/gymnetResultsExportService';
+import { loadDatabaseMapping } from '../utils/gymnetMapping';
+import prisma from '../lib/prisma';
 
 const router = Router();
 
@@ -40,7 +42,7 @@ router.get('/export-gymnet-xml', authenticateToken, async (req: AuthRequest, res
       return res.status(404).json({ error: 'No competitions found for export' });
     }
 
-    const xml = buildGymNetResultsXml(payload);
+    const xml = buildGymNetResultsXml(payload, await loadDatabaseMapping(prisma));
     const date = new Date().toISOString().split('T')[0];
     const fileName = `gymnet_results_event_${eventId}_${date}.xml`;
     res.setHeader('Content-Type', 'application/xml; charset=utf-8');
@@ -73,7 +75,7 @@ router.post('/export-gymnet-xml-template', authenticateToken, templateUpload.sin
       return res.status(404).json({ error: 'No competitions found for export' });
     }
 
-    const { xml, stats, report } = await mergeGymNetTemplateWithResults(req.file.buffer.toString('utf-8'), payload);
+    const { xml, stats, report } = await mergeGymNetTemplateWithResults(req.file.buffer.toString('utf-8'), payload, await loadDatabaseMapping(prisma));
     const originalName = req.file.originalname || `gymnet_event_${eventId}.xml`;
     const extension = path.extname(originalName) || '.xml';
     const baseName = path.basename(originalName, extension);

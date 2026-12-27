@@ -1,71 +1,51 @@
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
 import {
-  saveGymnetEventIdMapping,
-  loadGymnetEventIdMapping,
   buildGymnetResultsServiceUrl,
+  getGymnetDuplicateWarning,
+  loadGymnetEventIdMapping,
+  saveGymnetEventIdMapping,
 } from '../../src/utils/gymnetEventIdStore';
+import { findDuplicateImportEventIds, findImportEventId, saveImportEventId } from '../../src/utils/importEventIdStore';
 
-describe('gymnetEventIdStore', () => {
-  let tmpDir: string;
-  let originalCwd: string;
+jest.mock('../../src/utils/importEventIdStore', () => ({
+  findDuplicateImportEventIds: jest.fn(),
+  findImportEventId: jest.fn(),
+  saveImportEventId: jest.fn(),
+}));
 
-  beforeEach(() => {
-    originalCwd = process.cwd();
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gymnet-event-id-store-'));
-    process.chdir(tmpDir);
+const metadata = { evName: 'Event', evStart: '2026-05-01', evStop: '2026-05-02' };
+const timestamp = new Date('2026-01-01T00:00:00.000Z');
+const record = {
+  int_veranstaltungen_import_idsid: 1,
+  int_veranstaltungenid: 1,
+  var_quelle: 'gymnet',
+  var_import_id: '123',
+  dat_aktualisiert: timestamp,
+  js_metadaten: metadata,
+};
+
+describe('GymNet event ID store', () => {
+  it('saves and restores all metadata', async () => {
+    jest.mocked(saveImportEventId).mockResolvedValueOnce(record);
+    const saved = await saveGymnetEventIdMapping(1, { gymnetEventId: '123', ...metadata });
+    expect(saveImportEventId).toHaveBeenCalledWith(1, 'gymnet', '123', metadata);
+    jest.mocked(findImportEventId).mockResolvedValueOnce(record);
+    expect(await loadGymnetEventIdMapping(1)).toEqual(saved);
   });
 
-  afterEach(() => {
-    process.chdir(originalCwd);
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+  it('returns null if absent and propagates database failures', async () => {
+    jest.mocked(findImportEventId).mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('database unavailable'));
+    expect(await loadGymnetEventIdMapping(1)).toBeNull();
+    await expect(loadGymnetEventIdMapping(1)).rejects.toThrow('database unavailable');
   });
 
-  it('returns null when no mapping has been saved yet', () => {
-    expect(loadGymnetEventIdMapping(123)).toBeNull();
+  it('warns only when other events use the same source and ID', async () => {
+    jest.mocked(findDuplicateImportEventIds).mockResolvedValueOnce([{ int_veranstaltungenid: 42 }]).mockResolvedValueOnce([]);
+    expect(await getGymnetDuplicateWarning(1, '123')).toContain('42');
+    expect(findDuplicateImportEventIds).toHaveBeenCalledWith(1, 'gymnet', '123');
+    expect(await getGymnetDuplicateWarning(1, '123')).toBeNull();
   });
 
-  it('saves and reloads a mapping for an event', () => {
-    const saved = saveGymnetEventIdMapping(42, {
-      gymnetEventId: '99999',
-      evName: 'Landesmeisterschaft',
-      evStart: '2026-05-01',
-      evStop: '2026-05-02',
-    });
-
-    expect(saved.gymnetEventId).toBe('99999');
-    expect(saved.updatedAt).toBeDefined();
-
-    expect(loadGymnetEventIdMapping(42)).toEqual(saved);
-  });
-
-  it('keeps mappings for different events separate', () => {
-    saveGymnetEventIdMapping(1, { gymnetEventId: 'A', evName: 'Event A', evStart: '2026-01-01', evStop: '2026-01-02' });
-    saveGymnetEventIdMapping(2, { gymnetEventId: 'B', evName: 'Event B', evStart: '2026-02-01', evStop: '2026-02-02' });
-
-    expect(loadGymnetEventIdMapping(1)?.gymnetEventId).toBe('A');
-    expect(loadGymnetEventIdMapping(2)?.gymnetEventId).toBe('B');
-  });
-
-  it('overwrites an existing mapping when saved again', () => {
-    saveGymnetEventIdMapping(5, { gymnetEventId: 'OLD', evName: 'x', evStart: 'x', evStop: 'x' });
-    saveGymnetEventIdMapping(5, { gymnetEventId: 'NEW', evName: 'y', evStart: 'y', evStop: 'y' });
-
-    expect(loadGymnetEventIdMapping(5)?.gymnetEventId).toBe('NEW');
-  });
-});
-
-describe('buildGymnetResultsServiceUrl', () => {
-  it('builds the DTB GymNet results service URL with the event ID', () => {
-    expect(buildGymnetResultsServiceUrl('123456')).toBe(
-      'https://m.ergebnisse.dtb-gymnet.de/index.php?eventID=123456'
-    );
-  });
-
-  it('URL-encodes special characters in the event ID', () => {
-    expect(buildGymnetResultsServiceUrl('abc def')).toBe(
-      'https://m.ergebnisse.dtb-gymnet.de/index.php?eventID=abc%20def'
-    );
+  it('encodes the results service URL', () => {
+    expect(buildGymnetResultsServiceUrl('abc def')).toBe('https://m.ergebnisse.dtb-gymnet.de/index.php?eventID=abc%20def');
   });
 });

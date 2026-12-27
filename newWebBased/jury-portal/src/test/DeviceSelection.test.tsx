@@ -18,6 +18,11 @@ const baseProps = () => ({
 });
 
 describe('DeviceSelection', () => {
+  it('displays the selected squad colors', () => {
+    render(<DeviceSelection {...baseProps()} selectedSquad={{ ...squad, backgroundColor: '#ff0000', textColor: '#ffffff' }} />);
+    expect(screen.getByText('Riege 4')).toHaveStyle({ backgroundColor: '#ff0000', color: '#ffffff' });
+  });
+
   it('shows the heading and the name of the squad', () => {
     render(<DeviceSelection {...baseProps()} />);
     expect(screen.getByRole('heading', { name: 'Gerät auswählen' })).toBeInTheDocument();

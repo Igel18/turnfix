@@ -47,6 +47,7 @@ describe('ScheduleAssignmentTable grouped layout', () => {
     }
     const { rerender } = render(<ScheduleAssignmentTable {...props} conflictCells={new Set()} />)
     expect(screen.getByRole('combobox')).toHaveStyle({ backgroundColor: '#123456', color: '#ffffff' })
+    expect(screen.getByRole('option', { name: 'Riege A' })).toHaveStyle({ backgroundColor: '#123456', color: '#ffffff' })
 
     rerender(<ScheduleAssignmentTable {...props} conflictCells={new Set(['1_1'])} />)
     expect(screen.getByRole('combobox')).not.toHaveStyle({ backgroundColor: '#123456' })

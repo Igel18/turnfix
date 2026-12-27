@@ -9,6 +9,8 @@ import { BlueInfoBox } from '@/components/InfoBoxes';
 import EntityScoringSelector, { type ScoringEntity, type ScoringCompetition, type ScoringDiscipline } from '@/components/EntityScoringSelector';
 import { useFormulaCalculation } from '@/pages/ScoreCapture/hooks';
 import { TeamScoreTable } from './components/TeamScoreTable';
+import { useEventSquads } from '@/hooks/useEventSquads';
+import { SquadLoadError } from '@/components/SquadLoadError';
 
 import type {
   Team,
@@ -27,6 +29,7 @@ export default function TeamScoreCapture() {
 
   const { selectedEvent, selectedCompetition } = useEvent();
   const eventId = selectedEvent?.int_eventid.toString() || urlEventId;
+  const { squads, error: squadsError, retry: retrySquads } = useEventSquads(eventId);
   const competitionId = selectedCompetition?.id.toString() || urlCompetitionId;
 
   const [teams, setTeams] = useState<Team[]>([]);
@@ -359,12 +362,14 @@ export default function TeamScoreCapture() {
         loading={loading}
       >
         <div className="space-y-6">
+          {squadsError && <SquadLoadError onRetry={retrySquads} />}
           <BlueInfoBox>
             {t('groupTeamScoring.teamInfo')}
           </BlueInfoBox>
 
           {/* Team Scoring Selection Steps */}
           <EntityScoringSelector
+            squads={squads}
             entities={scoringTeams}
             selectedEntityId={selectedTeamId}
             onEntityChange={handleTeamChange}
@@ -391,6 +396,7 @@ export default function TeamScoreCapture() {
               
               <TeamScoreTable
                 team={selectedTeam}
+                squad={squads.find(squad => squad.name === selectedTeam.riege)}
                 disciplineFields={disciplineFields}
                 formula={selectedDiscipline.formula || null}
                 maxAttempts={selectedDiscipline.attempts}
