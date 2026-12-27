@@ -634,7 +634,7 @@
       },
       "participantLabels": {
         "title": "Participant Labels",
-        "description": "Settings for participant labels (e.g., Avery 3474 or similar formats)",
+        "description": "Previous defaults. Saved print profiles are managed in the label dialog and are not changed here.",
         "rows": {
           "label": "Rows",
           "description": "Default number of rows for participant labels (e.g., Avery 3474: 8 rows)"
@@ -3290,6 +3290,7 @@
     "noEventSelected": "No Event Selected",
     "selectEventPrompt": "Please select an event to manage participants.",
     "labelSquadTextTooSmall": "Some squad names are very small on the labels. Please use larger labels.",
+    "labelTextTooSmall": "Some details are very small or truncated. Please use larger labels and check the PDF before printing.",
     "editParticipant": {
       "title": "Edit Participant",
       "firstName": "First Name",
@@ -3430,6 +3431,32 @@
     },
     "labelConfig": {
       "title": "Label Configuration",
+      "template": "Label and printer profile",
+      "legacyTemplate": "Previous settings (not saved)",
+      "legacyHint": "Previous settings and format presets can be saved as a profile. Saved profiles are shared by all workstations using this database.",
+      "templateName": "Profile name",
+      "saveNew": "Save as new profile",
+      "saveChanges": "Update profile",
+      "deleteTemplate": "Delete profile",
+      "deleteConfirm": "Delete this profile?",
+      "loadError": "Label settings could not be loaded. Printing and saving are disabled.",
+      "saveError": "Could not save profile. Check whether the name already exists.",
+      "deleteError": "Could not delete profile.",
+      "retry": "Reload",
+      "printHint": "Print the PDF on A4 at 100% or actual size, without fit to page. Print a test page on plain paper and compare it with the label sheet.",
+      "gapX": "Gap between columns",
+      "gapY": "Gap between rows",
+      "offsetX": "Horizontal printer correction",
+      "offsetY": "Vertical printer correction",
+      "invalidLayout": "Invalid input: labels and correction must fit on the A4 sheet.",
+      "sortBy": "Sort by",
+      "sortSquad": "Squad, then club",
+      "sortClub": "Club, then squad",
+      "testPage": "Test page PDF",
+      "preset": {
+        "a4-2x7": "A4: 2 × 7, 99.1 × 38.1 mm",
+        "a4-3x8": "A4: 3 × 8, 63.5 × 33.9 mm"
+      },
       "rows": "Rows",
       "columns": "Columns",
       "labelWidth": "Label Width",
