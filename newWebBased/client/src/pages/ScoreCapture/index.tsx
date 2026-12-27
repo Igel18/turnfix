@@ -15,6 +15,8 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { ClipboardDocumentListIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline';
 import { useEvent } from '@/contexts/EventContext';
+import { useEventSquads } from '@/hooks/useEventSquads';
+import { SquadLoadError } from '@/components/SquadLoadError';
 import { EventManagementTemplate } from '@/components/templates/EventManagementTemplate';
 import { BlueInfoBox } from '@/components/InfoBoxes';
 import { SquadDisciplineSelector } from '@/components/scoreCapture/SquadDisciplineSelector';
@@ -54,6 +56,7 @@ export default function ScoreCapture() {
 
   // Use context values or URL parameters
   const eventId = selectedEvent?.int_eventid.toString() || urlEventId;
+  const { squads: eventSquads, error: squadsError, retry: retrySquads } = useEventSquads(eventId);
   const competitionId = selectedCompetition?.id.toString() || urlCompetitionId;
 
   // Local UI state
@@ -462,8 +465,10 @@ export default function ScoreCapture() {
       showExportCSV={true}
     >
       {/* Squad and Discipline Selector with visual icons */}
+      {squadsError && <SquadLoadError onRetry={retrySquads} />}
       <SquadDisciplineSelector
         squads={squads}
+        squadColors={eventSquads}
         activeSquad={activeSquad}
         onSquadChange={handleSquadChange}
         getFilteredSquads={getFilteredSquads}

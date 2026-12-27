@@ -25,6 +25,13 @@ const baseProps = () => ({
 });
 
 describe('DurchgangSelection', () => {
+  it('uses configured squad colors in the preview', () => {
+    render(<DurchgangSelection {...baseProps()} squads={[{ id: 1, name: 'A', participants: [], backgroundColor: '#ff0000', textColor: '#ffffff' }]} />);
+    expect(within(screen.getByTestId('durchgang-card-1')).getByText('A')).toHaveStyle({
+      backgroundColor: '#ff0000', color: '#ffffff',
+    });
+  });
+
   it('shows the heading and one card per Durchgang', () => {
     render(<DurchgangSelection {...baseProps()} />);
     expect(screen.getByRole('heading', { name: 'Durchgang auswählen' })).toBeInTheDocument();

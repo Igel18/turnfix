@@ -1,10 +1,13 @@
 import { useTranslation } from 'react-i18next';
 import { Squad, Discipline, Status } from '@/types/ScoreCapture.types';
 import { getIconUrl } from '@/utils/iconUtils';
+import type { EventSquad } from '@/hooks/useEventSquads';
+import { getSquadStyle } from '@/components/SquadLabel';
 
 interface SquadDisciplineSelectorProps {
   // Squads
   squads: Squad[];
+  squadColors?: EventSquad[];
   activeSquad: string;
   onSquadChange: (squadName: string) => void;
   getFilteredSquads: () => Squad[];
@@ -27,6 +30,7 @@ interface SquadDisciplineSelectorProps {
 
 export function SquadDisciplineSelector({
   squads: _squads,
+  squadColors = [],
   activeSquad,
   onSquadChange,
   getFilteredSquads,
@@ -59,12 +63,13 @@ export function SquadDisciplineSelector({
         <select
           data-testid="squad-select"
           value={activeSquad}
+          style={getSquadStyle(squadColors.find(squad => squad.name === activeSquad))}
           onChange={(e) => onSquadChange(e.target.value)}
           className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
         >
           <option value="">{t('scoreCapture.chooseSquad')}</option>
           {getFilteredSquads().map((squad) => (
-            <option key={squad.name} value={squad.name}>
+            <option key={squad.name} value={squad.name} style={getSquadStyle(squadColors.find(item => item.name === squad.name))}>
               {squad.name} ({squad.participant_count} {t('scoreCapture.participants')})
             </option>
           ))}

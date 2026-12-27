@@ -12,11 +12,14 @@ import { ArrowLeft, Building, Trophy } from 'lucide-react';
 import type { AssignmentConfig } from '@/components/assignment';
 import type { Team, TeamMember, Club, Competition, TeamFormData } from './Teams.types';
 import { AssignmentFilters, type AssignmentFiltersState } from '@/components/filters';
+import type { EventSquad } from '@/hooks/useEventSquads';
+import { SquadLabel } from '@/components/SquadLabel';
 
 interface CreateTeamConfigParams {
   t: (key: string, options?: any) => string;
   clubs: Club[]; // For future form implementation
   competitions: Competition[]; // For future form implementation
+  squads?: EventSquad[];
   saveTeam: (formData: TeamFormData, editingTeam: Team | null) => Promise<boolean>; // For future
   deleteTeam: (team: Team) => Promise<void>; // For future
   assignParticipant: (participantId: number) => Promise<void>;
@@ -33,6 +36,7 @@ export function createTeamConfig({
   t,
   clubs: _clubs, // Prefix with underscore to mark intentionally unused (for future use)
   competitions: _competitions, // Prefix with underscore (for future use)
+  squads = [],
   saveTeam: _saveTeam, // For future CRUD form implementation
   deleteTeam: _deleteTeam, // For future delete functionality
   assignParticipant,
@@ -145,7 +149,7 @@ export function createTeamConfig({
             )}
             {team.riege && (
               <div className="text-gray-600">
-                {t('teams.details.riege')}: {team.riege}
+                {t('teams.details.riege')}: <SquadLabel name={team.riege} squad={squads.find(squad => squad.name === team.riege)} />
               </div>
             )}
           </div>

@@ -7,6 +7,8 @@
 import React from 'react';
 import { Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import type { EventSquad } from '@/hooks/useEventSquads';
+import { SquadLabel } from '@/components/SquadLabel';
 import type { ParticipantListItem } from '../ScoreCaptureV2.types';
 
 interface ParticipantListProps {
@@ -15,6 +17,7 @@ interface ParticipantListProps {
   onSelect: (index: number) => void;
   disciplineName?: string;
   squadName?: string;
+  squadColors?: EventSquad;
 }
 
 function hasScore(value: number | null | undefined): value is number {
@@ -27,6 +30,7 @@ export const ParticipantList: React.FC<ParticipantListProps> = ({
   onSelect,
   disciplineName,
   squadName,
+  squadColors,
 }) => {
   const { t } = useTranslation();
 
@@ -45,7 +49,8 @@ export const ParticipantList: React.FC<ParticipantListProps> = ({
         </h2>
         {(disciplineName || squadName) && (
           <p className="text-xs sm:text-sm text-gray-600 truncate mt-0.5">
-            {squadName && disciplineName ? `${disciplineName} – ${squadName}` : disciplineName || squadName}
+            {disciplineName}{disciplineName && squadName && ' – '}
+            {squadName && <SquadLabel name={squadName} squad={squadColors} />}
           </p>
         )}
 

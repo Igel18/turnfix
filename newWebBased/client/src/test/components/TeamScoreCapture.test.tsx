@@ -117,6 +117,7 @@ const mockDisciplineFields = [
 
 function setupHandlers() {
   server.use(
+    http.get('*/api/squad-management', () => HttpResponse.json({ squads: [] })),
     http.get('/api/teams', () => {
       return HttpResponse.json({ results: mockTeams, pagination: { total: 2, limit: 1000, offset: 0, hasMore: false } });
     }),

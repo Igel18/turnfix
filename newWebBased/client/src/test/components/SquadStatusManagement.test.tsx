@@ -17,6 +17,8 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { server } from '../msw/server';
 import { renderWithProviders } from '../renderWithProviders';
+import { SquadStatusManagement } from '@/pages/SquadStatusManagement';
+import { apiGet } from '@/utils/api';
 
 // ── Mocks ──────────────────────────────────────────────────────────────────
 
@@ -130,6 +132,19 @@ const mockStatuses = [
 // ── Tests ──────────────────────────────────────────────────────────────────
 
 describe('SquadStatusManagement', () => {
+  it('shows squad colors on the matrix row without replacing status colors', async () => {
+    vi.mocked(apiGet).mockImplementation(async (url: string) => {
+      if (url.startsWith('/squad-management?')) return { squads: [{ name: 'Riege A', backgroundColor: '#ff0000', textColor: '#ffffff' }] };
+      if (url.startsWith('/squad-disciplines?')) return { squadDisciplines: mockSquadDisciplines };
+      if (url.startsWith('/statuses?')) return { statuses: mockStatuses };
+      if (url === '/system/version') return { version: 'test' };
+      throw new Error(`Unexpected request: ${url}`);
+    });
+    renderWithProviders(<SquadStatusManagement />, { useMemoryRouter: true });
+    await waitFor(() => expect(screen.getByText('Riege A')).toHaveStyle({ backgroundColor: '#ff0000', color: '#ffffff' }));
+    expect(screen.getByText('Offen')).toBeInTheDocument();
+  });
+
   describe('Status Color Parsing', () => {
     // Extracted from SquadStatusManagement.getStatusColor()
     function getStatusColor(colorCode: string): string {

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { EventSquad } from '@/hooks/useEventSquads';
+import { getSquadStyle } from '@/components/SquadLabel';
 
 interface Team {
   id: number;
@@ -14,7 +16,7 @@ interface Team {
 
 interface Props {
   eventId: string;
-  squads: { name: string }[];
+  squads: EventSquad[];
   onChanged: () => Promise<void>;
 }
 
@@ -85,9 +87,10 @@ export function TeamSquadAssignments({ eventId, squads, onChanged }: Props) {
             <label className="text-sm">
               <span className="sr-only">{t('squadManagement.teams.selectSquad')} {team.club} {team.number}</span>
               <select value={team.squadName || ''} disabled={busy} onChange={event => assign(team.id, event.target.value)}
+                style={getSquadStyle(squads.find(squad => squad.name === team.squadName))}
                 className="border border-gray-300 rounded-md px-3 py-2 bg-white">
                 <option value="">{t('squadManagement.teams.unassigned')}</option>
-                {squads.map(squad => <option key={squad.name} value={squad.name}>{squad.name}</option>)}
+                {squads.map(squad => <option key={squad.name} value={squad.name} style={getSquadStyle(squad)}>{squad.name}</option>)}
               </select>
             </label>
             {team.needsSync && (

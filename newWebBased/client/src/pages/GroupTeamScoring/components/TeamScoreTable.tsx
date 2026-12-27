@@ -6,6 +6,8 @@
 
 import { useTranslation } from 'react-i18next';
 import { normalizeScoreInput, getPlaceholder } from '@/utils/inputMaskUtils';
+import { SquadLabel } from '@/components/SquadLabel';
+import type { EventSquad } from '@/hooks/useEventSquads';
 
 interface Team {
   id: number;
@@ -16,6 +18,7 @@ interface Team {
 
 interface TeamScoreTableProps {
   team: Team;
+  squad?: EventSquad;
   disciplineFields: Array<{
     id: number;
     name: string;
@@ -33,6 +36,7 @@ interface TeamScoreTableProps {
 
 export const TeamScoreTable = ({
   team,
+  squad,
   disciplineFields,
   formula: _formula,
   maxAttempts,
@@ -139,7 +143,7 @@ export const TeamScoreTable = ({
                     <div>
                       <div className="text-sm font-medium text-gray-900">{team.clubName}</div>
                       {team.riege && (
-                        <div className="text-sm text-gray-500">{t('groupTeamScoring.squad')} {team.riege}</div>
+                        <div className="text-sm text-gray-500">{t('groupTeamScoring.squad')} <SquadLabel name={team.riege} squad={squad} /></div>
                       )}
                       {team.startNumber && (
                         <div className="text-xs text-gray-400">{t('groupTeamScoring.startNumber')}: {team.startNumber}</div>

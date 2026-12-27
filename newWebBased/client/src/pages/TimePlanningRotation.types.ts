@@ -1,5 +1,7 @@
 export interface Squad {
   name: string;
+  backgroundColor?: string | null;
+  textColor?: string | null;
   participantCount: number;
   competitionId?: number;
   competitionIds?: number[];

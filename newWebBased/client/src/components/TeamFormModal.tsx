@@ -1,6 +1,8 @@
  import React from 'react';
 import { useTranslation } from 'react-i18next';
 import UnifiedModal from './UnifiedModal';
+import type { EventSquad } from '@/hooks/useEventSquads';
+import { getSquadStyle } from '@/components/SquadLabel';
 
 // Types (matching Teams.types.ts)
 interface Club {
@@ -13,10 +15,6 @@ interface Competition {
   name: string;
   number?: string | null;
   competitionType: number;
-}
-
-interface Squad {
-  name: string;
 }
 
 interface FormData {
@@ -35,7 +33,7 @@ interface TeamFormModalProps {
   setFormData: React.Dispatch<React.SetStateAction<FormData>>;
   clubs: Club[];
   competitions: Competition[];
-  squads?: Squad[];
+  squads?: EventSquad[];
   isEditing: boolean;
 }
 
@@ -149,6 +147,7 @@ const TeamFormModal: React.FC<TeamFormModalProps> = ({
           <select
             aria-label={t('teams.form.squad')}
             value={formData.riege || ''}
+            style={getSquadStyle(squads.find(squad => squad.name === formData.riege))}
             onChange={(e) => setFormData({ ...formData, riege: e.target.value || null })}
             className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md
                      bg-white dark:bg-gray-700 text-gray-900 dark:text-white
@@ -159,7 +158,7 @@ const TeamFormModal: React.FC<TeamFormModalProps> = ({
               <option value={formData.riege}>{formData.riege}</option>
             )}
             {squads.map(squad => (
-              <option key={squad.name} value={squad.name}>{squad.name}</option>
+              <option key={squad.name} value={squad.name} style={getSquadStyle(squad)}>{squad.name}</option>
             ))}
           </select>
           <p className="text-xs text-gray-500 mt-1">{t('teams.form.assignSquadInManagement')}</p>

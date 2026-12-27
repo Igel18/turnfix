@@ -117,6 +117,7 @@ const Teams: React.FC = () => {
       t,
       clubs,
       competitions,
+      squads,
       saveTeam,
       deleteTeam,
       assignParticipant,
@@ -127,7 +128,7 @@ const Teams: React.FC = () => {
       onToggleHideOtherClubs: setHideOtherClubs,
       onResetFilters: resetFilters
     }),
-    [t, clubs, competitions, saveTeam, deleteTeam, assignParticipant, removeParticipant, updateMemberFlags, filters, setHidePlanned, setHideOtherClubs, resetFilters]
+    [t, clubs, competitions, squads, saveTeam, deleteTeam, assignParticipant, removeParticipant, updateMemberFlags, filters, setHidePlanned, setHideOtherClubs, resetFilters]
   );
 
   // Handlers

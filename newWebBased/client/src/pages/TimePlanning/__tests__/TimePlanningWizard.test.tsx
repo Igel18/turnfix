@@ -17,6 +17,14 @@ vi.mock('../hooks/useTimePlanningWizard', () => ({
   useTimePlanningWizard: vi.fn(),
 }))
 
+vi.mock('@/hooks/useEventSquads', () => ({
+  useEventSquads: () => ({
+    squads: [{ name: 'Riege A', backgroundColor: '#123456', textColor: '#ffffff' }],
+    error: false,
+    retry: vi.fn(),
+  }),
+}))
+
 describe('TimePlanningWizard', () => {
   const generateRoundRobin = vi.fn()
   let setTimeSettings: ReturnType<typeof vi.fn>
@@ -74,6 +82,7 @@ describe('TimePlanningWizard', () => {
       />,
     )
 
+    expect(screen.getByText('Riege A')).toHaveStyle({ backgroundColor: '#123456', color: '#ffffff' })
     fireEvent.click(screen.getByRole('button', { name: 'Round Robin generieren' }))
 
     expect(generateRoundRobin).toHaveBeenCalledOnce()

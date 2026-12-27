@@ -10,10 +10,13 @@ import { SortableTableHeader } from '@/components/SortableTableHeader';
 import { GenderBadge } from '@/components/GenderBadge';
 import { UnifiedActionButtons } from '@/components/templates/EventManagementTemplate';
 import { getUnifiedParticipantHeaderLabels } from '@/utils/headerLabels';
+import { SquadLabel } from '@/components/SquadLabel';
+import type { EventSquad } from '@/hooks/useEventSquads';
 import type { Participant, Competition } from '../EventParticipants.types';
 
 interface ParticipantTableProps {
   participants: Participant[];
+  squads?: EventSquad[];
   competitions: Competition[];
   sortKey: string;
   sortDirection: 'asc' | 'desc';
@@ -25,6 +28,7 @@ interface ParticipantTableProps {
 
 export const ParticipantTable: React.FC<ParticipantTableProps> = ({
   participants,
+  squads = [],
   competitions,
   sortKey,
   sortDirection,
@@ -140,7 +144,9 @@ export const ParticipantTable: React.FC<ParticipantTableProps> = ({
 
               {/* Squad */}
               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                {participant.squad_name || '-'}
+                {participant.squad_name
+                  ? <SquadLabel name={participant.squad_name} squad={squads.find(squad => squad.name === participant.squad_name)} />
+                  : '-'}
               </td>
 
               {/* Status */}

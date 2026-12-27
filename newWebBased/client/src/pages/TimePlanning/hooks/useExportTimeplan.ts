@@ -8,12 +8,17 @@
 import { useCallback } from 'react';
 import { TFunction } from 'i18next';
 import type { SessionGroup, Squad } from '../TimePlanning.types';
+import type { EventSquad } from '@/hooks/useEventSquads';
+import { pdfSquadCell } from '@/utils/pdfSquadColors';
 
 interface UseExportTimeplanProps {
   selectedEvent: any;
   eventId: string | null | undefined;
   sessionGroups: SessionGroup[];
   squads: Squad[];
+  squadColors: EventSquad[];
+  squadColorsLoading?: boolean;
+  squadColorsError?: boolean;
   t: TFunction;
 }
 
@@ -22,11 +27,18 @@ export function useExportTimeplan({
   eventId,
   sessionGroups,
   squads,
+  squadColors,
+  squadColorsLoading,
+  squadColorsError,
   t,
 }: UseExportTimeplanProps) {
   const exportTimeplan = useCallback(async () => {
     if (!selectedEvent || !eventId) {
       alert(t('timePlanning.selectEventFirst'));
+      return;
+    }
+    if (squadColorsLoading || squadColorsError) {
+      alert(t(squadColorsError ? 'eventParticipants.editParticipant.squadsError' : 'eventParticipants.editParticipant.loadingSquads'));
       return;
     }
 
@@ -56,21 +68,26 @@ export function useExportTimeplan({
         );
         startY += 8;
 
-        const tableData = sessionGroup.competitions.map(comp => {
+        const tableData = sessionGroup.competitions.flatMap(comp => {
           const compSquads = squads.filter(
-            (s: any) => s.competitionIds && s.competitionIds.includes(comp.id)
+            s => s.competitionIds?.includes(comp.id)
           );
-          const squadNames = compSquads.map((s: any) => s.name).join(', ') || '-';
-          const participantCount = compSquads.reduce((sum: number, s: any) => sum + (s.participantCount || 0), 0);
-          return [
-            comp.number || '-',
-            comp.name,
-            comp.int_bahn?.toString() || '-',
-            squadNames,
-            participantCount.toString(),
-            comp.warmupTime || '-',
-            comp.startTime || '-',
-          ];
+          const participantCount = compSquads.reduce((sum, s) => sum + (s.participantCount || 0), 0);
+          const coloredCells = compSquads.map(squad =>
+            pdfSquadCell(squad.name, squadColors.find(color => color.name === squad.name)),
+          );
+          const squadCells = coloredCells.some(cell => typeof cell !== 'string')
+            ? coloredCells
+            : [compSquads.map(squad => squad.name).join(', ') || '-'];
+          return squadCells.map((squadCell, index) => [
+            index === 0 ? comp.number || '-' : '',
+            index === 0 ? comp.name : '',
+            index === 0 ? comp.int_bahn?.toString() || '-' : '',
+            squadCell,
+            index === 0 ? participantCount.toString() : '',
+            index === 0 ? comp.warmupTime || '-' : '',
+            index === 0 ? comp.startTime || '-' : '',
+          ]);
         });
 
         autoTable(doc, {
@@ -98,7 +115,7 @@ export function useExportTimeplan({
       console.error('Error exporting timeplan:', error);
       alert(t('common.error') + ': ' + (error as Error).message);
     }
-  }, [selectedEvent, eventId, sessionGroups, squads, t]);
+  }, [selectedEvent, eventId, sessionGroups, squads, squadColors, squadColorsLoading, squadColorsError, t]);
 
   return { exportTimeplan };
 }

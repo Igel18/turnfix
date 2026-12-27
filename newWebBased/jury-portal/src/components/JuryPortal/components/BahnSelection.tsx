@@ -9,6 +9,7 @@ import React from 'react';
 import { Columns } from 'lucide-react';
 import type { BahnOption, Squad } from '../JuryPortal.types';
 import { filterParticipantsForBahn } from '../../../utils/bahnHelpers';
+import { SquadName } from './SquadName';
 
 interface BahnSelectionProps {
   options: BahnOption[];
@@ -40,7 +41,10 @@ const BahnSelection: React.FC<BahnSelectionProps> = ({
               ← Zurück
             </button>
             <h1 className="text-2xl font-bold text-gray-900">Bahn auswählen</h1>
-            <p className="text-gray-600">{[squad?.name, deviceName].filter(Boolean).join(' · ')}</p>
+            <p className="text-gray-600">
+              {squad && <SquadName name={squad.name} colors={squad} />}
+              {squad && deviceName && ' · '}{deviceName}
+            </p>
           </div>
 
           {/* Bahn cards */}

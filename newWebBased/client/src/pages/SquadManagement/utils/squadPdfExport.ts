@@ -17,6 +17,7 @@ import {
   pdfFonts,
 } from '@/utils/pdfStyles';
 import type { Squad } from '../SquadManagement.types';
+import { getPdfSquadColors } from '@/utils/pdfSquadColors';
 
 interface ExportSquadsPDFParams {
   squads: Squad[];
@@ -87,15 +88,20 @@ export const exportSquadsPDF = ({ squads, selectedEvent, t }: ExportSquadsPDFPar
   squads.forEach((squad, squadIndex) => {
     const visibleParticipants = (squad.participants || []).filter((participant: any) => !participant.startet_nicht);
 
-    // Need space for: title (6) + separator (5) + meta (12) + at least one table row (8) = ~31 mm
-    ensureSpace(31);
-
     // ── Squad name ──────────────────────────────────────────────
     doc.setFontSize(pdfFonts.sectionTitle.size);
     doc.setFont('helvetica', pdfFonts.sectionTitle.weight);
-    doc.setTextColor(...pdfColors.text.primary);
-    doc.text(squad.name || `Riege ${squadIndex + 1}`, margin, yPosition);
-    yPosition += 5; // compact spacing from title baseline to separator
+    const title = doc.splitTextToSize(squad.name || `Riege ${squadIndex + 1}`, pageWidth - 2 * margin);
+    ensureSpace(31 + (title.length - 1) * 5);
+    const { fillColor, textColor } = getPdfSquadColors(squad);
+    if (fillColor) {
+      doc.setFillColor(...fillColor);
+      doc.rect(margin, yPosition - 4, pageWidth - 2 * margin, title.length * 5, 'F');
+    }
+    const [red, green, blue] = textColor ?? pdfColors.text.primary;
+    doc.setTextColor(red, green, blue);
+    title.forEach((line: string, index: number) => doc.text(line, margin, yPosition + index * 5));
+    yPosition += title.length * 5;
     yPosition = addSeparatorLine(doc, yPosition);
 
     // ── Metadata: participant count ──────────────────────────────

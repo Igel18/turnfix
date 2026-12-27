@@ -9,6 +9,8 @@
  */
 
 import { useTranslation } from 'react-i18next';
+import type { EventSquad } from '@/hooks/useEventSquads';
+import { getSquadStyle } from '@/components/SquadLabel';
 import {
   TrophyIcon,
   ClockIcon,
@@ -32,6 +34,7 @@ const SESSION_CARD_DEFAULT_CLASS = 'bg-white hover:border-gray-300';
 const ENTER_KEY = 'Enter';
 
 interface SessionsViewProps {
+  squadColors?: EventSquad[];
   sessionGroups: SessionGroup[];
   selectedSession: number | null;
   setSelectedSession: (session: number | null) => void;
@@ -48,6 +51,7 @@ interface SessionsViewProps {
 }
 
 export function SessionsView({
+  squadColors = [],
   sessionGroups,
   selectedSession,
   setSelectedSession,
@@ -311,6 +315,7 @@ export function SessionsView({
                             <span
                               key={`${comp.id}-${squadName}`}
                               className="inline-flex px-2 py-1 rounded text-xs bg-blue-50 text-blue-700 border border-blue-100"
+                              style={getSquadStyle(squadColors.find(squad => squad.name === squadName))}
                             >
                               {squadName}
                             </span>

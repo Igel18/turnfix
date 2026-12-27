@@ -203,6 +203,26 @@ describe('exportSquadsPDF', () => {
   // ── Squad sections ────────────────────────────────────────────
 
   describe('squad sections', () => {
+    it('draws configured squad colors and restores the normal text color for metadata', () => {
+      exportSquadsPDF({
+        squads: [{ ...makeSquad(1), backgroundColor: '#123456', textColor: '#ffffff' }],
+        selectedEvent: makeEvent(),
+        t: makeT(),
+      });
+
+      expect(currentDoc.setFillColor).toHaveBeenCalledWith(18, 52, 86);
+      expect(currentDoc.rect).toHaveBeenCalledWith(10, expect.any(Number), 190, 5, 'F');
+      expect(currentDoc.setTextColor).toHaveBeenCalledWith(255, 255, 255);
+      expect(currentDoc.setTextColor).toHaveBeenLastCalledWith(0, 0, 0);
+    });
+
+    it('wraps long squad names and reserves space for each line', () => {
+      currentDoc.splitTextToSize.mockReturnValueOnce(['First line', 'Second line']);
+      exportSquadsPDF({ squads: [makeSquad(1)], selectedEvent: makeEvent(), t: makeT() });
+      expect(currentDoc.text).toHaveBeenCalledWith('First line', 10, expect.any(Number));
+      expect(currentDoc.text).toHaveBeenCalledWith('Second line', 10, expect.any(Number));
+    });
+
     it('renders a section title for each squad', () => {
       const squads = [makeSquad(1), makeSquad(2), makeSquad(3)];
       exportSquadsPDF({ squads, selectedEvent: makeEvent(), t: makeT() });

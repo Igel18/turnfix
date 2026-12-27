@@ -5,6 +5,7 @@ import GroupedTableSection from '@/components/ui/GroupedTableSection'
 import type { MatrixData, SessionGroup } from '../TimePlanning.types';
 import { colKey, type AnyColumn, type DisciplineColumn } from '../matrixColumnHelpers';
 import { getSessionSquads, getSessionVisibleColumns } from '../scheduleMatrixUtils';
+import { getSquadStyle } from '@/components/SquadLabel';
 
 const PAUSE_COLUMN_KIND = 'pause';
 const UNASSIGNED_SESSION_KEY = 'unassigned';
@@ -238,7 +239,9 @@ export function ScheduleAssignmentTable({
                                 }`}
                               >
                                 <option value="">– {t('timePlanning.matrix.emptyCell')} –</option>
-                                {sessionSquads.map(squad => <option key={squad} value={squad}>{squad}</option>)}
+                                {sessionSquads.map(squad => (
+                                  <option key={squad} value={squad} style={getSquadStyle(matrixData.squadStyles?.find(item => item.name === squad))}>{squad}</option>
+                                ))}
                               </select>
                             </td>
                           );

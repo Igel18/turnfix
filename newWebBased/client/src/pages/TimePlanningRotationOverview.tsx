@@ -152,10 +152,11 @@ export default function TimePlanningRotationOverview({
                         <th className="border border-gray-300 px-4 py-3 font-semibold text-gray-700">
                           {t("timePlanning.rotations")}
                         </th>
-                        {allSquadsOnBahn.map((squad) => (
+                        {allSquadsOnBahn.map((squad, index) => (
                           <th
-                            key={squad.name}
+                            key={`${squad.name}-${index}`}
                             className="border border-gray-300 px-4 py-3 font-semibold text-gray-700"
+                            style={{ backgroundColor: squad.backgroundColor ?? undefined, color: squad.textColor ?? undefined }}
                           >
                             {squad.name}
                           </th>
@@ -181,9 +182,9 @@ export default function TimePlanningRotationOverview({
                             <td className="border border-gray-300 px-4 py-3 font-semibold text-blue-700">
                               {t("timePlanning.rotationNumber")} {round[0]?.rotation}
                             </td>
-                            {round.map((entry) => (
+                            {round.map((entry, index) => (
                               <td
-                                key={entry.squad}
+                                key={`${entry.squad}-${index}`}
                                 className="border border-gray-300 px-4 py-3 text-gray-900"
                               >
                                 {entry.device}

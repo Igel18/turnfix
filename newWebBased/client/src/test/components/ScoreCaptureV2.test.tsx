@@ -172,9 +172,11 @@ describe('ParticipantList', () => {
         onSelect={vi.fn()}
         disciplineName="Boden"
         squadName="Riege 1"
+        squadColors={{ name: 'Riege 1', backgroundColor: '#ff0000', textColor: '#ffffff' }}
       />
     );
-    expect(screen.getByText('Boden – Riege 1')).toBeTruthy();
+    expect(screen.getByText('Riege 1').parentElement).toHaveTextContent('Boden – Riege 1');
+    expect(screen.getByText('Riege 1')).toHaveStyle({ backgroundColor: '#ff0000', color: '#ffffff' });
   });
 });
 

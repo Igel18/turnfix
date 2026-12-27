@@ -11,6 +11,8 @@ import {
 } from '@heroicons/react/24/outline'
 
 import { useEvent } from '@/contexts/EventContext'
+import { useEventSquads } from '@/hooks/useEventSquads'
+import { SquadLoadError } from '@/components/SquadLoadError'
 import { apiPost, apiPut, invalidateCache } from '@/utils/api'
 import { EventManagementTemplate } from '@/components/templates/EventManagementTemplate'
 import UnifiedModal from '@/components/UnifiedModal'
@@ -50,6 +52,7 @@ export default function TimePlanningRounds() {
   const { selectedEvent } = useEvent()
   const [searchParams] = useSearchParams()
   const eventId = searchParams.get('eventId') || selectedEvent?.int_eventid?.toString()
+  const { squads: eventSquads, loading: squadsLoading, error: squadsError, retry: retrySquads } = useEventSquads(eventId)
 
   const [timeSettings, setTimeSettings] = useState<TimeSettings>(() =>
     eventId ? loadTimeSettingsFromStorage(eventId) : DEFAULT_TIME_SETTINGS
@@ -96,6 +99,9 @@ export default function TimePlanningRounds() {
     eventId,
     sessionGroups,
     squads,
+    squadColors: eventSquads,
+    squadColorsLoading: squadsLoading,
+    squadColorsError: squadsError,
     t,
   })
 
@@ -288,6 +294,7 @@ export default function TimePlanningRounds() {
         </button>,
       ]}
     >
+      {squadsError && <SquadLoadError onRetry={retrySquads} />}
       {showHelp && <HelpPanels />}
 
       {loading ? (
@@ -303,6 +310,7 @@ export default function TimePlanningRounds() {
         </div>
       ) : (
         <SessionsView
+          squadColors={eventSquads}
           sessionGroups={timePlanningFilters.filteredSessionGroups}
           selectedSession={selectedSession}
           setSelectedSession={setSelectedSession}
@@ -404,6 +412,7 @@ export default function TimePlanningRounds() {
 
       {editingStartDevices && eventId && (
         <SquadStartDeviceEditor
+          squadColors={eventSquads}
           eventId={Number(eventId)}
           competitionId={editingStartDevices.competitionId}
           competitionName={editingStartDevices.competitionName}

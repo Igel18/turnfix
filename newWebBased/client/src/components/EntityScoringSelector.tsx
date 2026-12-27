@@ -9,6 +9,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { getIconUrl } from '@/utils/iconUtils';
+import { getSquadStyle, SquadLabel } from '@/components/SquadLabel';
+import type { EventSquad } from '@/hooks/useEventSquads';
 
 
 // Generische Interfaces
@@ -45,6 +47,7 @@ export interface EntityScoringSelectorProps {
   entityType: 'team' | 'group' | 'participant';
   entityLabel?: string;
   entityPlaceholder?: string;
+  squads?: EventSquad[];
   
   // Step 2: Competition Selection (optional)
   competitions?: ScoringCompetition[];
@@ -75,6 +78,7 @@ export const EntityScoringSelector: React.FC<EntityScoringSelectorProps> = ({
   entityType,
   entityLabel,
   entityPlaceholder,
+  squads = [],
   competitions = [],
   selectedCompetitionId,
   onCompetitionChange,
@@ -101,6 +105,7 @@ export const EntityScoringSelector: React.FC<EntityScoringSelectorProps> = ({
 
   // Find selected items
   const selectedEntity = entities.find(e => e.id === selectedEntityId);
+  const selectedTeamSquad = entityType === 'team' ? selectedEntity?.metadata?.riege : null;
   const selectedCompetition = competitions.find(c => c.id === selectedCompetitionId);
   const selectedDiscipline = displayDisciplines.find(d => d.id === selectedDisciplineId);
 
@@ -114,13 +119,6 @@ export const EntityScoringSelector: React.FC<EntityScoringSelectorProps> = ({
       return display;
     }
     return entity.displayName || entity.name;
-  };
-
-  const getEntitySuccessText = (entity: ScoringEntity): string => {
-    if (entityType === 'team' && entity.metadata?.riege) {
-      return `Riege: ${entity.metadata.riege}${entity.metadata?.startNumber ? ` • ${t('common.startNumber')}: ${entity.metadata.startNumber}` : ''}`;
-    }
-    return '';
   };
 
   // Translation keys with fallbacks
@@ -162,10 +160,11 @@ export const EntityScoringSelector: React.FC<EntityScoringSelectorProps> = ({
           value={selectedEntityId || ''}
           onChange={(e) => onEntityChange(e.target.value ? (isNaN(Number(e.target.value)) ? e.target.value : Number(e.target.value)) : null)}
           className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
+          style={getSquadStyle(squads.find(squad => squad.name === selectedEntity?.metadata?.riege))}
         >
           <option value="">{entityPlaceholder || t(getTranslationKey(`choose${entityType.charAt(0).toUpperCase() + entityType.slice(1)}`), `${entityType} wählen...`)}</option>
           {entities.map(entity => (
-            <option key={entity.id} value={entity.id}>
+            <option key={entity.id} value={entity.id} style={getSquadStyle(squads.find(squad => squad.name === entity.metadata?.riege))}>
               {getEntityDisplayName(entity)}
             </option>
           ))}
@@ -176,9 +175,10 @@ export const EntityScoringSelector: React.FC<EntityScoringSelectorProps> = ({
             <p className="text-sm text-green-700">
               ✓ {t(getTranslationKey(`${entityType}Selected`), `${entityType} ausgewählt`)}: <strong>{selectedEntity.name}</strong>
             </p>
-            {getEntitySuccessText(selectedEntity) && (
+            {selectedTeamSquad && (
               <p className="text-xs text-green-600">
-                {getEntitySuccessText(selectedEntity)}
+                {t('groupTeamScoring.squad')}: <SquadLabel name={selectedTeamSquad} squad={squads.find(squad => squad.name === selectedTeamSquad)} />
+                {selectedEntity.metadata?.startNumber ? ` • ${t('common.startNumber')}: ${selectedEntity.metadata.startNumber}` : ''}
               </p>
             )}
           </div>

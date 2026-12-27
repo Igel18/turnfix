@@ -14,9 +14,12 @@ import type {
 import { useParticipantValidation } from '../hooks/useParticipantValidation';
 import { normalizeGender } from '@/utils/genderHelpers';
 import { apiGet } from '@/utils/api';
+import { useEventSquads } from '@/hooks/useEventSquads';
+import { getSquadStyle } from '@/components/SquadLabel';
 
 export const EditParticipantForm: React.FC<EditParticipantFormProps> = ({
   participant,
+  eventId,
   clubs,
   competitions,
   statusOptions: statusOptionsProp,
@@ -25,6 +28,7 @@ export const EditParticipantForm: React.FC<EditParticipantFormProps> = ({
 }) => {
   const { t } = useTranslation();
   const { calculateAge, validateCompetition } = useParticipantValidation();
+  const { squads, loading: squadsLoading, error: squadsError, retry: retrySquads } = useEventSquads(eventId);
 
   // Normalize gender on initial load
   const normalizedGender = normalizeGender(participant.gender);
@@ -190,18 +194,36 @@ export const EditParticipantForm: React.FC<EditParticipantFormProps> = ({
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label htmlFor="participant-squad" className="block text-sm font-medium text-gray-700 mb-1">
             {t('eventParticipants.editParticipant.squad')}
           </label>
-          <input
-            type="text"
+          <select
+            id="participant-squad"
             value={formData.squad_name}
+            disabled={squadsLoading || squadsError || !eventId}
             onChange={(e) =>
               setFormData({ ...formData, squad_name: e.target.value })
             }
             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            placeholder={t('eventParticipants.editParticipant.squadPlaceholder')}
-          />
+            style={getSquadStyle(squads.find(squad => squad.name === formData.squad_name))}
+          >
+            <option value="">{t('eventParticipants.editParticipant.noSquad')}</option>
+            {formData.squad_name && !squads.some(squad => squad.name === formData.squad_name) && (
+              <option value={formData.squad_name}>{formData.squad_name}</option>
+            )}
+            {squads.map(squad => (
+              <option key={squad.name} value={squad.name} style={getSquadStyle(squad)}>
+                {squad.name}
+              </option>
+            ))}
+          </select>
+          {squadsLoading && <p className="mt-1 text-sm text-gray-500">{t('eventParticipants.editParticipant.loadingSquads')}</p>}
+          {squadsError && (
+            <p role="alert" className="mt-1 text-sm text-red-700">
+              {t('eventParticipants.editParticipant.squadsError')}{' '}
+              <button type="button" className="underline" onClick={retrySquads}>{t('eventParticipants.editParticipant.retrySquads')}</button>
+            </p>
+          )}
         </div>
 
         <div>

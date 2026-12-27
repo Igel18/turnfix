@@ -1,8 +1,11 @@
 import React from 'react';
+import type { Squad } from '../JuryPortal.types';
+import { SquadName } from './SquadName';
 
 interface ScoringContextBarProps {
   durchgang: number | null;
   squadName: string | undefined;
+  squadColors?: Pick<Squad, 'backgroundColor' | 'textColor'> | null;
   bahn: number | null;
 }
 
@@ -12,7 +15,7 @@ interface ContextEntry {
   value: string;
 }
 
-const ScoringContextBar: React.FC<ScoringContextBarProps> = ({ durchgang, squadName, bahn }) => {
+const ScoringContextBar: React.FC<ScoringContextBarProps> = ({ durchgang, squadName, squadColors, bahn }) => {
   const entries: ContextEntry[] = [
     durchgang !== null && { key: 'durchgang', label: 'Durchgang', value: String(durchgang) },
     squadName && { key: 'squad', label: 'Riege', value: squadName },
@@ -28,7 +31,9 @@ const ScoringContextBar: React.FC<ScoringContextBarProps> = ({ durchgang, squadN
           className="flex items-baseline gap-1.5 rounded-full bg-blue-500/60 px-3 py-1 text-blue-50"
         >
           <span className="text-[10px] uppercase tracking-wide text-blue-200">{entry.label}</span>
-          <span className="font-semibold">{entry.value}</span>
+          <span className="font-semibold">
+            {entry.key === 'squad' ? <SquadName name={entry.value} colors={squadColors} /> : entry.value}
+          </span>
         </div>
       ))}
     </div>
