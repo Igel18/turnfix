@@ -65,6 +65,15 @@ it('preserves existing persons and club contacts when adding memberships and ide
     await client.query(migration('20261227170000_participant_gymnet_id'));
     const athlete = await client.query('SELECT "var_vorname", "var_nachname", "var_gymnet_id" FROM "tfx_teilnehmer"');
     expect(athlete.rows).toEqual([{ var_vorname: 'Existing', var_nachname: 'Athlete', var_gymnet_id: null }]);
+    await client.query(
+      'INSERT INTO "tfx_etiketten_vorlagen" ("var_name", "js_einstellungen") VALUES ($1, $2)',
+      ['Existing profile', JSON.stringify({ width: 48.5, height: 16.9 })]
+    );
+    await client.query(migration('20261227210000_label_designs'));
+    const profiles = await client.query('SELECT "var_name", "js_einstellungen" FROM "tfx_etiketten_vorlagen"');
+    expect(profiles.rows).toEqual([{ var_name: 'Existing profile', js_einstellungen: { width: 48.5, height: 16.9 } }]);
+    const designs = await client.query('SELECT "var_name", "js_layout" FROM "tfx_etiketten_designs"');
+    expect(designs.rows).toEqual([expect.objectContaining({ var_name: 'Standard', js_layout: expect.objectContaining({ mode: 'flow' }) })]);
   } finally {
     await client.query('ROLLBACK');
     await client.end();

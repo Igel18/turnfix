@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import UnifiedModal from '@/components/UnifiedModal';
 import LocalizedNumberInput from '@/components/ui/LocalizedNumberInput';
 import { apiDelete, apiGet, apiPost, apiPut, invalidateCache } from '@/utils/api';
+import type { LabelDesign } from '../labelDesign';
 
 const LABEL_NUMERIC_FIELDS = [
   'rows', 'columns', 'width', 'height', 'marginTop', 'marginLeft', 'marginRight', 'marginBottom', 'startRow', 'startColumn',
@@ -33,9 +34,10 @@ export interface LabelConfig {
   startRow: number;
   startColumn: number;
   sortBy: 'squad' | 'club';
+  design?: LabelDesign;
 }
 
-type TemplateConfig = Omit<LabelConfig, 'startRow' | 'startColumn' | 'sortBy'>;
+type TemplateConfig = Omit<LabelConfig, 'startRow' | 'startColumn' | 'sortBy' | 'design'>;
 interface LabelTemplate {
   id: number;
   name: string;
@@ -74,13 +76,14 @@ export function LabelConfigModal({ isOpen, onClose, onPrint, onTestPrint, partic
   );
 }
 
-export function LabelConfigEditor({ isOpen, onClose, onPrint, onTestPrint, participantCount = 0, management = false }: {
+export function LabelConfigEditor({ isOpen, onClose, onPrint, onTestPrint, participantCount = 0, management = false, onFormatChange }: {
   isOpen: boolean;
   onClose?: () => void;
   onPrint?: (config: LabelConfig) => void;
   onTestPrint?: (config: LabelConfig) => void;
   participantCount?: number;
   management?: boolean;
+  onFormatChange?: (format: { width: number; height: number }) => void;
 }) {
   const { t } = useTranslation();
   const [templates, setTemplates] = useState<LabelTemplate[]>([]);
@@ -92,6 +95,8 @@ export function LabelConfigEditor({ isOpen, onClose, onPrint, onTestPrint, parti
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [legacyConfig, setLegacyConfig] = useState<TemplateConfig | null>(null);
+  const [designs, setDesigns] = useState<LabelDesign[]>([]);
+  const [designId, setDesignId] = useState('');
   const [config, setConfig] = useState<LabelConfig>({
     rows: 16,
     columns: 4,
@@ -118,6 +123,12 @@ export function LabelConfigEditor({ isOpen, onClose, onPrint, onTestPrint, parti
     }
   }, [isOpen]);
 
+  useEffect(() => {
+    onFormatChange?.(loaded && !loading
+      ? { width: config.width, height: config.height }
+      : { width: Number.NaN, height: Number.NaN });
+  }, [config.width, config.height, loaded, loading, onFormatChange]);
+
   const loadLabelConfig = async () => {
     setLoading(true);
     setLoaded(false);
@@ -126,9 +137,12 @@ export function LabelConfigEditor({ isOpen, onClose, onPrint, onTestPrint, parti
     try {
       invalidateCache('/configuration/label-templates');
       invalidateCache('/configuration');
-      const [serverConfig, loadedTemplates]: [{ printing?: Record<string, number | boolean> }, LabelTemplate[]] =
-        await Promise.all([apiGet('/configuration'), apiGet('/configuration/label-templates')]);
+      invalidateCache('/configuration/label-designs');
+      const [serverConfig, loadedTemplates, loadedDesigns]: [{ printing?: Record<string, number | boolean> }, LabelTemplate[], LabelDesign[]] =
+        await Promise.all([apiGet('/configuration'), apiGet('/configuration/label-templates'),
+          management ? Promise.resolve([]) : apiGet('/configuration/label-designs')]);
       if (!Array.isArray(loadedTemplates)) throw new Error('Invalid template response');
+      if (!management && (!Array.isArray(loadedDesigns) || !loadedDesigns.length)) throw new Error('No label designs available');
       const p = serverConfig.printing;
       const legacy: TemplateConfig = {
         rows: Number(p?.label_rows ?? 16),
@@ -144,6 +158,8 @@ export function LabelConfigEditor({ isOpen, onClose, onPrint, onTestPrint, parti
       };
       setLegacyConfig(legacy);
       setTemplates(loadedTemplates);
+      setDesigns(loadedDesigns);
+      setDesignId(loadedDesigns[0] ? String(loadedDesigns[0].id) : '');
       const first = loadedTemplates[0];
       setSelectedId(first ? String(first.id) : '');
       setTemplateName(first?.name ?? '');
@@ -158,8 +174,9 @@ export function LabelConfigEditor({ isOpen, onClose, onPrint, onTestPrint, parti
   };
 
   const handlePrint = () => {
-    if (!isConfigValid || loading || !loaded) return;
-    onPrint?.(config);
+    const design = designs.find(item => String(item.id) === designId);
+    if (!isConfigValid || loading || !loaded || !design) return;
+    onPrint?.({ ...config, design });
     onClose?.();
   };
 
@@ -460,6 +477,15 @@ export function LabelConfigEditor({ isOpen, onClose, onPrint, onTestPrint, parti
         )}
 
         {!management && <><div>
+          <label htmlFor="label-design" className="block font-medium">{t('labelDesign.select')}</label>
+          <select id="label-design" value={designId} onChange={event => setDesignId(event.target.value)} disabled={loading || !loaded} className="w-full rounded border p-2">
+            {designs.map(design => <option key={design.id} value={design.id}>{design.name}</option>)}
+          </select>
+          {designs.some(design => String(design.id) === designId &&
+            (design.layout.format.width !== config.width || design.layout.format.height !== config.height)) && (
+            <p className="text-sm text-amber-700">{t('labelDesign.formatWarning')}</p>
+          )}
+        </div><div>
           <label htmlFor="label-sort" className="block font-medium">{t('eventParticipants.labelConfig.sortBy')}</label>
           <select id="label-sort" value={config.sortBy} onChange={event => setConfig(previous => ({ ...previous, sortBy: event.target.value === 'club' ? 'club' : 'squad' }))} className="w-full rounded border p-2">
             <option value="squad">{t('eventParticipants.labelConfig.sortSquad')}</option>
@@ -548,7 +574,7 @@ export function LabelConfigEditor({ isOpen, onClose, onPrint, onTestPrint, parti
           </button>
           <button
             onClick={handlePrint}
-            disabled={loading || !loaded || !isConfigValid}
+            disabled={loading || !loaded || !isConfigValid || !designId}
             className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {t('eventParticipants.labelConfig.generatePDF')}

@@ -20,10 +20,14 @@ vi.mock('@/utils/api', () => ({
 
 import { apiDelete, apiGet, apiPost, apiPut } from '@/utils/api'
 
+const design = { id: 1, name: 'Standard', layout: { format: { width: 48.5, height: 16.9 }, mode: 'flow', fields: [] } }
+
 describe('LabelConfigModal numeric fields', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(apiGet).mockImplementation((path: string) => Promise.resolve(path.endsWith('/label-templates') ? [] : {}))
+    vi.mocked(apiGet).mockImplementation((path: string) => Promise.resolve(
+      path.endsWith('/label-templates') ? [] : path.endsWith('/label-designs') ? [design] : {},
+    ))
   })
 
   it('keeps a cleared value empty, marks it invalid, and blocks printing', async () => {
@@ -77,7 +81,8 @@ describe('LabelConfigModal numeric fields', () => {
       gapX: 2.5, gapY: 0, offsetX: 0, offsetY: 0, showBorders: false,
     }
     vi.mocked(apiGet).mockImplementation((path: string) => Promise.resolve(
-      path.endsWith('/label-templates') ? [{ id: 5, name: 'Printer', config }] : { printing: { label_rows: 12 } },
+      path.endsWith('/label-templates') ? [{ id: 5, name: 'Printer', config }]
+        : path.endsWith('/label-designs') ? [design] : { printing: { label_rows: 12 } },
     ))
     vi.mocked(apiPut).mockImplementation(async (_path, payload) => ({ id: 5, ...payload }))
     render(<LabelConfigModal isOpen onClose={vi.fn()} onPrint={vi.fn()} onTestPrint={vi.fn()} participantCount={2} />)
@@ -98,6 +103,19 @@ describe('LabelConfigModal numeric fields', () => {
     await screen.findByRole('alert')
     expect(screen.getByRole('button', { name: 'eventParticipants.labelConfig.generatePDF' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'eventParticipants.labelConfig.testPage' })).toBeDisabled()
+  })
+
+  it('passes the chosen design to label printing', async () => {
+    const second = { ...design, id: 2, name: 'Custom', layout: { ...design.layout, mode: 'free' } }
+    vi.mocked(apiGet).mockImplementation((path: string) => Promise.resolve(
+      path.endsWith('/label-templates') ? [] : path.endsWith('/label-designs') ? [design, second] : {},
+    ))
+    const onPrint = vi.fn()
+    render(<LabelConfigModal isOpen onClose={vi.fn()} onPrint={onPrint} onTestPrint={vi.fn()} participantCount={2} />)
+    await waitFor(() => expect(screen.getByLabelText('labelDesign.select')).toBeEnabled())
+    fireEvent.change(screen.getByLabelText('labelDesign.select'), { target: { value: '2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'eventParticipants.labelConfig.generatePDF' }))
+    expect(onPrint).toHaveBeenCalledWith(expect.objectContaining({ design: second }))
   })
 
   it('edits legacy defaults on the management page without changing saved profiles', async () => {
@@ -122,6 +140,19 @@ describe('LabelConfigModal numeric fields', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'labelSettings.saveDefaults' })).toBeEnabled())
     fireEvent.click(screen.getByRole('button', { name: 'labelSettings.saveDefaults' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('labelSettings.defaultsSaveError')
+  })
+
+  it('only exposes a usable design format after the profiles and defaults load', async () => {
+    const onFormatChange = vi.fn()
+    vi.mocked(apiGet).mockRejectedValue(new Error('database unavailable'))
+    const { unmount } = render(<LabelConfigEditor isOpen management onFormatChange={onFormatChange} />)
+    await screen.findByRole('alert')
+    expect(onFormatChange).toHaveBeenLastCalledWith({ width: NaN, height: NaN })
+    unmount()
+
+    vi.mocked(apiGet).mockImplementation((path: string) => Promise.resolve(path.endsWith('/label-templates') ? [] : {}))
+    render(<LabelConfigEditor isOpen management onFormatChange={onFormatChange} />)
+    await waitFor(() => expect(onFormatChange).toHaveBeenLastCalledWith({ width: 48.5, height: 16.9 }))
   })
 
   it('updates and deletes a stored profile on the management page', async () => {

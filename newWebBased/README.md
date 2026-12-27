@@ -116,6 +116,14 @@ defaults are also available as "Previous defaults" in the print dialog and can
 be saved as a new profile; changing them does not overwrite existing profiles.
 Defaults remain in the server configuration file, while named profiles are
 stored in the active database.
+Choose a format first, then create or edit an independent label design below
+the format settings. Add and position participant fields or fixed text in the
+single-label preview; field positions are relative to the label. Designs and
+their reference formats are stored in the database. The database migration
+creates a standard design matching the previous label output without changing
+existing printer profiles. If all designs are deleted, the standard design is
+recreated on the next access. Choose a design and a format in the print dialog;
+when their sizes differ, check the resulting PDF carefully.
 Start row, start column and sorting are per print job and are not saved to the
 profile.
 
