@@ -20,6 +20,7 @@ import { wedDisNrToTurnFixId, getDisciplinesForCompetition, loadDatabaseMapping 
 import { resolveBereich } from './competitionHelpers';
 import { generateStartNumbersForEvent } from './startNumberUtils';
 import type { ExtractedData } from './gymnetXmlParser';
+import { GymnetIdentityError, resolveGymnetIdentities } from './gymnetIdentityImport';
 
 // ============================================================================
 // Types
@@ -55,171 +56,6 @@ export interface ImportResult {
 }
 
 // Bereich (gender area) resolution uses shared helper from competitionHelpers.ts
-
-// ============================================================================
-// 1. Club Insertion
-// ============================================================================
-
-async function importClubs(
-  clubs: any[],
-  results: InsertionResults
-): Promise<void> {
-  console.log('🏢 Processing clubs...');
-  for (const club of clubs) {
-    try {
-      if (!club.name || club.name.trim() === '') {
-        console.log('  ⚠️ Skipping club with empty name');
-        continue;
-      }
-
-      const existingClub = await prisma.$queryRawUnsafe(`
-        SELECT int_vereineid FROM tfx_vereine 
-        WHERE LOWER(var_name) = LOWER($1)
-        LIMIT 1
-      `, club.name.trim());
-
-      if ((existingClub as any[]).length > 0) {
-        await prisma.$queryRawUnsafe(`
-          UPDATE tfx_vereine SET var_name = $1 WHERE int_vereineid = $2
-        `, club.name.trim(), (existingClub as any[])[0].int_vereineid);
-        results.clubs.updated++;
-        console.log(`  ✅ Updated club: ${club.name}`);
-      } else {
-        await prisma.$queryRawUnsafe(`
-          INSERT INTO tfx_vereine (var_name, int_gaueid) VALUES ($1, $2)
-        `, club.name.trim(), 1);
-        results.clubs.inserted++;
-        console.log(`  ✅ Inserted club: ${club.name}`);
-      }
-    } catch (error) {
-      console.log(`  ❌ Error processing club ${club.name}:`, error);
-      results.clubs.errors++;
-    }
-  }
-}
-
-// ============================================================================
-// 2. Participant Insertion
-// ============================================================================
-
-async function importParticipants(
-  participants: any[],
-  results: InsertionResults
-): Promise<void> {
-  console.log('👥 Processing participants...');
-  for (const participant of participants) {
-    try {
-      if (!participant.firstName && !participant.lastName) {
-        console.log('  ⚠️ Skipping participant with no name');
-        continue;
-      }
-
-      const firstName = participant.firstName?.trim() || '';
-      const lastName = participant.lastName?.trim() || '';
-
-      // Get club ID
-      let clubId = null;
-      if (participant.club) {
-        const clubResult = await prisma.$queryRawUnsafe(`
-          SELECT int_vereineid FROM tfx_vereine 
-          WHERE LOWER(var_name) = LOWER($1) LIMIT 1
-        `, participant.club.trim());
-        if ((clubResult as any[]).length > 0) {
-          clubId = (clubResult as any[])[0].int_vereineid;
-        }
-      }
-
-      // Parse birth date
-      let birthDate: string | null = null;
-      if (participant.birthDate) {
-        try {
-          let date: Date;
-          const birthDateStr = participant.birthDate.toString();
-          if (birthDateStr.match(/^\d{2}\.\d{2}\.\d{4}$/)) {
-            const [day, month, year] = birthDateStr.split('.');
-            date = new Date(Date.UTC(parseInt(year), parseInt(month) - 1, parseInt(day)));
-          } else {
-            date = new Date(participant.birthDate);
-          }
-          if (!isNaN(date.getTime())) {
-            birthDate = date.toISOString().split('T')[0];
-          }
-        } catch {
-          console.log(`  ⚠️ Invalid birth date for ${firstName} ${lastName}: ${participant.birthDate}`);
-        }
-      }
-
-      // Determine gender
-      let gender = 1;
-      if (participant.gender) {
-        if (participant.gender === '2' || participant.gender === 2) {
-          gender = 2;
-        } else if (participant.gender === '1' || participant.gender === 1) {
-          gender = 1;
-        } else {
-          gender = participant.gender.toLowerCase() === 'w' || participant.gender.toLowerCase() === 'f' ? 2 : 1;
-        }
-      }
-
-      // Check if participant exists
-      const existingParticipant = await prisma.$queryRawUnsafe(`
-        SELECT int_teilnehmerid, dat_geburtstag FROM tfx_teilnehmer 
-        WHERE LOWER(var_vorname) = LOWER($1) 
-          AND LOWER(var_nachname) = LOWER($2)
-          AND (
-            (dat_geburtstag IS NULL AND $3::text IS NULL) OR
-            (dat_geburtstag IS NOT NULL AND $3::text IS NOT NULL AND dat_geburtstag = $3::date) OR
-            (dat_geburtstag IS NULL AND $3::text IS NOT NULL)
-          )
-        LIMIT 1
-      `, firstName, lastName, birthDate);
-
-      if ((existingParticipant as any[]).length > 0) {
-        const participantId = (existingParticipant as any[])[0].int_teilnehmerid;
-        if (birthDate) {
-          await prisma.$queryRawUnsafe(`
-            UPDATE tfx_teilnehmer 
-            SET var_vorname = $1, var_nachname = $2, dat_geburtstag = $3::date, 
-                int_vereineid = COALESCE($4, int_vereineid), int_geschlecht = $5
-            WHERE int_teilnehmerid = $6
-          `, firstName, lastName, birthDate, clubId, gender, participantId);
-        } else {
-          await prisma.$queryRawUnsafe(`
-            UPDATE tfx_teilnehmer 
-            SET var_vorname = $1, var_nachname = $2, dat_geburtstag = NULL, 
-                int_vereineid = COALESCE($3, int_vereineid), int_geschlecht = $4
-            WHERE int_teilnehmerid = $5
-          `, firstName, lastName, clubId, gender, participantId);
-        }
-        results.participants.updated++;
-        console.log(`  ✅ Updated participant: ${firstName} ${lastName}`);
-      } else {
-        if (!clubId) {
-          console.log(`  ⚠️ Skipping participant ${firstName} ${lastName}: No valid club ID`);
-          results.participants.errors++;
-          continue;
-        }
-        if (birthDate) {
-          await prisma.$queryRawUnsafe(`
-            INSERT INTO tfx_teilnehmer (var_vorname, var_nachname, dat_geburtstag, int_vereineid, int_geschlecht)
-            VALUES ($1, $2, $3::date, $4, $5)
-          `, firstName, lastName, birthDate, clubId, gender);
-        } else {
-          await prisma.$queryRawUnsafe(`
-            INSERT INTO tfx_teilnehmer (var_vorname, var_nachname, dat_geburtstag, int_vereineid, int_geschlecht)
-            VALUES ($1, $2, NULL, $3, $4)
-          `, firstName, lastName, clubId, gender);
-        }
-        results.participants.inserted++;
-        console.log(`  ✅ Inserted participant: ${firstName} ${lastName}`);
-      }
-    } catch (error) {
-      const name = `${participant.firstName || ''} ${participant.lastName || ''}`.trim();
-      console.log(`  ❌ Error processing participant ${name}:`, error);
-      results.participants.errors++;
-    }
-  }
-}
 
 // ============================================================================
 // 3. Competition Insertion
@@ -319,18 +155,8 @@ async function assignParticipantsToEvent(
       const lastName = participant.lastName?.trim() || '';
       if (!firstName || !lastName) continue;
 
-      const participantResult = await prisma.$queryRawUnsafe(`
-        SELECT int_teilnehmerid FROM tfx_teilnehmer 
-        WHERE var_vorname = $1 AND var_nachname = $2 
-        ORDER BY int_teilnehmerid DESC LIMIT 1
-      `, firstName, lastName);
-
-      if ((participantResult as any[]).length === 0) {
-        console.log(`    ❌ Participant ${firstName} ${lastName} not found in database`);
-        continue;
-      }
-
-      const participantId = (participantResult as any[])[0].int_teilnehmerid;
+      const participantId: number = participant._resolvedParticipantId;
+      if (!participantId) throw new Error(`Participant ${firstName} ${lastName} was not resolved`);
 
       // Find target competition by XML waNr
       let targetCompetition = null;
@@ -373,6 +199,7 @@ async function assignParticipantsToEvent(
       }
     } catch (error) {
       console.error(`    ❌ Failed to assign participant ${participant.firstName} ${participant.lastName}:`, error);
+      results.participants.errors++;
     }
   }
 
@@ -663,16 +490,8 @@ async function importTeams(
 
   for (const teamData of teams) {
     try {
-      const clubResult = await prisma.$queryRawUnsafe(`
-        SELECT int_vereineid FROM tfx_vereine WHERE LOWER(var_name) = LOWER($1) LIMIT 1
-      `, teamData.clubName.trim()) as any[];
-
-      if (clubResult.length === 0) {
-        console.log(`  ⚠️ Skipping team: Club "${teamData.clubName}" not found`);
-        results.teams.errors++;
-        continue;
-      }
-      const clubId = clubResult[0].int_vereineid;
+      const clubId: number = teamData._resolvedClubId;
+      if (!clubId) throw new Error(`Team club "${teamData.clubName}" was not resolved`);
 
       // Find competition
       let competitionId: number | null = null;
@@ -728,14 +547,8 @@ async function importTeams(
         try {
           if (!member.firstName || !member.lastName) continue;
 
-          const participantResult = await prisma.$queryRawUnsafe(`
-            SELECT int_teilnehmerid FROM tfx_teilnehmer 
-            WHERE var_vorname = $1 AND var_nachname = $2 
-            ORDER BY int_teilnehmerid DESC LIMIT 1
-          `, member.firstName, member.lastName) as any[];
-
-          if (participantResult.length === 0) continue;
-          const participantId = participantResult[0].int_teilnehmerid;
+          const participantId: number = member._resolvedParticipantId;
+          if (!participantId) throw new Error(`Team member ${member.firstName} ${member.lastName} was not resolved`);
 
           const existingMember = await (prisma as any).tfx_man_x_teilnehmer.findFirst({
             where: { int_mannschaftenid: mannschaftId, int_teilnehmerid: participantId }
@@ -757,6 +570,7 @@ async function importTeams(
           `, mannschaftId, participantId, competitionId);
         } catch (memberError) {
           console.log(`    ❌ Error adding member ${member.firstName} ${member.lastName}:`, memberError);
+          results.teams.errors++;
         }
       }
     } catch (teamError) {
@@ -783,7 +597,8 @@ async function importTeams(
 export async function importGymnetData(
   extractedData: ExtractedData,
   eventId: number,
-  eventYear: number
+  eventYear: number,
+  identityCounts?: Pick<InsertionResults, 'clubs' | 'participants'>
 ): Promise<ImportResult> {
   console.log('💾 Starting database insertion process...');
 
@@ -798,11 +613,13 @@ export async function importGymnetData(
   const warnings: ImportWarning[] = [];
   const hints: DisciplineHint[] = [];
 
-  // 1. Clubs
-  await importClubs(extractedData.clubs, results);
-
-  // 2. Participants
-  await importParticipants(extractedData.participants, results);
+  const resolved = identityCounts || await prisma.$transaction(async tx => {
+    const identity = await resolveGymnetIdentities(tx, extractedData);
+    if (identity.changes.length) throw new GymnetIdentityError('Die Änderungen müssen vor dem Import bestätigt werden.');
+    return identity.counts;
+  });
+  results.clubs = resolved.clubs;
+  results.participants = resolved.participants;
 
   // 3. Competitions
   await importCompetitions(

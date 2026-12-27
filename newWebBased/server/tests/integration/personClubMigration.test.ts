@@ -58,6 +58,13 @@ it('preserves existing persons and club contacts when adding memberships and ide
     expect(afterJudgeMigration.rows).toEqual([{
       var_vorname: 'Existing', int_veranstaltungen_mitarbeiterid: staff.rows[0].int_veranstaltungen_mitarbeiterid,
     }]);
+    await client.query(
+      'INSERT INTO "tfx_teilnehmer" ("int_vereineid", "var_vorname", "var_nachname", "int_geschlecht") VALUES ($1, $2, $3, $4)',
+      [1, 'Existing', 'Athlete', 2]
+    );
+    await client.query(migration('20261227170000_participant_gymnet_id'));
+    const athlete = await client.query('SELECT "var_vorname", "var_nachname", "var_gymnet_id" FROM "tfx_teilnehmer"');
+    expect(athlete.rows).toEqual([{ var_vorname: 'Existing', var_nachname: 'Athlete', var_gymnet_id: null }]);
   } finally {
     await client.query('ROLLBACK');
     await client.end();

@@ -37,6 +37,7 @@ const EventImportWizard: React.FC<EventImportWizardProps> = ({
   onImportComplete,
 }) => {
   const wizard = useEventImportWizard({ isOpen, venues, onImportComplete, onClose })
+  const { t: tReview } = useTranslation()
 
   return (
     <WizardModal
@@ -60,6 +61,35 @@ const EventImportWizard: React.FC<EventImportWizardProps> = ({
         </>
       )}
       {wizard.step === 'importing' && <StepImporting wizard={wizard} />}
+      {wizard.step === 'review' && (
+        <div className="space-y-4">
+          <p>{tReview('events.import.identityReview.description')}</p>
+          <div className="max-h-96 overflow-auto">
+            <table className="w-full text-left text-sm">
+              <thead><tr>
+                <th>{tReview('events.import.identityReview.record')}</th>
+                <th>{tReview('events.import.identityReview.field')}</th>
+                <th>{tReview('events.import.identityReview.before')}</th>
+                <th>{tReview('events.import.identityReview.after')}</th>
+              </tr></thead>
+              <tbody>{wizard.identityChanges.map((change, index) => <tr key={`${change.kind}-${change.id}-${change.field}-${index}`}>
+                <td>{change.label} (#{change.id})</td>
+                <td>{tReview(`events.import.identityReview.fields.${change.field}`)}</td>
+                <td>{change.field === 'gender' && ['1', '2'].includes(change.before) ? tReview(`events.import.identityReview.genderValues.${change.before}`) : change.before}</td>
+                <td>{change.field === 'gender' && ['1', '2'].includes(change.after) ? tReview(`events.import.identityReview.genderValues.${change.after}`) : change.after}</td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+          <div className="flex justify-between">
+            <button type="button" className="rounded border px-4 py-2" onClick={() => wizard.setStep('fileSelection')}>
+              {tReview('events.import.identityReview.back')}
+            </button>
+            <button type="button" className="rounded bg-blue-600 px-4 py-2 text-white" onClick={wizard.confirmIdentityChanges}>
+              {tReview('events.import.identityReview.confirm')}
+            </button>
+          </div>
+        </div>
+      )}
       {wizard.step === 'results' && (
         <>
           <StepResults wizard={wizard} />

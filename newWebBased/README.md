@@ -130,8 +130,17 @@ reassigned or unassigned.
 Existing clubs can store GymNet `verID` and `verDTBKennung` in their edit
 dialog. Values are stored as strings, including leading zeroes. Because their
 global uniqueness is not established, identical values on different clubs
-are displayed as conflicts rather than merged. Identifiers are maintained
-manually; the GymNet XML event import does not yet save or match them.
+are displayed as conflicts rather than merged. The GymNet XML event import
+also stores and matches `verID` and `verDTBKennung`, preserving leading zeroes.
+
+Athletes store their GymNet `perID` separately from event staff persons; the
+two records are not automatically linked or synchronized. On the first XML
+import, an existing club or athlete without an identifier is matched only when
+the name and, when available, date of birth identify an unambiguous record.
+Conflicting identifiers or ambiguous matches stop the import. Changes to
+existing nonempty values are shown for confirmation before an event is created;
+if the data changes in the meantime, the confirmation must be repeated. Empty
+import fields do not erase existing values.
 
 ## Event staff and GymNet spreadsheets
 
@@ -141,8 +150,8 @@ GymNet XLS/XLSX employee files can be imported there or selected in the event
 import wizard. The file is processed in memory and is not retained.
 
 Before importing, assign the club identifiers present in the file (`verID` and
-`verDTBKennung`) in club management, and assign `perID` to existing persons in
-person management.
+`verDTBKennung`) in club management or import them from a GymNet XML file, and
+assign `perID` to existing staff persons in person management.
 At least one club identifier is required, and every identifier present in a row
 must uniquely identify the same club; create and map the club first if needed.
 A missing `perID` also stops the import.

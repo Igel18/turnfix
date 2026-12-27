@@ -34,8 +34,17 @@ function normalizeGymnetDateToInputValue(value: string): string {
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-export type EventImportStep = 'eventDetails' | 'fileSelection' | 'importing' | 'results'
+export type EventImportStep = 'eventDetails' | 'fileSelection' | 'importing' | 'review' | 'results'
 export type ImportState = 'idle' | 'uploading' | 'completed' | 'error'
+
+export interface IdentityChange {
+  kind: 'club' | 'participant'
+  id: number
+  label: string
+  field: string
+  before: string
+  after: string
+}
 
 export interface UseEventImportWizardProps {
   isOpen: boolean
@@ -69,6 +78,7 @@ export function useEventImportWizard({
   const [isParsingStandardExport, setIsParsingStandardExport] = useState(false)
   const [standardExportWarning, setStandardExportWarning] = useState<string | null>(null)
   const [standardExportError, setStandardExportError] = useState<string | null>(null)
+  const [identityChanges, setIdentityChanges] = useState<IdentityChange[]>([])
 
   // ── Reset when opened ────────────────────────────────────────────────
   useEffect(() => {
@@ -88,6 +98,7 @@ export function useEventImportWizard({
     setIsParsingStandardExport(false)
     setStandardExportWarning(null)
     setStandardExportError(null)
+    setIdentityChanges([])
   }, [isOpen]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Auto-advance from 'importing' to 'results' when import finishes ────────
@@ -102,6 +113,7 @@ export function useEventImportWizard({
     { key: 'eventDetails', label: t('events.importWizard.steps.eventDetails', 'Veranstaltungsdetails') },
     { key: 'fileSelection', label: t('events.importWizard.steps.fileSelection', 'XML auswählen') },
     { key: 'importing', label: t('events.importWizard.steps.importing') },
+    { key: 'review', label: t('events.import.identityReview.step') },
     { key: 'results', label: t('events.importWizard.steps.results') },
   ]
 
@@ -171,7 +183,7 @@ export function useEventImportWizard({
   }
 
   // ── Import logic ──────────────────────────────────────────────────────────
-  const handleImportFile = async () => {
+  const handleImportFile = async (approvedChanges?: IdentityChange[]) => {
     setImportState('uploading')
     setProgressText(t('events.import.progress.uploading', 'Datei wird hochgeladen und verarbeitet...'))
     setProgressPercent(30)
@@ -185,12 +197,19 @@ export function useEventImportWizard({
       if (importEventData.locationId) fd.append('locationId', importEventData.locationId)
       if (importEventData.description) fd.append('description', importEventData.description.trim())
       fd.append('scoringMode', importEventData.scoringMode)
+      if (approvedChanges) fd.append('approvedChanges', JSON.stringify(approvedChanges))
 
       const response = await fetch('/api/events/import-gymnet', {
         method: 'POST',
         body: fd,
       })
-      const result: ImportApiResult = await response.json()
+      const result: ImportApiResult & { code?: string; changes?: IdentityChange[] } = await response.json()
+      if (response.status === 409 && result.code === 'CONFIRM_IDENTITY_CHANGES' && Array.isArray(result.changes)) {
+        setIdentityChanges(result.changes)
+        setImportState('idle')
+        setStep('review')
+        return
+      }
       if (response.ok && result.success) {
         if (staffFile && result.createdEvent?.id) {
           try {
@@ -288,6 +307,7 @@ export function useEventImportWizard({
     setIsParsingStandardExport(false)
     setStandardExportWarning(null)
     setStandardExportError(null)
+    setIdentityChanges([])
     if (importState === 'completed' && importResult?.success) {
       onImportComplete()
     }
@@ -317,6 +337,8 @@ export function useEventImportWizard({
     isParsingStandardExport,
     standardExportWarning,
     standardExportError,
+    identityChanges,
+    confirmIdentityChanges: () => { setStep('importing'); void handleImportFile(identityChanges) },
     handleStandardExportFile,
     wizardSteps,
     title,

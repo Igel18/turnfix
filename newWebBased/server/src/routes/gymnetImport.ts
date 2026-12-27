@@ -28,8 +28,15 @@ import { importGymnetData } from '../utils/gymnetDbImport';
 import { buildGymnetImportResponse } from '../utils/gymnetImportResponse';
 import { normalizeImportScoringMode, withEventScoringMode } from '../utils/eventScoringMode';
 import { parseGymnetStandardExport } from '../utils/gymnetStandardExportParser';
+import { GymnetIdentityError, resolveGymnetIdentities, type GymnetIdentityChange } from '../utils/gymnetIdentityImport';
 
 const router = Router();
+
+class GymnetConfirmationRequired extends Error {
+  constructor(public changes: GymnetIdentityChange[]) {
+    super('Bitte prüfen und bestätigen Sie die Änderungen an bestehenden Daten.');
+  }
+}
 
 // ============================================================================
 // Multer Configuration
@@ -250,6 +257,7 @@ router.post('/import-gymnet', authenticateToken, upload.array('files', 10), asyn
 
     let createdEvent: any = null;
     let eventCreationError: any = null;
+    let identityCounts: Awaited<ReturnType<typeof resolveGymnetIdentities>>['counts'] | undefined;
 
     // Resolve venue
     let venueIdToUse = 1;
@@ -284,16 +292,24 @@ router.post('/import-gymnet', authenticateToken, upload.array('files', 10), asyn
         RETURNING int_veranstaltungenid, var_name, dat_von
       `;
 
-      const result = await prisma.$queryRawUnsafe(
-        insertQuery,
-        eventName.trim(), parsedStartDate, parsedEndDate, venueNameToUse, venueIdToUse,
-        1, 1, 1, null, 1, parsedEndDate, false, 0, 0, 0, 0.0, 0.0, false, false, false,
-        '', withEventScoringMode('', scoringMode), '', '', '', '', '', ''
-      ) as any[];
-
-      createdEvent = result[0];
+      const transactionResult = await prisma.$transaction(async tx => {
+        const identity = await resolveGymnetIdentities(tx, extractedData);
+        if (identity.changes.length && req.body.approvedChanges !== JSON.stringify(identity.changes)) {
+          throw new GymnetConfirmationRequired(identity.changes);
+        }
+        const result = await tx.$queryRawUnsafe(
+          insertQuery,
+          eventName.trim(), parsedStartDate, parsedEndDate, venueNameToUse, venueIdToUse,
+          1, 1, 1, null, 1, parsedEndDate, false, 0, 0, 0, 0.0, 0.0, false, false, false,
+          '', withEventScoringMode('', scoringMode), '', '', '', '', '', ''
+        ) as any[];
+        return { event: result[0], counts: identity.counts };
+      }, { timeout: 60000, isolationLevel: 'Serializable' });
+      createdEvent = transactionResult.event;
+      identityCounts = transactionResult.counts;
       console.log(`✅ Event created: ID=${createdEvent.int_veranstaltungenid}, Name="${createdEvent.var_name}"`);
     } catch (error) {
+      if (error instanceof GymnetIdentityError || error instanceof GymnetConfirmationRequired) throw error;
       console.error('❌ Error creating event:', error);
       eventCreationError = error;
     }
@@ -305,7 +321,7 @@ router.post('/import-gymnet', authenticateToken, upload.array('files', 10), asyn
         ? new Date(createdEvent.dat_von).getFullYear()
         : new Date().getFullYear();
 
-      importResult = await importGymnetData(extractedData, createdEvent.int_veranstaltungenid, eventYear);
+      importResult = await importGymnetData(extractedData, createdEvent.int_veranstaltungenid, eventYear, identityCounts);
     } else {
       console.log('⚠️ Skipping data import — event creation failed');
     }
@@ -344,7 +360,7 @@ router.post('/import-gymnet', authenticateToken, upload.array('files', 10), asyn
     }
 
   } catch (error: any) {
-    console.error('❌ XML Import Error:', error);
+    if (!(error instanceof GymnetConfirmationRequired)) console.error('❌ XML Import Error:', error);
 
     for (const p of uploadedFilePaths) {
       if (fs.existsSync(p)) {
@@ -352,6 +368,12 @@ router.post('/import-gymnet', authenticateToken, upload.array('files', 10), asyn
       }
     }
 
+    if (error instanceof GymnetConfirmationRequired) {
+      return res.status(409).json({ success: false, code: 'CONFIRM_IDENTITY_CHANGES', message: error.message, changes: error.changes });
+    }
+    if (error instanceof GymnetIdentityError) {
+      return res.status(409).json({ success: false, code: 'IDENTITY_CONFLICT', message: error.message });
+    }
     res.status(500).json({
       success: false,
       error: 'XML Import Error',

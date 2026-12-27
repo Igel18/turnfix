@@ -312,6 +312,7 @@ model tfx_status {
 model tfx_teilnehmer {
   int_teilnehmerid         Int                        @id(map: "pky_teilnehmerid") @default(autoincrement())
   int_vereineid            Int
+  var_gymnet_id            String?                    @unique(map: "tfx_teilnehmer_gymnet_id_key") @db.VarChar(255)
   var_vorname              String?                    @db.VarChar(150)
   var_nachname             String?                    @db.VarChar(150)
   int_geschlecht           Int                        @db.SmallInt

@@ -932,6 +932,25 @@
       "importing": "Importiere...",
       "selectXmlFirst": "Bitte wählen Sie zuerst eine XML-Datei aus",
       "eventNameRequired": "Veranstaltungsname ist erforderlich",
+      "identityReview": {
+        "step": "Änderungen prüfen",
+        "description": "Bitte prüfen Sie die Änderungen an bestehenden Daten. Erst nach Ihrer Bestätigung wird der Import ausgeführt.",
+        "record": "Datensatz",
+        "field": "Feld",
+        "before": "Bisher",
+        "after": "GymNet",
+        "back": "Zurück",
+        "confirm": "Änderungen bestätigen und importieren",
+        "genderValues": { "1": "Männlich", "2": "Weiblich" },
+        "fields": {
+          "name": "Vereinsname",
+          "firstName": "Vorname",
+          "lastName": "Nachname",
+          "birthDate": "Geburtsdatum",
+          "club": "Verein",
+          "gender": "Geschlecht"
+        }
+      },
       "information": {
         "title": "Import-Informationen",
         "eventInfo": "Veranstaltungsinformationen werden extrahiert und erstellt",
