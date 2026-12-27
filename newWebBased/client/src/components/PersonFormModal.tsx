@@ -24,6 +24,10 @@ interface FormData {
   var_plz: string;
   var_ort: string;
   int_vereineid: string;
+  var_gymnet_id: string;
+  dat_geburtstag: string;
+  var_geschlecht: string;
+  var_land: string;
 }
 
 interface PersonFormModalProps {
@@ -106,6 +110,34 @@ const PersonFormModal: React.FC<PersonFormModalProps> = ({
             </select>
             {clubsStatus === 'loading' && <p>{t('persons.club.loading')}</p>}
             {clubsStatus === 'error' && <p role="alert">{t('persons.club.loadError')} <button type="button" onClick={onRetryClubs} className="underline">{t('persons.club.retry')}</button></p>}
+          </div>
+
+          <div>
+            <label htmlFor="person-gymnet-id" className="block text-sm font-medium text-gray-700 mb-1">
+              {t('persons.gymnetId.label')}
+            </label>
+            <input id="person-gymnet-id" type="text" maxLength={255} value={formData.var_gymnet_id}
+              onChange={event => handleInputChange('var_gymnet_id', event.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2" />
+            <p className="text-sm text-gray-500">{t('persons.gymnetId.help')}</p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <label className="text-sm">{t('persons.importFields.birthDate')}
+              <input type="date" value={formData.dat_geburtstag}
+                onChange={event => handleInputChange('dat_geburtstag', event.target.value)}
+                className="block w-full rounded-lg border border-gray-300 px-3 py-2" />
+            </label>
+            <label className="text-sm">{t('persons.importFields.gender')}
+              <input type="text" maxLength={64} value={formData.var_geschlecht}
+                onChange={event => handleInputChange('var_geschlecht', event.target.value)}
+                className="block w-full rounded-lg border border-gray-300 px-3 py-2" />
+            </label>
+            <label className="text-sm">{t('persons.importFields.country')}
+              <input type="text" maxLength={150} value={formData.var_land}
+                onChange={event => handleInputChange('var_land', event.target.value)}
+                className="block w-full rounded-lg border border-gray-300 px-3 py-2" />
+            </label>
           </div>
 
           {/* Contact fields */}

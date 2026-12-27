@@ -36,6 +36,13 @@ it('preserves existing persons and club contacts when adding memberships and ide
       'SELECT p."var_vorname", p."int_vereineid", v."int_personenid" FROM "tfx_personen" p JOIN "tfx_vereine" v ON v."int_personenid" = p."int_personenid"'
     );
     expect(result.rows).toEqual([{ var_vorname: 'Existing', int_vereineid: null, int_personenid: id }]);
+    await client.query(migration('20261227150000_event_staff'));
+    const afterStaffMigration = await client.query(
+      'SELECT p."var_vorname", p."var_gymnet_id", p."dat_geburtstag", v."int_personenid" FROM "tfx_personen" p JOIN "tfx_vereine" v ON v."int_personenid" = p."int_personenid"'
+    );
+    expect(afterStaffMigration.rows).toEqual([{
+      var_vorname: 'Existing', var_gymnet_id: null, dat_geburtstag: null, int_personenid: id,
+    }]);
   } finally {
     await client.query('ROLLBACK');
     await client.end();

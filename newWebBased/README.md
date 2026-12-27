@@ -130,9 +130,35 @@ reassigned or unassigned.
 Existing clubs can store GymNet `verID` and `verDTBKennung` in their edit
 dialog. Values are stored as strings, including leading zeroes. Because their
 global uniqueness is not established, identical values on different clubs
-are displayed as conflicts rather than merged. These identifiers are currently
-maintained manually; importing them and matching clubs from GymNet files is a
-separate implementation step.
+are displayed as conflicts rather than merged. Identifiers are maintained
+manually; the GymNet XML event import does not yet save or match them.
+
+## Event staff and GymNet spreadsheets
+
+The event setup includes an event staff page for assigning existing persons,
+editing additional tasks and removing assignments without deleting the person.
+GymNet XLS/XLSX employee files can be imported there or selected in the event
+import wizard. The file is processed in memory and is not retained.
+
+Before importing, assign the club identifiers present in the file (`verID` and
+`verDTBKennung`) in club management, and assign `perID` to existing persons in
+person management.
+At least one club identifier is required, and every identifier present in a row
+must uniquely identify the same club; create and map the club first if needed.
+A missing `perID` also stops the import.
+A same-name existing person without the ID must be mapped manually; a new
+person is created only when neither its ID nor its name matches. Matching names
+are never merged automatically. For different people with the same name, create
+the additional person and assign their `perID` manually before importing.
+
+Import is transactional and repeated imports reuse the same event-person
+assignment and GymNet task. Existing personal details are not overwritten;
+missing details are filled. A different existing home club stops the import.
+Club-name differences are reported but not changed automatically. Removing
+rows from a later spreadsheet does not delete existing staff or tasks. Imported
+tasks are updated by reimport; the separately editable task is not overwritten.
+If a staff import from the event wizard fails, the event remains created and the
+file can be imported again from the event staff page.
 
 ## 🛡️ System Hardening (New!)
 

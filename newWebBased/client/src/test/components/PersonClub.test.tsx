@@ -11,7 +11,8 @@ vi.mock('../../components/UnifiedModal', () => ({
 function Form({ status }: { status: 'ready' | 'error' }) {
   const [formData, setFormData] = useState({
     var_vorname: 'Anna', var_nachname: 'Test', var_email: '', var_telefon: '', var_fax: '',
-    var_adresse: '', var_plz: '', var_ort: '', int_vereineid: '',
+    var_adresse: '', var_plz: '', var_ort: '', int_vereineid: '', var_gymnet_id: '',
+    dat_geburtstag: '', var_geschlecht: '', var_land: '',
   });
   return <PersonFormModal isOpen onClose={vi.fn()} editingPerson={null} formData={formData}
     setFormData={setFormData} onSubmit={event => event.preventDefault()} clubsStatus={status}

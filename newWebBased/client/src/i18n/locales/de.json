@@ -1593,8 +1593,49 @@
       "confirmDelete": "Sind Sie sicher, dass Sie diesen Austragungsort löschen möchten?"
     }
   },
+  "eventStaff": {
+    "title": "Veranstaltungsmitarbeiter",
+    "description": "Mitarbeiter einer Veranstaltung verwalten",
+    "selectEvent": "Bitte zuerst eine Veranstaltung auswählen.",
+    "loadError": "Mitarbeiter oder Personen konnten nicht geladen werden.",
+    "saveError": "Die Änderung konnte nicht gespeichert werden.",
+    "reload": "Erneut laden",
+    "import": "GymNet-Mitarbeiter importieren",
+    "optionalFile": "GymNet-Mitarbeiterdatei (optional)",
+    "wizardHelp": "Kennungen vorhandener Vereine und Personen müssen vorab zugeordnet sein. Der Mitarbeiterimport kann später erneut gestartet werden.",
+    "wizardImportFailed": "Die Veranstaltung wurde erstellt, aber die Mitarbeiter wurden nicht importiert. Bitte unter Veranstaltungsmitarbeiter nach Klärung erneut importieren.",
+    "importHelp": "Vereinskennungen und Kennungen bestehender Personen vor dem Import manuell zuordnen:",
+    "clubs": "Vereine",
+    "persons": "Personen",
+    "person": "Person",
+    "selectPerson": "Person auswählen",
+    "club": "Stammverein",
+    "task": "Weitere Aufgabe",
+    "add": "Hinzufügen",
+    "edit": "Bearbeiten",
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "remove": "Entfernen",
+    "confirmRemove": "Person und ihre importierten Aufgaben aus dieser Veranstaltung entfernen? Die Person bleibt in den Stammdaten erhalten.",
+    "importedTask": "GymNet",
+    "licences": "Lizenzen",
+    "imported": "{{count}} Personen aus GymNet verarbeitet.",
+    "loading": "Mitarbeiter werden geladen …",
+    "empty": "Noch keine Mitarbeiter zugeordnet.",
+    "actions": "Aktionen"
+  },
   "persons": {
     "title": "Personenverwaltung",
+    "gymnetId": {
+      "label": "GymNet-Personen-ID (perID)",
+      "help": "Für bestehende Personen vor dem Mitarbeiterimport manuell zuordnen.",
+      "conflict": "Diese GymNet-Personen-ID ist bereits einer anderen Person zugeordnet."
+    },
+    "importFields": {
+      "birthDate": "Geburtsdatum",
+      "gender": "Geschlecht",
+      "country": "Land"
+    },
     "club": {
       "label": "Verein",
       "none": "Kein Verein",
@@ -1651,6 +1692,7 @@
       "createError": "Fehler beim Erstellen der Person",
       "updateError": "Fehler beim Aktualisieren der Person",
       "deleteError": "Fehler beim Löschen der Person",
+      "assignedToEvent": "Die Person ist einer Veranstaltung zugeordnet. Bitte zuerst die Zuordnung entfernen.",
       "loadError": "Fehler beim Laden der Personen",
       "confirmDelete": "Sind Sie sicher, dass Sie diese Person löschen möchten?"
     }

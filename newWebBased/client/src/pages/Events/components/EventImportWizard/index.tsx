@@ -237,7 +237,7 @@ const StepEventDetails: React.FC<StepProps & { venues: Venue[] }> = ({ wizard, v
 // ── Step 2: File Selection ─────────────────────────────────────────────
 const StepFileSelection: React.FC<StepProps> = ({ wizard }) => {
   const { t } = useTranslation()
-  const { importFiles, setImportFiles, errorMessage, setErrorMessage } = wizard
+  const { importFiles, setImportFiles, staffFile, setStaffFile, errorMessage, setErrorMessage } = wizard
 
   const handleFilesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newFiles = e.target.files ? Array.from(e.target.files) : []
@@ -303,6 +303,15 @@ const StepFileSelection: React.FC<StepProps> = ({ wizard }) => {
           ))}
         </ul>
       )}
+      <div>
+        <label htmlFor="gymnet-staff-file" className="block text-sm font-medium text-gray-700 mb-2">
+          {t('eventStaff.optionalFile')}
+        </label>
+        <input id="gymnet-staff-file" type="file" accept=".xlsx,.xls"
+          onChange={event => setStaffFile(event.target.files?.[0] ?? null)} className="block w-full text-sm" />
+        {staffFile && <p className="text-xs text-gray-600">{staffFile.name}</p>}
+        <p className="text-xs text-gray-600">{t('eventStaff.wizardHelp')}</p>
+      </div>
       {errorMessage && (
         <div className="bg-red-50 border border-red-200 rounded-lg p-3">
           <p className="text-sm text-red-700">❌ {errorMessage}</p>

@@ -24,6 +24,10 @@ interface Person {
   var_ort?: string;
   int_vereineid?: number | null;
   verein_name?: string | null;
+  var_gymnet_id?: string | null;
+  dat_geburtstag?: string | null;
+  var_geschlecht?: string | null;
+  var_land?: string | null;
 }
 
 interface FormData {
@@ -36,6 +40,10 @@ interface FormData {
   var_plz: string;
   var_ort: string;
   int_vereineid: string;
+  var_gymnet_id: string;
+  dat_geburtstag: string;
+  var_geschlecht: string;
+  var_land: string;
 }
 
 const PersonsUnified: React.FC = () => {
@@ -63,7 +71,11 @@ const PersonsUnified: React.FC = () => {
     var_adresse: '',
     var_plz: '',
     var_ort: '',
-    int_vereineid: ''
+    int_vereineid: '',
+    var_gymnet_id: '',
+    dat_geburtstag: '',
+    var_geschlecht: '',
+    var_land: ''
   });
 
   const fetchClubs = async () => {
@@ -125,7 +137,11 @@ const PersonsUnified: React.FC = () => {
       var_adresse: '',
       var_plz: '',
       var_ort: '',
-      int_vereineid: ''
+      int_vereineid: '',
+      var_gymnet_id: '',
+      dat_geburtstag: '',
+      var_geschlecht: '',
+      var_land: ''
     });
     setEditingPerson(null);
   };
@@ -145,7 +161,11 @@ const PersonsUnified: React.FC = () => {
       var_adresse: person.var_adresse || '',
       var_plz: person.var_plz || '',
       var_ort: person.var_ort || '',
-      int_vereineid: person.int_vereineid?.toString() || ''
+      int_vereineid: person.int_vereineid?.toString() || '',
+      var_gymnet_id: person.var_gymnet_id || '',
+      dat_geburtstag: person.dat_geburtstag?.slice(0, 10) || '',
+      var_geschlecht: person.var_geschlecht || '',
+      var_land: person.var_land || ''
     });
     setEditingPerson(person);
     setIsModalOpen(true);
@@ -167,10 +187,17 @@ const PersonsUnified: React.FC = () => {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ ...formData, int_vereineid: formData.int_vereineid ? Number(formData.int_vereineid) : null })
+        body: JSON.stringify({
+          ...formData, int_vereineid: formData.int_vereineid ? Number(formData.int_vereineid) : null,
+          dat_geburtstag: formData.dat_geburtstag || null,
+        })
       });
 
       if (!response.ok) {
+        if (response.status === 409) {
+          alert(t('persons.gymnetId.conflict'));
+          return;
+        }
         const errorText = await response.text();
         throw new Error(`Failed to save person: ${response.status} ${errorText}`);
       }
@@ -195,6 +222,10 @@ const PersonsUnified: React.FC = () => {
       });
       
       if (!response.ok) {
+        if (response.status === 409) {
+          alert(t('persons.messages.assignedToEvent'));
+          return;
+        }
         throw new Error('Failed to delete person');
       }
       

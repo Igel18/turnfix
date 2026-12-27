@@ -251,6 +251,28 @@ describe('useEventImportWizard – navigation', () => {
 describe('useEventImportWizard – auto-advance', () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it('keeps the created event and reports a staff import conflict', async () => {
+    server.use(
+      http.post('/api/events/import-gymnet', () => HttpResponse.json(successImportResponse)),
+      http.post('/api/event-staff/99/import', () => HttpResponse.json({ error: 'Vereinskennung fehlt' }, { status: 409 })),
+    );
+    const { result } = renderHook(() => useEventImportWizard({ ...baseProps, isOpen: true }));
+    setEventName(result);
+    act(() => {
+      result.current.setImportFiles([makeFile()]);
+      result.current.setStaffFile(new File(['test'], 'staff.xlsx'));
+    });
+    await act(async () => {
+      result.current.goNextFromFileSelection();
+      await new Promise(resolve => setTimeout(resolve, 50));
+    });
+    expect(result.current.importState).toBe('completed');
+    expect(result.current.importResult?.createdEvent?.id).toBe(99);
+    expect(result.current.importResult?.warnings).toContainEqual(expect.objectContaining({
+      message: 'eventStaff.wizardImportFailed', details: 'Vereinskennung fehlt',
+    }));
+  });
+
   it('auto-advances from importing to results on successful import', async () => {
     server.use(
       http.post('/api/events/import-gymnet', () =>

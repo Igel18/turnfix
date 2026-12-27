@@ -14,6 +14,7 @@ import { debugLog } from '../../../../utils/debug'
 import type { WizardStepDef } from '../../../../components/WizardModal'
 import type { Venue, ImportEventData, ImportApiResult, DisciplineHint, GymnetStandardExportData } from '../../Events.types'
 import { EMPTY_IMPORT_DATA } from '../../Events.types'
+import { uploadGymnetStaff } from '../../../../utils/gymnetStaffImport'
 
 // ── Helpers ────────────────────────────────────────────────────
 
@@ -55,6 +56,7 @@ export function useEventImportWizard({
 
   const [step, setStep] = useState<EventImportStep>('eventDetails')
   const [importFiles, setImportFiles] = useState<File[]>([])
+  const [staffFile, setStaffFile] = useState<File | null>(null)
   const [importState, setImportState] = useState<ImportState>('idle')
   const [progressText, setProgressText] = useState('')
   const [progressPercent, setProgressPercent] = useState(0)
@@ -73,6 +75,7 @@ export function useEventImportWizard({
     if (!isOpen) return
     setStep('eventDetails')
     setImportFiles([])
+    setStaffFile(null)
     setImportState('idle')
     setProgressText('')
     setProgressPercent(0)
@@ -189,6 +192,26 @@ export function useEventImportWizard({
       })
       const result: ImportApiResult = await response.json()
       if (response.ok && result.success) {
+        if (staffFile && result.createdEvent?.id) {
+          try {
+            const staffResult = await uploadGymnetStaff(result.createdEvent.id, staffFile)
+            result.warnings = [...(result.warnings || []), {
+              type: 'info', category: 'general',
+              message: t('eventStaff.imported', { count: staffResult.persons }),
+            }, ...(staffResult.warnings || []).map(message => ({ type: 'warning' as const, category: 'general' as const, message }))]
+          } catch (error) {
+            console.error('Failed to import GymNet staff:', error)
+            result.warnings = [...(result.warnings || []), {
+              type: 'warning', category: 'general',
+              message: t('eventStaff.wizardImportFailed'),
+              details: error instanceof Error ? error.message : undefined,
+            }]
+          }
+        } else if (staffFile) {
+          result.warnings = [...(result.warnings || []), {
+            type: 'warning', category: 'general', message: t('eventStaff.wizardImportFailed'),
+          }]
+        }
         if (standardExportData && result.createdEvent?.id) {
           try {
             const linkResponse = await fetch(`/api/results/gymnet-event-id/${result.createdEvent.id}`, {
@@ -252,6 +275,7 @@ export function useEventImportWizard({
   const resetAndClose = () => {
     setStep('eventDetails')
     setImportFiles([])
+    setStaffFile(null)
     setImportState('idle')
     setProgressText('')
     setProgressPercent(0)
@@ -275,6 +299,8 @@ export function useEventImportWizard({
     setStep,
     importFiles,
     setImportFiles,
+    staffFile,
+    setStaffFile,
     importState,
     progressText,
     progressPercent,

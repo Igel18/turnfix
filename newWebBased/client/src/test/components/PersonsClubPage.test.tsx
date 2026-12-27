@@ -40,10 +40,14 @@ describe('person club page', () => {
     const select = screen.getByLabelText('persons.club.label');
     await waitFor(() => expect(select).toHaveValue('42'));
     fireEvent.change(select, { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('persons.gymnetId.label'), { target: { value: '000100' } });
     fireEvent.click(screen.getByRole('button', { name: 'Update Person' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/persons/7', expect.objectContaining({
       method: 'PUT',
       body: expect.stringContaining('"int_vereineid":null'),
     })));
+    expect(fetchMock).toHaveBeenCalledWith('/api/persons/7', expect.objectContaining({
+      body: expect.stringContaining('"var_gymnet_id":"000100"'),
+    }));
   });
 });

@@ -1593,8 +1593,49 @@
       "confirmDelete": "Are you sure you want to delete this location?"
     }
   },
+  "eventStaff": {
+    "title": "Event staff",
+    "description": "Manage staff assigned to an event",
+    "selectEvent": "Select an event first.",
+    "loadError": "Could not load staff or persons.",
+    "saveError": "Could not save the change.",
+    "reload": "Reload",
+    "import": "Import GymNet staff",
+    "optionalFile": "GymNet staff file (optional)",
+    "wizardHelp": "Identifiers of existing clubs and persons must be assigned beforehand. The staff import can be retried later.",
+    "wizardImportFailed": "The event was created, but staff were not imported. Resolve the issue and retry under Event staff.",
+    "importHelp": "Manually assign club identifiers and identifiers of existing persons before importing:",
+    "clubs": "Clubs",
+    "persons": "Persons",
+    "person": "Person",
+    "selectPerson": "Select a person",
+    "club": "Home club",
+    "task": "Additional task",
+    "add": "Add",
+    "edit": "Edit",
+    "save": "Save",
+    "cancel": "Cancel",
+    "remove": "Remove",
+    "confirmRemove": "Remove this person and their imported tasks from this event? The person remains in the master data.",
+    "importedTask": "GymNet",
+    "licences": "Licences",
+    "imported": "Processed {{count}} GymNet persons.",
+    "loading": "Loading staff…",
+    "empty": "No staff assigned yet.",
+    "actions": "Actions"
+  },
   "persons": {
     "title": "Person Management",
+    "gymnetId": {
+      "label": "GymNet person ID (perID)",
+      "help": "Assign manually to existing persons before importing staff.",
+      "conflict": "This GymNet person ID is already assigned to another person."
+    },
+    "importFields": {
+      "birthDate": "Date of birth",
+      "gender": "Gender",
+      "country": "Country"
+    },
     "club": {
       "label": "Club",
       "none": "No club",
@@ -1651,6 +1692,7 @@
       "createError": "Error creating person",
       "updateError": "Error updating person",
       "deleteError": "Error deleting person",
+      "assignedToEvent": "This person is assigned to an event. Remove the assignment first.",
       "loadError": "Error loading persons",
       "confirmDelete": "Are you sure you want to delete this person?"
     }

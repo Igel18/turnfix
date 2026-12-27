@@ -106,6 +106,7 @@ export const eventSetupActions: ActionItem[] = [
   { name: 'Manage Events', description: 'Create and configure events', href: '/event-management', icon: CalendarDaysIcon, color: 'bg-blue-500' },
   { name: 'View Competitions', description: 'Define competitions and disciplines', href: '/competitions', icon: TrophyIcon, color: 'bg-yellow-500' },
   { name: 'Event Participants', description: 'Add participants to event and assign to competitions', href: '/event-participants', icon: UserGroupIcon, color: 'bg-indigo-500' },
+  { name: 'Event Staff', description: 'Manage event staff and import GymNet employees', href: '/event-staff', icon: UserIcon, color: 'bg-orange-500' },
   { name: 'Manage Squads', description: 'Create squads and organize participants', href: '/squads', icon: UserGroupIcon, color: 'bg-blue-500' },
   { name: 'Manage Groups', description: 'Create and manage groups for team competitions', href: '/groups', icon: UserGroupIcon, color: 'bg-emerald-500', badge: 'Beta' },
   { name: 'Manage Teams', description: 'Create and manage teams for team competitions', href: '/teams', icon: UserGroupIcon, color: 'bg-teal-500', badge: 'Beta' },
