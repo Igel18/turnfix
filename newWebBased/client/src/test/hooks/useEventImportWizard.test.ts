@@ -13,7 +13,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
+import { renderHook, act, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { server } from '../msw/server';
 import { useEventImportWizard } from '@/pages/Events/components/EventImportWizard/useEventImportWizard';
@@ -250,6 +250,51 @@ describe('useEventImportWizard – navigation', () => {
 
 describe('useEventImportWizard – auto-advance', () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it('requires confirmation of the displayed changes before retrying the import', async () => {
+    const changes = [{ kind: 'participant', id: 8, label: 'Alex Test', field: 'lastName', before: 'Test', after: 'New' }];
+    const fetchSpy = vi.spyOn(global, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify({ code: 'CONFIRM_IDENTITY_CHANGES', changes }), {
+        status: 409, headers: { 'Content-Type': 'application/json' },
+      }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(successImportResponse), {
+        status: 200, headers: { 'Content-Type': 'application/json' },
+      }));
+    const { result } = renderHook(() => useEventImportWizard({ ...baseProps, isOpen: true }));
+    setEventName(result);
+    act(() => { result.current.setImportFiles([makeFile()]); });
+    act(() => { result.current.goNextFromFileSelection(); });
+    await waitFor(() => expect(result.current.step).toBe('review'));
+    expect(result.current.identityChanges).toEqual(changes);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    act(() => { result.current.confirmIdentityChanges(); });
+    await waitFor(() => expect(result.current.step).toBe('results'));
+    const formData = fetchSpy.mock.calls[1][1]?.body as FormData;
+    expect(formData.get('approvedChanges')).toBe(JSON.stringify(changes));
+    fetchSpy.mockRestore();
+  });
+
+  it('keeps the created event and reports a staff import conflict', async () => {
+    server.use(
+      http.post('/api/events/import-gymnet', () => HttpResponse.json(successImportResponse)),
+      http.post('/api/event-staff/99/import', () => HttpResponse.json({ error: 'Vereinskennung fehlt' }, { status: 409 })),
+    );
+    const { result } = renderHook(() => useEventImportWizard({ ...baseProps, isOpen: true }));
+    setEventName(result);
+    act(() => {
+      result.current.setImportFiles([makeFile()]);
+      result.current.setStaffFile(new File(['test'], 'staff.xlsx'));
+    });
+    await act(async () => {
+      result.current.goNextFromFileSelection();
+      await new Promise(resolve => setTimeout(resolve, 50));
+    });
+    expect(result.current.importState).toBe('completed');
+    expect(result.current.importResult?.createdEvent?.id).toBe(99);
+    expect(result.current.importResult?.warnings).toContainEqual(expect.objectContaining({
+      message: 'eventStaff.wizardImportFailed', details: 'Vereinskennung fehlt',
+    }));
+  });
 
   it('auto-advances from importing to results on successful import', async () => {
     server.use(

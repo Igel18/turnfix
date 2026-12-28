@@ -1,6 +1,7 @@
 import React from 'react';
 import UnifiedModal from './UnifiedModal';
 import { useTranslation } from 'react-i18next';
+import ClubImportIds from './ClubImportIds';
 
 interface Club {
   int_vereineid: number;
@@ -168,6 +169,8 @@ const ClubFormModal: React.FC<ClubFormModalProps> = ({
                 </div>
               </div>
             </div>
+
+          {editingClub && <ClubImportIds key={editingClub.int_vereineid} clubId={editingClub.int_vereineid} />}
 
           {/* Form Actions */}
           <div className="flex justify-end space-x-3 mt-8 pt-6 border-t">

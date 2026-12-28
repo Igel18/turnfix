@@ -1,5 +1,6 @@
 import React from 'react';
 import UnifiedModal from './UnifiedModal';
+import { useTranslation } from 'react-i18next';
 
 interface Person {
   int_personenid: number;
@@ -22,6 +23,11 @@ interface FormData {
   var_adresse: string;
   var_plz: string;
   var_ort: string;
+  int_vereineid: string;
+  var_gymnet_id: string;
+  dat_geburtstag: string;
+  var_geschlecht: string;
+  var_land: string;
 }
 
 interface PersonFormModalProps {
@@ -31,6 +37,9 @@ interface PersonFormModalProps {
   formData: FormData;
   setFormData: React.Dispatch<React.SetStateAction<FormData>>;
   onSubmit: (e: React.FormEvent) => void;
+  clubs: Array<{ int_vereineid: number; var_name: string }>;
+  clubsStatus: 'loading' | 'ready' | 'error';
+  onRetryClubs: () => void;
 }
 
 const PersonFormModal: React.FC<PersonFormModalProps> = ({
@@ -39,8 +48,12 @@ const PersonFormModal: React.FC<PersonFormModalProps> = ({
   editingPerson,
   formData,
   setFormData,
-  onSubmit
+  onSubmit,
+  clubs,
+  clubsStatus,
+  onRetryClubs
 }) => {
+  const { t } = useTranslation();
   const handleInputChange = (field: keyof FormData, value: string) => {
     setFormData(prev => ({
       ...prev,
@@ -83,6 +96,48 @@ const PersonFormModal: React.FC<PersonFormModalProps> = ({
                 required
               />
             </div>
+          </div>
+
+          <div>
+            <label htmlFor="person-club" className="block text-sm font-medium text-gray-700 mb-1">
+              {t('persons.club.label')}
+            </label>
+            <select id="person-club" value={formData.int_vereineid} disabled={clubsStatus !== 'ready'}
+              onChange={event => handleInputChange('int_vereineid', event.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2">
+              <option value="">{t('persons.club.none')}</option>
+              {clubs.map(club => <option key={club.int_vereineid} value={club.int_vereineid}>{club.var_name}</option>)}
+            </select>
+            {clubsStatus === 'loading' && <p>{t('persons.club.loading')}</p>}
+            {clubsStatus === 'error' && <p role="alert">{t('persons.club.loadError')} <button type="button" onClick={onRetryClubs} className="underline">{t('persons.club.retry')}</button></p>}
+          </div>
+
+          <div>
+            <label htmlFor="person-gymnet-id" className="block text-sm font-medium text-gray-700 mb-1">
+              {t('persons.gymnetId.label')}
+            </label>
+            <input id="person-gymnet-id" type="text" maxLength={255} value={formData.var_gymnet_id}
+              onChange={event => handleInputChange('var_gymnet_id', event.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2" />
+            <p className="text-sm text-gray-500">{t('persons.gymnetId.help')}</p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <label className="text-sm">{t('persons.importFields.birthDate')}
+              <input type="date" value={formData.dat_geburtstag}
+                onChange={event => handleInputChange('dat_geburtstag', event.target.value)}
+                className="block w-full rounded-lg border border-gray-300 px-3 py-2" />
+            </label>
+            <label className="text-sm">{t('persons.importFields.gender')}
+              <input type="text" maxLength={64} value={formData.var_geschlecht}
+                onChange={event => handleInputChange('var_geschlecht', event.target.value)}
+                className="block w-full rounded-lg border border-gray-300 px-3 py-2" />
+            </label>
+            <label className="text-sm">{t('persons.importFields.country')}
+              <input type="text" maxLength={150} value={formData.var_land}
+                onChange={event => handleInputChange('var_land', event.target.value)}
+                className="block w-full rounded-lg border border-gray-300 px-3 py-2" />
+            </label>
           </div>
 
           {/* Contact fields */}
@@ -172,6 +227,7 @@ const PersonFormModal: React.FC<PersonFormModalProps> = ({
             </button>
             <button
               type="submit"
+              disabled={clubsStatus !== 'ready'}
               className="px-4 py-2 text-sm font-medium text-white bg-blue-600 border border-transparent rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
             >
               {editingPerson ? 'Update Person' : 'Create Person'}

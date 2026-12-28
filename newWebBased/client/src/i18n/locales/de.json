@@ -3,6 +3,51 @@
     "name": "TurnFix",
     "title": "Turnwettkampf-Verwaltung"
   },
+  "labelDesign": {
+    "title": "Etikettendesigns",
+    "description": "Oben zuerst das Etikettenformat wählen. Anschließend Felder hinzufügen und auf der Vorschau verschieben. Format und Design können beim Drucken unabhängig gewählt werden.",
+    "select": "Etikettendesign",
+    "name": "Designname",
+    "newDesign": "Neues Design",
+    "saveNew": "Als neues Design speichern",
+    "save": "Design speichern",
+    "delete": "Design löschen",
+    "deleteConfirm": "Dieses Design wirklich löschen?",
+    "discardConfirm": "Ungespeicherte Designänderungen verwerfen?",
+    "saved": "Design gespeichert.",
+    "loadError": "Etikettendesigns konnten nicht geladen werden.",
+    "saveError": "Design konnte nicht gespeichert werden. Prüfen Sie auch, ob der Name bereits existiert.",
+    "deleteError": "Design konnte nicht gelöscht werden.",
+    "retry": "Erneut laden",
+    "preview": "Vorschau eines Etiketts",
+    "selectField": "Feld auswählen",
+    "previewFormat": "Vorschauformat: {{width}} × {{height}} mm",
+    "formatWarning": "Dieses Design wurde für ein anderes Format erstellt. Feldpositionen werden relativ skaliert; bitte das PDF prüfen.",
+    "invalidFormat": "Bitte ein gültiges Etikettenformat wählen.",
+    "invalidLayout": "Mindestens ein Feld ist erforderlich. Position und Größe müssen innerhalb des Etiketts liegen (jeweils 0 bis 1); Schriftgröße 4 bis 40.",
+    "text": "Text",
+    "bold": "Fett",
+    "align": "Ausrichtung",
+    "removeField": "Feld entfernen",
+    "fields": {
+      "nameAndNumber": "Name und Startnummer",
+      "name": "Name",
+      "startNumber": "Startnummer",
+      "club": "Verein",
+      "competition": "Wettkampf",
+      "squad": "Riege",
+      "text": "Freitext"
+    },
+    "properties": { "x": "X (0–1)", "y": "Y (0–1)", "width": "Breite (0–1)", "height": "Höhe (0–1)", "fontSize": "Schriftgröße (pt)" },
+    "alignment": { "left": "Links", "center": "Mittig", "right": "Rechts" }
+  },
+  "labelSettings": {
+    "title": "Etiketten verwalten",
+    "subtitle": "Druckerprofile in der Datenbank und bisherige Standardwerte in der Serverkonfiguration verwalten",
+    "saveDefaults": "Standardwerte speichern",
+    "defaultsSaved": "Standardwerte gespeichert.",
+    "defaultsSaveError": "Standardwerte konnten nicht gespeichert werden."
+  },
   "navigation": {
     "managementCenter": "Verwaltungszentrale",
     "events": "Veranstaltungen",
@@ -25,7 +70,13 @@
     "subtitle": "Verwalten Sie Ihre Turnwettkämpfe und Veranstaltungen von diesem Startbildschirm aus.",
     "databaseManagement": {
       "title": "Datenverwaltung",
-      "subtitle": "Verwalten Sie Athleten, Vereine und Organisationsstrukturen",
+      "subtitle": "Stammdaten, Disziplinen und Vorlagen verwalten",
+      "groups": {
+        "people": { "title": "Personen und Organisationen", "description": "Athleten, Personen, Vereine und Verbandsstrukturen" },
+        "disciplines": { "title": "Sport und Disziplinen", "description": "Sportarten, Disziplinen und Bewertungsgrundlagen" },
+        "resources": { "title": "Vorlagen und weitere Daten", "description": "Layouts, Etiketten, Status und Dateien" }
+      },
+      "labelSettings": { "title": "Etiketten verwalten", "description": "Etiketten- und Druckerprofile sowie Standardwerte verwalten" },
       "regions": {
         "title": "Gebiete verwalten",
         "description": "Turngebiete und Bezirke verwalten"
@@ -932,6 +983,25 @@
       "importing": "Importiere...",
       "selectXmlFirst": "Bitte wählen Sie zuerst eine XML-Datei aus",
       "eventNameRequired": "Veranstaltungsname ist erforderlich",
+      "identityReview": {
+        "step": "Änderungen prüfen",
+        "description": "Bitte prüfen Sie die Änderungen an bestehenden Daten. Erst nach Ihrer Bestätigung wird der Import ausgeführt.",
+        "record": "Datensatz",
+        "field": "Feld",
+        "before": "Bisher",
+        "after": "GymNet",
+        "back": "Zurück",
+        "confirm": "Änderungen bestätigen und importieren",
+        "genderValues": { "1": "Männlich", "2": "Weiblich" },
+        "fields": {
+          "name": "Vereinsname",
+          "firstName": "Vorname",
+          "lastName": "Nachname",
+          "birthDate": "Geburtsdatum",
+          "club": "Verein",
+          "gender": "Geschlecht"
+        }
+      },
       "information": {
         "title": "Import-Informationen",
         "eventInfo": "Veranstaltungsinformationen werden extrahiert und erstellt",
@@ -1171,6 +1241,18 @@
   },
   "clubs": {
     "title": "Vereinsverwaltung",
+    "importIds": {
+      "title": "GymNet-Vereinskennungen",
+      "hint": "Kennungen separat speichern. Gleiche Kennungen bei anderen Vereinen werden angezeigt, aber Vereine werden nicht automatisch zusammengeführt.",
+      "verID": "GymNet verID",
+      "verDTBKennung": "GymNet verDTBKennung",
+      "save": "Kennungen speichern",
+      "saved": "Kennungen gespeichert.",
+      "conflicts": "Diese Kennungen sind auch anderen Vereinen zugeordnet. Bitte prüfen:",
+      "loadError": "Kennungen konnten nicht geladen werden.",
+      "saveError": "Kennungen konnten nicht gespeichert werden.",
+      "retry": "Erneut laden"
+    },
     "subtitle": "Turnvereine und ihre Informationen verwalten",
     "searchPlaceholder": "Vereine suchen...",
     "addClub": "Verein hinzufügen",
@@ -1581,8 +1663,94 @@
       "confirmDelete": "Sind Sie sicher, dass Sie diesen Austragungsort löschen möchten?"
     }
   },
+  "judgeAssignments": {
+    "title": "Kampfrichtereinteilung",
+    "description": "Veranstaltungsmitarbeiter nach Durchgang, Gerät und Bahn einteilen",
+    "selectEvent": "Bitte zuerst eine Veranstaltung auswählen.",
+    "loadError": "Die Kampfrichtereinteilung konnte nicht geladen werden.",
+    "saveError": "Die Einteilung konnte nicht gespeichert werden.",
+    "conflict": "Die Einteilung besteht bereits oder die Zeitplanung wurde geändert. Bitte erneut laden.",
+    "reload": "Erneut laden",
+    "round": "Durchgang",
+    "noRounds": "Keine Durchgänge",
+    "manageStaff": "Veranstaltungsmitarbeiter verwalten",
+    "unassignedCompetitions": "Diese Wettkämpfe haben noch keine Bahn und können deshalb nicht eingeteilt werden:",
+    "planLanes": "Bahnen in der Zeitplanung zuordnen",
+    "stations": "Geräte und Bahnen",
+    "noStations": "Für diesen Durchgang sind keine Geräte mit zugewiesener Bahn vorhanden.",
+    "discipline": "Gerät",
+    "lane": "Bahn",
+    "judgeCount": "{{count}} zugeordnet",
+    "stale": "Nicht mehr in der Zeitplanung",
+    "staleHelp": "Diese Einteilung ist nicht mehr in der Zeitplanung enthalten. Sie bleibt erhalten und kann entfernt werden; neue Zuordnungen sind hier nicht möglich.",
+    "people": "Mitarbeiter",
+    "search": "Person oder Verein suchen",
+    "noStaff": "Für diese Veranstaltung sind noch keine Mitarbeiter zugeordnet.",
+    "noClub": "Kein Stammverein",
+    "assignPerson": "{{name}} zuordnen",
+    "assign": "Zuordnen",
+    "assigned": "Zugeordnete Kampfrichter",
+    "selectStation": "Bitte links ein Gerät und eine Bahn auswählen.",
+    "noJudges": "Noch keine Kampfrichter zugeordnet.",
+    "removePerson": "{{name}} aus der Einteilung entfernen",
+    "remove": "Entfernen",
+    "pdf": {
+      "export": "PDF: alle Durchgänge",
+      "event": "Veranstaltung",
+      "noLane": "Wettkampf ohne Bahn",
+      "error": "Das PDF konnte nicht erstellt werden."
+    }
+  },
+  "eventStaff": {
+    "title": "Veranstaltungsmitarbeiter",
+    "description": "Mitarbeiter einer Veranstaltung verwalten",
+    "selectEvent": "Bitte zuerst eine Veranstaltung auswählen.",
+    "loadError": "Mitarbeiter oder Personen konnten nicht geladen werden.",
+    "saveError": "Die Änderung konnte nicht gespeichert werden.",
+    "reload": "Erneut laden",
+    "import": "GymNet-Mitarbeiter importieren",
+    "optionalFile": "GymNet-Mitarbeiterdatei (optional)",
+    "wizardHelp": "Kennungen vorhandener Vereine und Personen müssen vorab zugeordnet sein. Der Mitarbeiterimport kann später erneut gestartet werden.",
+    "wizardImportFailed": "Die Veranstaltung wurde erstellt, aber die Mitarbeiter wurden nicht importiert. Bitte unter Veranstaltungsmitarbeiter nach Klärung erneut importieren.",
+    "importHelp": "Vereinskennungen und Kennungen bestehender Personen vor dem Import manuell zuordnen:",
+    "clubs": "Vereine",
+    "persons": "Personen",
+    "person": "Person",
+    "selectPerson": "Person auswählen",
+    "club": "Stammverein",
+    "task": "Weitere Aufgabe",
+    "add": "Hinzufügen",
+    "edit": "Bearbeiten",
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "remove": "Entfernen",
+    "confirmRemove": "Person, ihre importierten Aufgaben und Kampfrichtereinteilungen aus dieser Veranstaltung entfernen? Die Person bleibt in den Stammdaten erhalten.",
+    "importedTask": "GymNet",
+    "licences": "Lizenzen",
+    "imported": "{{count}} Personen aus GymNet verarbeitet.",
+    "loading": "Mitarbeiter werden geladen …",
+    "empty": "Noch keine Mitarbeiter zugeordnet.",
+    "actions": "Aktionen"
+  },
   "persons": {
     "title": "Personenverwaltung",
+    "gymnetId": {
+      "label": "GymNet-Personen-ID (perID)",
+      "help": "Für bestehende Personen vor dem Mitarbeiterimport manuell zuordnen.",
+      "conflict": "Diese GymNet-Personen-ID ist bereits einer anderen Person zugeordnet."
+    },
+    "importFields": {
+      "birthDate": "Geburtsdatum",
+      "gender": "Geschlecht",
+      "country": "Land"
+    },
+    "club": {
+      "label": "Verein",
+      "none": "Kein Verein",
+      "loading": "Vereine werden geladen …",
+      "loadError": "Vereine konnten nicht geladen werden; Speichern ist deaktiviert.",
+      "retry": "Erneut laden"
+    },
     "subtitle": "Kontaktpersonen verwalten",
     "searchPlaceholder": "Personen suchen...",
     "addPerson": "Person hinzufügen",
@@ -1632,6 +1800,7 @@
       "createError": "Fehler beim Erstellen der Person",
       "updateError": "Fehler beim Aktualisieren der Person",
       "deleteError": "Fehler beim Löschen der Person",
+      "assignedToEvent": "Die Person ist einer Veranstaltung zugeordnet. Bitte zuerst die Zuordnung entfernen.",
       "loadError": "Fehler beim Laden der Personen",
       "confirmDelete": "Sind Sie sicher, dass Sie diese Person löschen möchten?"
     }
@@ -3469,7 +3638,7 @@
     "labelConfig": {
       "title": "Etiketten-Konfiguration",
       "template": "Etiketten- und Druckerprofil",
-      "legacyTemplate": "Bisherige Einstellungen (nicht gespeichert)",
+      "legacyTemplate": "Bisherige Standardwerte",
       "legacyHint": "Bisherige Einstellungen und Formatvorlagen können als eigenes Profil gespeichert werden. Gespeicherte Profile gelten für alle Arbeitsplätze dieser Datenbank.",
       "templateName": "Profilname",
       "saveNew": "Als neues Profil speichern",

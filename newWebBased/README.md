@@ -110,16 +110,92 @@ combination; profiles and printer correction offsets are shared through the
 active database. Apply the Prisma migrations and generate the Prisma client
 before using profiles.
 
-The previous JSON settings remain unchanged and can be selected as "Previous
-settings" in the label dialog, reviewed, and explicitly saved as a new profile.
-They do not overwrite saved profiles. Start row, start column and sorting are
-per print job and are not saved to the profile.
+In Database Management, open **Templates and other data → Manage labels** to
+create, update or delete profiles and edit the previous JSON defaults. The
+defaults are also available as "Previous defaults" in the print dialog and can
+be saved as a new profile; changing them does not overwrite existing profiles.
+Defaults remain in the server configuration file, while named profiles are
+stored in the active database.
+Choose a format first, then create or edit an independent label design below
+the format settings. Add and position participant fields or fixed text in the
+single-label preview; field positions are relative to the label. Designs and
+their reference formats are stored in the database. The database migration
+creates a standard design matching the previous label output without changing
+existing printer profiles. If all designs are deleted, the standard design is
+recreated on the next access. Choose a design and a format in the print dialog;
+when their sizes differ, check the resulting PDF carefully.
+Start row, start column and sorting are per print job and are not saved to the
+profile.
 
 Print the test-page PDF on plain A4 paper at **100% / actual size**, without
 fit-to-page, and compare it with the label sheet. Adjust the horizontal and
 vertical printer correction if necessary, then save the profile. Check the
 PDF before printing, especially if a warning reports small or shortened text.
 Browser and printer settings and physical printer margins can affect alignment.
+
+## Persons and club identifiers
+
+Persons can optionally be assigned to a club independently of a club's contact
+person. A club with assigned persons cannot be deleted until they have been
+reassigned or unassigned.
+
+Existing clubs can store GymNet `verID` and `verDTBKennung` in their edit
+dialog. Values are stored as strings, including leading zeroes. Because their
+global uniqueness is not established, identical values on different clubs
+are displayed as conflicts rather than merged. The GymNet XML event import
+also stores and matches `verID` and `verDTBKennung`, preserving leading zeroes.
+
+Athletes store their GymNet `perID` separately from event staff persons; the
+two records are not automatically linked or synchronized. On the first XML
+import, an existing club or athlete without an identifier is matched only when
+the name and, when available, date of birth identify an unambiguous record.
+Conflicting identifiers or ambiguous matches stop the import. Changes to
+existing nonempty values are shown for confirmation before an event is created;
+if the data changes in the meantime, the confirmation must be repeated. Empty
+import fields do not erase existing values.
+
+## Event staff and GymNet spreadsheets
+
+The event setup includes an event staff page for assigning existing persons,
+editing additional tasks and removing assignments without deleting the person.
+GymNet XLS/XLSX employee files can be imported there or selected in the event
+import wizard. The file is processed in memory and is not retained.
+
+Before importing, assign the club identifiers present in the file (`verID` and
+`verDTBKennung`) in club management or import them from a GymNet XML file, and
+assign `perID` to existing staff persons in person management.
+At least one club identifier is required, and every identifier present in a row
+must uniquely identify the same club; create and map the club first if needed.
+A missing `perID` also stops the import.
+A same-name existing person without the ID must be mapped manually; a new
+person is created only when neither its ID nor its name matches. Matching names
+are never merged automatically. For different people with the same name, create
+the additional person and assign their `perID` manually before importing.
+
+Import is transactional and repeated imports reuse the same event-person
+assignment and GymNet task. Existing personal details are not overwritten;
+missing details are filled. A different existing home club stops the import.
+Club-name differences are reported but not changed automatically. Removing
+rows from a later spreadsheet does not delete existing staff or tasks. Imported
+tasks are updated by reimport; the separately editable task is not overwritten.
+If a staff import from the event wizard fails, the event remains created and the
+file can be imported again from the event staff page.
+
+## Judge assignments
+
+The judge assignment page uses each competition's round, lane and disciplines
+from time planning. Assign competitions without a lane in time planning first;
+they are listed on the assignment page instead of being placed on lane 1.
+Any event staff member can be assigned to multiple apparatus or lanes, while
+duplicate assignments to the same station are prevented.
+
+Assignments remain saved if time planning changes. Stations no longer present
+in the schedule are marked as stale; their assignments can be removed, but no
+new judges can be added there. Removing an event staff member also removes their
+judge assignments, without deleting the person.
+The PDF export includes all rounds, with apparatus and lanes in a grid. It marks
+stale assignments and lists competitions without a lane; more than three lanes
+are continued on additional pages.
 
 ## 🛡️ System Hardening (New!)
 

@@ -34,6 +34,8 @@ import { SquadStatusManagement } from '@/pages/SquadStatusManagement'
 import { ParticipantStatusManagement } from '@/pages/ParticipantStatusManagement'
 import CompetitionStatusManagement from '@/pages/CompetitionStatusManagement'
 import EventParticipants from '@/pages/EventParticipants'
+import EventStaff from '@/pages/EventStaff'
+import JudgeAssignments from '@/pages/JudgeAssignments'
 import CertificateLayouts from '@/pages/CertificateLayouts'
 import StatusUnified from '@/pages/StatusUnified'
 import LocationsUnified from '@/pages/LocationsUnified'
@@ -55,6 +57,7 @@ import TeamScoreCapture from '@/pages/GroupTeamScoring/TeamScoreCapture'
 import Documents from '@/pages/Documents'
 import Analyzer from '@/pages/Analyzer'
 import ScoreCaptureV2 from '@/pages/ScoreCaptureV2'
+import LabelSettings from '@/pages/LabelSettings'
 
 function App() {
   return (
@@ -74,6 +77,8 @@ function App() {
               <Route path="/event-management" element={<EventManagement />} />
               <Route path="/competitions" element={<Competitions />} />
               <Route path="/event-participants" element={<EventParticipants />} />
+              <Route path="/event-staff" element={<EventStaff />} />
+              <Route path="/judge-assignments" element={<JudgeAssignments />} />
               <Route path="/squads" element={<SquadManagement />} />
               <Route path="/groups" element={<Groups />} />
               <Route path="/teams" element={<Teams />} />
@@ -113,6 +118,7 @@ function App() {
             <Route path="/locations-debug" element={<LocationsDebug />} />
             <Route path="/persons" element={<PersonsUnified />} />
             <Route path="/certificate-layouts" element={<CertificateLayouts />} />
+            <Route path="/label-settings" element={<LabelSettings />} />
             <Route path="/status-management" element={<StatusUnified />} />
             <Route path="/documents" element={<Documents />} />
             <Route path="/configuration" element={<Configuration />} />

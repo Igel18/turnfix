@@ -12,6 +12,7 @@ import type { Participant } from '../EventParticipants.types';
 import type { LabelConfig } from '../components/LabelConfigModal';
 import type { EventSquad } from '@/hooks/useEventSquads';
 import { getPdfSquadColors } from '@/utils/pdfSquadColors';
+import type { LabelDesignLayout, LabelFieldType } from '../labelDesign';
 
 interface UseLabelPrintingProps {
   participants: Participant[];
@@ -78,6 +79,50 @@ export function getLabelPosition(config: LabelConfig, row: number, column: numbe
     x: config.marginLeft + config.offsetX + column * (config.width + config.gapX),
     y: config.marginTop + config.offsetY + row * (config.height + config.gapY),
   };
+}
+
+export function drawDesignedLabel(
+  doc: jsPDF, layout: LabelDesignLayout, bounds: { x: number; y: number; width: number; height: number },
+  values: Record<LabelFieldType, string>, squad?: EventSquad,
+): boolean {
+  let hasSmallText = false;
+  for (const field of layout.fields) {
+    let text = field.type === 'text' ? field.text : values[field.type];
+    if (!text) continue;
+    const x = bounds.x + field.x * bounds.width;
+    const y = bounds.y + field.y * bounds.height;
+    const width = field.width * bounds.width;
+    const height = field.height * bounds.height;
+    if (height * 72 / 25.4 * 0.8 < 4) {
+      hasSmallText = true;
+      continue;
+    }
+    const colors = field.type === 'squad' ? getPdfSquadColors(squad) : null;
+    if (colors?.fillColor) {
+      doc.setFillColor(...colors.fillColor);
+      doc.rect(x, y, width, height, 'F');
+    }
+    const [red, green, blue] = colors?.textColor ?? pdfColors.text.primary;
+    doc.setTextColor(red, green, blue);
+    doc.setFont(field.bold ? pdfFonts.tableHeader.family : pdfFonts.tableBody.family, field.bold ? 'bold' : 'normal');
+    let fontSize = Math.min(field.fontSize, height * 72 / 25.4 * 0.8);
+    doc.setFontSize(fontSize);
+    const measuredWidth = doc.getTextWidth(text);
+    if (measuredWidth > width) fontSize *= width / measuredWidth;
+    if (fontSize < 6) hasSmallText = true;
+    doc.setFontSize(Math.max(fontSize, 4));
+    if (doc.getTextWidth(text) > width) {
+      const characters = Array.from(text);
+      while (characters.length > 0 && doc.getTextWidth(`${characters.join('')}...`) > width) characters.pop();
+      text = doc.getTextWidth('...') <= width ? `${characters.join('')}...` : '';
+      hasSmallText = true;
+    }
+    if (text) {
+      const textX = field.align === 'center' ? x + width / 2 : field.align === 'right' ? x + width : x;
+      doc.text(text, textX, y + height * 0.78, { align: field.align });
+    }
+  }
+  return hasSmallText;
 }
 
 export function useLabelPrinting({ participants, competitions, eventId, squads = [] }: UseLabelPrintingProps) {
@@ -165,6 +210,15 @@ export function useLabelPrinting({ participants, competitions, eventId, squads =
       // Get squad information
       const squadInfo = getParticipantSquadLabel(participant);
 
+      if (config.design?.layout.mode === 'free') {
+        const values: Record<LabelFieldType, string> = {
+          nameAndNumber: `${name}${startNumber ? ` ${startNumber}` : ''}`,
+          name, startNumber, club, competition: participantCompetitions, squad: squadInfo, text: '',
+        };
+        hasSmallText = drawDesignedLabel(doc, config.design.layout,
+          { x, y, width: labelWidth, height: labelHeight }, values,
+          squads.find(squad => squad.name === squadInfo)) || hasSmallText;
+      } else {
       const lines = [
         { text: `${name}${startNumber ? ` ${startNumber}` : ''}`, size: 10, bold: true, squad: false },
         { text: club, size: 8, bold: false, squad: false },
@@ -198,6 +252,7 @@ export function useLabelPrinting({ participants, competitions, eventId, squads =
         }
         doc.text(text, x + 2, lineTop + lineHeight * 0.78);
       });
+      }
 
       // Move to next position
       currentCol++;

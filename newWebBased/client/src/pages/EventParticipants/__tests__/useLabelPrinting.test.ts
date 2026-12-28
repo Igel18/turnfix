@@ -3,15 +3,52 @@
  * Point 48b / 48c: startRow/startColumn offset + pagesNeeded preview calculation
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import jsPDF from 'jspdf';
 import {
   calcLabelStartOffset,
   calcLabelPagesNeeded,
   sortParticipantsForLabels,
   getParticipantSquadLabel,
   getLabelPosition,
+  drawDesignedLabel,
 } from '../hooks/useLabelPrinting';
 import type { Participant } from '../EventParticipants.types';
+import type { LabelDesignLayout, LabelFieldType } from '../labelDesign';
+
+describe('designed labels', () => {
+  it('renders selected fields at relative positions with squad colours', () => {
+    const doc = new jsPDF();
+    const text = vi.spyOn(doc, 'text');
+    const rect = vi.spyOn(doc, 'rect');
+    const layout: LabelDesignLayout = {
+      format: { width: 50, height: 20 }, mode: 'free', fields: [
+        { id: '1', type: 'squad', x: 0.1, y: 0.2, width: 0.8, height: 0.3, fontSize: 8, bold: true, align: 'left', text: '' },
+      ],
+    };
+    const values: Record<LabelFieldType, string> = {
+      nameAndNumber: '', name: '', startNumber: '', club: '', competition: '', squad: 'Riege A', text: '',
+    };
+    drawDesignedLabel(doc, layout, { x: 10, y: 20, width: 50, height: 20 }, values,
+      { name: 'Riege A', backgroundColor: '#ff0000' });
+    expect(rect).toHaveBeenCalledWith(15, 24, 40, 6, 'F');
+    expect(text).toHaveBeenCalledWith('Riege A', 15, expect.closeTo(28.68), expect.objectContaining({ align: 'left' }));
+  });
+
+  it('warns and omits text that cannot fit in an extremely short field', () => {
+    const doc = new jsPDF();
+    const text = vi.spyOn(doc, 'text');
+    const layout: LabelDesignLayout = {
+      format: { width: 50, height: 10 }, mode: 'free', fields: [
+        { id: '1', type: 'text', x: 0, y: 0, width: 1, height: 0.01, fontSize: 8, bold: false, align: 'left', text: 'Example' },
+      ],
+    };
+    expect(drawDesignedLabel(doc, layout, { x: 0, y: 0, width: 50, height: 10 }, {
+      nameAndNumber: '', name: '', startNumber: '', club: '', competition: '', squad: '', text: '',
+    })).toBe(true);
+    expect(text).not.toHaveBeenCalled();
+  });
+});
 
 // ---------------------------------------------------------------------------
 // calcLabelStartOffset

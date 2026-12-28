@@ -35,7 +35,7 @@ vi.mock('@/components/UnifiedPageHeader', () => ({
 }))
 
 vi.mock('@/pages/Configuration/DatabaseSetupWizard', () => ({
-  default: (props: DatabaseSetupWizardProps) => {
+  default: function DatabaseSetupWizardMock(props: DatabaseSetupWizardProps) {
     const [callbackResult, setCallbackResult] = useState('')
     const run = (callback: () => Promise<unknown>) => async () => {
       setCallbackResult(JSON.stringify(await callback()))
@@ -190,7 +190,6 @@ describe('Configuration page', () => {
       { name: 'configuration.sections.backup.title', control: 'checkbox' },
       { name: 'configuration.sections.imports.title', control: 'textarea' },
       { name: 'configuration.sections.printing.title', control: 'combobox' },
-      { name: 'configuration.sections.participantLabels.title', control: 'spinbutton' },
       { name: 'configuration.sections.logging.title', control: 'combobox' },
       { name: 'configuration.sections.scoreCapture.title', control: 'checkbox' },
       { name: 'configuration.firewall.title', control: 'firewall-settings' },

@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import UnifiedModal from '@/components/UnifiedModal';
 import LocalizedNumberInput from '@/components/ui/LocalizedNumberInput';
 import { apiDelete, apiGet, apiPost, apiPut, invalidateCache } from '@/utils/api';
+import type { LabelDesign } from '../labelDesign';
 
 const LABEL_NUMERIC_FIELDS = [
   'rows', 'columns', 'width', 'height', 'marginTop', 'marginLeft', 'marginRight', 'marginBottom', 'startRow', 'startColumn',
@@ -33,9 +34,10 @@ export interface LabelConfig {
   startRow: number;
   startColumn: number;
   sortBy: 'squad' | 'club';
+  design?: LabelDesign;
 }
 
-type TemplateConfig = Omit<LabelConfig, 'startRow' | 'startColumn' | 'sortBy'>;
+type TemplateConfig = Omit<LabelConfig, 'startRow' | 'startColumn' | 'sortBy' | 'design'>;
 interface LabelTemplate {
   id: number;
   name: string;
@@ -65,6 +67,25 @@ interface LabelConfigModalProps {
 
 export function LabelConfigModal({ isOpen, onClose, onPrint, onTestPrint, participantCount }: LabelConfigModalProps) {
   const { t } = useTranslation();
+  return (
+    <UnifiedModal isOpen={isOpen} onClose={onClose} title={t('eventParticipants.labelConfig.title')}
+      size="2xl" showFooter={false} fullHeight>
+      <LabelConfigEditor isOpen={isOpen} onClose={onClose} onPrint={onPrint}
+        onTestPrint={onTestPrint} participantCount={participantCount} />
+    </UnifiedModal>
+  );
+}
+
+export function LabelConfigEditor({ isOpen, onClose, onPrint, onTestPrint, participantCount = 0, management = false, onFormatChange }: {
+  isOpen: boolean;
+  onClose?: () => void;
+  onPrint?: (config: LabelConfig) => void;
+  onTestPrint?: (config: LabelConfig) => void;
+  participantCount?: number;
+  management?: boolean;
+  onFormatChange?: (format: { width: number; height: number }) => void;
+}) {
+  const { t } = useTranslation();
   const [templates, setTemplates] = useState<LabelTemplate[]>([]);
   const [selectedId, setSelectedId] = useState('');
   const [templateName, setTemplateName] = useState('');
@@ -72,7 +93,10 @@ export function LabelConfigModal({ isOpen, onClose, onPrint, onTestPrint, partic
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
   const [legacyConfig, setLegacyConfig] = useState<TemplateConfig | null>(null);
+  const [designs, setDesigns] = useState<LabelDesign[]>([]);
+  const [designId, setDesignId] = useState('');
   const [config, setConfig] = useState<LabelConfig>({
     rows: 16,
     columns: 4,
@@ -99,16 +123,26 @@ export function LabelConfigModal({ isOpen, onClose, onPrint, onTestPrint, partic
     }
   }, [isOpen]);
 
+  useEffect(() => {
+    onFormatChange?.(loaded && !loading
+      ? { width: config.width, height: config.height }
+      : { width: Number.NaN, height: Number.NaN });
+  }, [config.width, config.height, loaded, loading, onFormatChange]);
+
   const loadLabelConfig = async () => {
     setLoading(true);
     setLoaded(false);
     setError('');
+    setSuccess('');
     try {
       invalidateCache('/configuration/label-templates');
       invalidateCache('/configuration');
-      const [serverConfig, loadedTemplates]: [{ printing?: Record<string, number | boolean> }, LabelTemplate[]] =
-        await Promise.all([apiGet('/configuration'), apiGet('/configuration/label-templates')]);
+      invalidateCache('/configuration/label-designs');
+      const [serverConfig, loadedTemplates, loadedDesigns]: [{ printing?: Record<string, number | boolean> }, LabelTemplate[], LabelDesign[]] =
+        await Promise.all([apiGet('/configuration'), apiGet('/configuration/label-templates'),
+          management ? Promise.resolve([]) : apiGet('/configuration/label-designs')]);
       if (!Array.isArray(loadedTemplates)) throw new Error('Invalid template response');
+      if (!management && (!Array.isArray(loadedDesigns) || !loadedDesigns.length)) throw new Error('No label designs available');
       const p = serverConfig.printing;
       const legacy: TemplateConfig = {
         rows: Number(p?.label_rows ?? 16),
@@ -124,6 +158,8 @@ export function LabelConfigModal({ isOpen, onClose, onPrint, onTestPrint, partic
       };
       setLegacyConfig(legacy);
       setTemplates(loadedTemplates);
+      setDesigns(loadedDesigns);
+      setDesignId(loadedDesigns[0] ? String(loadedDesigns[0].id) : '');
       const first = loadedTemplates[0];
       setSelectedId(first ? String(first.id) : '');
       setTemplateName(first?.name ?? '');
@@ -138,9 +174,10 @@ export function LabelConfigModal({ isOpen, onClose, onPrint, onTestPrint, partic
   };
 
   const handlePrint = () => {
-    if (!isConfigValid || loading || !loaded) return;
-    onPrint(config);
-    onClose();
+    const design = designs.find(item => String(item.id) === designId);
+    if (!isConfigValid || loading || !loaded || !design) return;
+    onPrint?.({ ...config, design });
+    onClose?.();
   };
 
   const selectTemplate = (value: string) => {
@@ -148,6 +185,8 @@ export function LabelConfigModal({ isOpen, onClose, onPrint, onTestPrint, partic
     const builtIn = BUILT_IN_TEMPLATES.find(item => item.key === value);
     const next = selected?.config ?? builtIn?.config ?? legacyConfig;
     if (!next) return;
+    setError('');
+    setSuccess('');
     setSelectedId(value);
     setTemplateName(selected?.name ?? '');
     setConfig({ ...next, startRow: 1, startColumn: 1, sortBy: 'squad' });
@@ -164,6 +203,7 @@ export function LabelConfigModal({ isOpen, onClose, onPrint, onTestPrint, partic
     };
     setSaving(true);
     setError('');
+    setSuccess('');
     try {
       const saved: LabelTemplate = update
         ? await apiPut(`/configuration/label-templates/${selectedId}`, payload)
@@ -182,6 +222,26 @@ export function LabelConfigModal({ isOpen, onClose, onPrint, onTestPrint, partic
   };
 
   const isStoredTemplate = templates.some(item => String(item.id) === selectedId);
+  const saveLegacy = async () => {
+    if (!isConfigValid || loading || !loaded || saving) return;
+    const { rows, columns, width, height, marginTop, marginLeft, marginRight, marginBottom, showBorders } = config;
+    const legacy = { rows, columns, width, height, marginTop, marginLeft, marginRight, marginBottom,
+      showBorders, gapX: 0, gapY: 0, offsetX: 0, offsetY: 0 };
+    setSaving(true);
+    setError('');
+    setSuccess('');
+    try {
+      await apiPut('/configuration/label-defaults', legacy);
+      setLegacyConfig(legacy);
+      invalidateCache('/configuration');
+      setSuccess(t('labelSettings.defaultsSaved'));
+    } catch (error) {
+      console.error('Failed to save label defaults:', error);
+      setError(t('labelSettings.defaultsSaveError'));
+    } finally {
+      setSaving(false);
+    }
+  };
   const deleteTemplate = async () => {
     if (!isStoredTemplate || saving || !window.confirm(t('eventParticipants.labelConfig.deleteConfirm'))) return;
     setSaving(true);
@@ -228,14 +288,6 @@ export function LabelConfigModal({ isOpen, onClose, onPrint, onTestPrint, partic
     && config.startColumn >= 1 && config.startColumn <= config.columns;
 
   return (
-    <UnifiedModal
-      isOpen={isOpen}
-      onClose={onClose}
-      title={t('eventParticipants.labelConfig.title')}
-      size="2xl"
-      showFooter={false}
-      fullHeight={true}
-    >
       <div className="space-y-4">
         <div className="space-y-2 rounded border p-3">
           <label htmlFor="label-template" className="block font-medium">{t('eventParticipants.labelConfig.template')}</label>
@@ -251,17 +303,22 @@ export function LabelConfigModal({ isOpen, onClose, onPrint, onTestPrint, partic
             <button type="button" onClick={() => void saveTemplate(false)} disabled={loading || !loaded || saving || !isConfigValid || !templateName.trim()} className="rounded border px-3 py-1 disabled:opacity-50">{t('eventParticipants.labelConfig.saveNew')}</button>
             <button type="button" onClick={() => void saveTemplate(true)} disabled={loading || !loaded || saving || !isConfigValid || !isStoredTemplate || !templateName.trim()} className="rounded border px-3 py-1 disabled:opacity-50">{t('eventParticipants.labelConfig.saveChanges')}</button>
             <button type="button" onClick={() => void deleteTemplate()} disabled={loading || !loaded || saving || !isStoredTemplate} className="rounded border px-3 py-1 disabled:opacity-50">{t('eventParticipants.labelConfig.deleteTemplate')}</button>
+            {management && selectedId === '' && (
+              <button type="button" onClick={() => void saveLegacy()} disabled={loading || !loaded || saving || !isConfigValid} className="rounded border px-3 py-1 disabled:opacity-50">{t('labelSettings.saveDefaults')}</button>
+            )}
           </div>
         </div>
         {error && <div role="alert" className="text-red-700">{error} <button type="button" onClick={() => void loadLabelConfig()} className="underline">{t('eventParticipants.labelConfig.retry')}</button></div>}
+        {success && <div role="status" className="text-green-700">{success}</div>}
         <p className="text-sm text-gray-700">{t('eventParticipants.labelConfig.printHint')}</p>
         {/* Rows and Columns */}
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="label-rows" className="block text-sm font-medium text-gray-700 mb-1">
               {t('eventParticipants.labelConfig.rows')}
             </label>
             <input
+              id="label-rows"
               type="number"
               required
               min="1"
@@ -273,10 +330,11 @@ export function LabelConfigModal({ isOpen, onClose, onPrint, onTestPrint, partic
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="label-columns" className="block text-sm font-medium text-gray-700 mb-1">
               {t('eventParticipants.labelConfig.columns')}
             </label>
             <input
+              id="label-columns"
               type="number"
               required
               min="1"
@@ -291,7 +349,7 @@ export function LabelConfigModal({ isOpen, onClose, onPrint, onTestPrint, partic
         {/* Width and Height */}
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="label-width" className="block text-sm font-medium text-gray-700 mb-1">
               {t('eventParticipants.labelConfig.width')} (mm)
             </label>
             <LocalizedNumberInput
@@ -306,7 +364,7 @@ export function LabelConfigModal({ isOpen, onClose, onPrint, onTestPrint, partic
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="label-height" className="block text-sm font-medium text-gray-700 mb-1">
               {t('eventParticipants.labelConfig.height')} (mm)
             </label>
             <LocalizedNumberInput
@@ -324,7 +382,7 @@ export function LabelConfigModal({ isOpen, onClose, onPrint, onTestPrint, partic
         {/* Margins */}
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="label-margin-top" className="block text-sm font-medium text-gray-700 mb-1">
               {t('eventParticipants.labelConfig.marginTop')} (mm)
             </label>
             <LocalizedNumberInput
@@ -339,7 +397,7 @@ export function LabelConfigModal({ isOpen, onClose, onPrint, onTestPrint, partic
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="label-margin-left" className="block text-sm font-medium text-gray-700 mb-1">
               {t('eventParticipants.labelConfig.marginLeft')} (mm)
             </label>
             <LocalizedNumberInput
@@ -356,7 +414,7 @@ export function LabelConfigModal({ isOpen, onClose, onPrint, onTestPrint, partic
 
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="label-margin-right" className="block text-sm font-medium text-gray-700 mb-1">
               {t('eventParticipants.labelConfig.marginRight')} (mm)
             </label>
             <LocalizedNumberInput
@@ -371,7 +429,7 @@ export function LabelConfigModal({ isOpen, onClose, onPrint, onTestPrint, partic
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="label-margin-bottom" className="block text-sm font-medium text-gray-700 mb-1">
               {t('eventParticipants.labelConfig.marginBottom')} (mm)
             </label>
             <LocalizedNumberInput
@@ -386,7 +444,7 @@ export function LabelConfigModal({ isOpen, onClose, onPrint, onTestPrint, partic
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        {(!management || selectedId !== '') && <div className="grid grid-cols-2 gap-4">
           {(['gapX', 'gapY', 'offsetX', 'offsetY'] as const).map((field, index) => (
             <div key={field}>
               <label htmlFor={`label-${field}`} className="block text-sm font-medium text-gray-700 mb-1">{t(`eventParticipants.labelConfig.${field}`)} (mm)</label>
@@ -395,7 +453,7 @@ export function LabelConfigModal({ isOpen, onClose, onPrint, onTestPrint, partic
                 className="w-full rounded-md border border-gray-300 px-3 py-2" />
             </div>
           ))}
-        </div>
+        </div>}
         {!isConfigValid && <p role="alert" className="text-red-700">{t('eventParticipants.labelConfig.invalidLayout')}</p>}
 
         {/* Show Borders Checkbox */}
@@ -412,7 +470,22 @@ export function LabelConfigModal({ isOpen, onClose, onPrint, onTestPrint, partic
           </label>
         </div>
 
-        <div>
+        {management && onTestPrint && (
+          <button type="button" onClick={() => onTestPrint(config)} disabled={loading || !loaded || !isConfigValid} className="px-4 py-2 border rounded-md disabled:opacity-50">
+            {t('eventParticipants.labelConfig.testPage')}
+          </button>
+        )}
+
+        {!management && <><div>
+          <label htmlFor="label-design" className="block font-medium">{t('labelDesign.select')}</label>
+          <select id="label-design" value={designId} onChange={event => setDesignId(event.target.value)} disabled={loading || !loaded} className="w-full rounded border p-2">
+            {designs.map(design => <option key={design.id} value={design.id}>{design.name}</option>)}
+          </select>
+          {designs.some(design => String(design.id) === designId &&
+            (design.layout.format.width !== config.width || design.layout.format.height !== config.height)) && (
+            <p className="text-sm text-amber-700">{t('labelDesign.formatWarning')}</p>
+          )}
+        </div><div>
           <label htmlFor="label-sort" className="block font-medium">{t('eventParticipants.labelConfig.sortBy')}</label>
           <select id="label-sort" value={config.sortBy} onChange={event => setConfig(previous => ({ ...previous, sortBy: event.target.value === 'club' ? 'club' : 'squad' }))} className="w-full rounded border p-2">
             <option value="squad">{t('eventParticipants.labelConfig.sortSquad')}</option>
@@ -490,7 +563,7 @@ export function LabelConfigModal({ isOpen, onClose, onPrint, onTestPrint, partic
 
         {/* Action Buttons */}
         <div className="flex justify-end space-x-3 mt-6">
-          <button type="button" onClick={() => onTestPrint(config)} disabled={loading || !loaded || !isConfigValid} className="px-4 py-2 border rounded-md disabled:opacity-50">
+          <button type="button" onClick={() => onTestPrint?.(config)} disabled={loading || !loaded || !isConfigValid} className="px-4 py-2 border rounded-md disabled:opacity-50">
             {t('eventParticipants.labelConfig.testPage')}
           </button>
           <button
@@ -501,13 +574,12 @@ export function LabelConfigModal({ isOpen, onClose, onPrint, onTestPrint, partic
           </button>
           <button
             onClick={handlePrint}
-            disabled={loading || !loaded || !isConfigValid}
+            disabled={loading || !loaded || !isConfigValid || !designId}
             className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {t('eventParticipants.labelConfig.generatePDF')}
           </button>
-        </div>
+        </div></>}
       </div>
-    </UnifiedModal>
   );
 }

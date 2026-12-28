@@ -22,6 +22,12 @@ interface Person {
   var_adresse?: string;
   var_plz?: string;
   var_ort?: string;
+  int_vereineid?: number | null;
+  verein_name?: string | null;
+  var_gymnet_id?: string | null;
+  dat_geburtstag?: string | null;
+  var_geschlecht?: string | null;
+  var_land?: string | null;
 }
 
 interface FormData {
@@ -33,12 +39,19 @@ interface FormData {
   var_adresse: string;
   var_plz: string;
   var_ort: string;
+  int_vereineid: string;
+  var_gymnet_id: string;
+  dat_geburtstag: string;
+  var_geschlecht: string;
+  var_land: string;
 }
 
 const PersonsUnified: React.FC = () => {
   const { t } = useTranslation();
   const [persons, setPersons] = useState<Person[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [clubs, setClubs] = useState<Array<{ int_vereineid: number; var_name: string }>>([]);
+  const [clubsStatus, setClubsStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   
   // Filter states
   const [searchFilter, setSearchFilter] = useState('');
@@ -57,8 +70,37 @@ const PersonsUnified: React.FC = () => {
     var_fax: '',
     var_adresse: '',
     var_plz: '',
-    var_ort: ''
+    var_ort: '',
+    int_vereineid: '',
+    var_gymnet_id: '',
+    dat_geburtstag: '',
+    var_geschlecht: '',
+    var_land: ''
   });
+
+  const fetchClubs = async () => {
+    setClubsStatus('loading');
+    try {
+      const all: Array<{ int_vereineid: number; var_name: string }> = [];
+      let offset = 0;
+      let hasMore = true;
+      while (hasMore) {
+        const response = await fetch(`/api/clubs?limit=1000&offset=${offset}`);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        if (!Array.isArray(data.clubs) || typeof data.pagination?.hasMore !== 'boolean') throw new Error('Invalid club response');
+        if (data.pagination.hasMore && data.clubs.length === 0) throw new Error('Incomplete club response');
+        all.push(...data.clubs);
+        offset += data.clubs.length;
+        hasMore = data.pagination.hasMore;
+      }
+      setClubs(all);
+      setClubsStatus('ready');
+    } catch (error) {
+      console.error('Error fetching clubs for persons:', error);
+      setClubsStatus('error');
+    }
+  };
 
   // Fetch data
   const fetchPersons = async () => {
@@ -81,6 +123,7 @@ const PersonsUnified: React.FC = () => {
 
   useEffect(() => {
     fetchPersons();
+    void fetchClubs();
   }, []);
 
   // Form handlers
@@ -93,7 +136,12 @@ const PersonsUnified: React.FC = () => {
       var_fax: '',
       var_adresse: '',
       var_plz: '',
-      var_ort: ''
+      var_ort: '',
+      int_vereineid: '',
+      var_gymnet_id: '',
+      dat_geburtstag: '',
+      var_geschlecht: '',
+      var_land: ''
     });
     setEditingPerson(null);
   };
@@ -112,7 +160,12 @@ const PersonsUnified: React.FC = () => {
       var_fax: person.var_fax || '',
       var_adresse: person.var_adresse || '',
       var_plz: person.var_plz || '',
-      var_ort: person.var_ort || ''
+      var_ort: person.var_ort || '',
+      int_vereineid: person.int_vereineid?.toString() || '',
+      var_gymnet_id: person.var_gymnet_id || '',
+      dat_geburtstag: person.dat_geburtstag?.slice(0, 10) || '',
+      var_geschlecht: person.var_geschlecht || '',
+      var_land: person.var_land || ''
     });
     setEditingPerson(person);
     setIsModalOpen(true);
@@ -120,6 +173,7 @@ const PersonsUnified: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (clubsStatus !== 'ready') return;
     
     try {
       const url = editingPerson 
@@ -133,10 +187,17 @@ const PersonsUnified: React.FC = () => {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(formData)
+        body: JSON.stringify({
+          ...formData, int_vereineid: formData.int_vereineid ? Number(formData.int_vereineid) : null,
+          dat_geburtstag: formData.dat_geburtstag || null,
+        })
       });
 
       if (!response.ok) {
+        if (response.status === 409) {
+          alert(t('persons.gymnetId.conflict'));
+          return;
+        }
         const errorText = await response.text();
         throw new Error(`Failed to save person: ${response.status} ${errorText}`);
       }
@@ -161,6 +222,10 @@ const PersonsUnified: React.FC = () => {
       });
       
       if (!response.ok) {
+        if (response.status === 409) {
+          alert(t('persons.messages.assignedToEvent'));
+          return;
+        }
         throw new Error('Failed to delete person');
       }
       
@@ -236,6 +301,7 @@ const PersonsUnified: React.FC = () => {
   const renderTableHeaders = () => (
     <tr>
       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('persons.table.name')}</th>
+      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('persons.club.label')}</th>
       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('persons.table.contact')}</th>
       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('persons.table.city')}</th>
       <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">{t('common.actions')}</th>
@@ -255,6 +321,7 @@ const PersonsUnified: React.FC = () => {
           </div>
         </div>
       </td>
+      <td className="px-6 py-4 whitespace-nowrap">{person.verein_name || '—'}</td>
       <td className="px-6 py-4 whitespace-nowrap">
         <div className="space-y-1">
           {person.var_email && (
@@ -316,6 +383,7 @@ const PersonsUnified: React.FC = () => {
           </h3>
           <div className="space-y-2">
             <div className="text-sm text-gray-500">ID: {person.int_personenid}</div>
+            {person.verein_name && <div className="text-sm text-gray-600">{t('persons.club.label')}: {person.verein_name}</div>}
             
             {person.var_email && (
               <div className="flex items-center text-sm text-gray-600">
@@ -404,6 +472,9 @@ const PersonsUnified: React.FC = () => {
         formData={formData}
         setFormData={setFormData}
         onSubmit={handleSubmit}
+        clubs={clubs}
+        clubsStatus={clubsStatus}
+        onRetryClubs={() => void fetchClubs()}
       />
 
       <UnifiedConfirmModal

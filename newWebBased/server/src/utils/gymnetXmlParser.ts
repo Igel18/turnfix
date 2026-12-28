@@ -19,8 +19,11 @@ import { parseString } from 'xml2js';
 
 export interface TeamData {
   clubName: string;
+  clubId?: string;
+  clubCode?: string;
+  _resolvedClubId?: number;
   competitionNumber: string | null;
-  participants: { firstName: string; lastName: string; birthDate?: string }[];
+  participants: { id?: string; firstName: string; lastName: string; birthDate?: string; _resolvedParticipantId?: number }[];
 }
 
 export interface ExtractedData {
@@ -156,8 +159,11 @@ function extractTeamFromMannschaft(
   if (participants.length > 1) {
     const teamEntry: TeamData = {
       clubName: teamClubName,
+      clubId: team.verID || undefined,
+      clubCode: team.verDTBKennung || undefined,
       competitionNumber: competitionCtx?.waNr || null,
       participants: participants.map((p: any) => ({
+        id: p.perID || undefined,
         firstName: p.perVorname?.trim() || '',
         lastName: p.perName?.trim() || '',
         birthDate: p.perGeburt || undefined
@@ -195,6 +201,10 @@ function extractClubs(data: any, currentPath: string, clubs: any[]): void {
           club.code = item[key];
         }
       });
+      if (item.verKurzname) club.name = item.verKurzname;
+      if (item.verID) club.id = item.verID;
+      else if (item.etID) delete club.id;
+      if (item.verDTBKennung) club.code = item.verDTBKennung;
       if (Object.keys(club).length > 0) {
         club._source = Array.isArray(data) ? `${currentPath}[${index}]` : currentPath;
         clubs.push(club);
@@ -313,6 +323,8 @@ function extractParticipantFields(item: any): any {
     else if (key === 'perGeburt') participant.birthDate = item[key];
     else if (key === 'perGeschlecht') participant.gender = item[key];
     else if (key === 'perID') participant.id = item[key];
+    else if (key === 'clubId') participant.clubId = item[key];
+    else if (key === 'clubCode') participant.clubCode = item[key];
     // Generic fallback
     else if (key.toLowerCase().includes('firstname') || key.toLowerCase().includes('vorname')) {
       if (!participant.firstName) participant.firstName = item[key];
@@ -321,8 +333,7 @@ function extractParticipantFields(item: any): any {
       !key.toLowerCase().includes('vorname') && !key.toLowerCase().includes('firstname')) {
       if (!participant.lastName) participant.lastName = item[key];
     }
-    if (key.toLowerCase().includes('id') || key.toLowerCase().includes('tnid') ||
-      key.toLowerCase().includes('perid')) {
+    if (['id', 'personid', 'participantid'].includes(key.toLowerCase())) {
       if (!participant.id) participant.id = item[key];
     }
     if (key.toLowerCase().includes('birth') || key.toLowerCase().includes('geburt') ||
@@ -333,9 +344,9 @@ function extractParticipantFields(item: any): any {
       key.toLowerCase().includes('geschlecht')) {
       if (!participant.gender) participant.gender = item[key];
     }
-    if (key.toLowerCase().includes('club') || key.toLowerCase().includes('verein') ||
+    if (key !== 'clubId' && key !== 'clubCode' && (key.toLowerCase().includes('club') || key.toLowerCase().includes('verein') ||
       key.toLowerCase().includes('team') || key.toLowerCase().includes('organization') ||
-      key.toLowerCase().includes('organisation')) {
+      key.toLowerCase().includes('organisation'))) {
       participant.club = item[key];
     }
     if (key.toLowerCase().includes('wanr') || key.toLowerCase().includes('wageschlechtnr') ||
@@ -435,6 +446,8 @@ function processMannschaftParticipants(
   const pList = Array.isArray(teilnehmerData.TN) ? teilnehmerData.TN : [teilnehmerData.TN];
   pList.forEach((participant: any) => {
     if (teamClubName && !participant.club) participant.club = teamClubName;
+    if (team.verID) participant.clubId = team.verID;
+    if (team.verDTBKennung) participant.clubCode = team.verDTBKennung;
     if (competitionCtx) {
       participant.competitionNumber = competitionCtx.waNr;
       participant.competitionID = competitionCtx.waID;
