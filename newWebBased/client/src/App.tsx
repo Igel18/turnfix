@@ -35,6 +35,7 @@ import { ParticipantStatusManagement } from '@/pages/ParticipantStatusManagement
 import CompetitionStatusManagement from '@/pages/CompetitionStatusManagement'
 import EventParticipants from '@/pages/EventParticipants'
 import EventStaff from '@/pages/EventStaff'
+import StaffTaskTypes from '@/pages/StaffTaskTypes'
 import JudgeAssignments from '@/pages/JudgeAssignments'
 import CertificateLayouts from '@/pages/CertificateLayouts'
 import StatusUnified from '@/pages/StatusUnified'
@@ -117,6 +118,7 @@ function App() {
             <Route path="/locations" element={<LocationsUnified />} />
             <Route path="/locations-debug" element={<LocationsDebug />} />
             <Route path="/persons" element={<PersonsUnified />} />
+            <Route path="/staff-task-types" element={<StaffTaskTypes />} />
             <Route path="/certificate-layouts" element={<CertificateLayouts />} />
             <Route path="/label-settings" element={<Navigate to="/label-formats" replace />} />
             <Route path="/label-formats" element={<LabelSettings key="template" kind="template" />} />

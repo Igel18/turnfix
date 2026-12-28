@@ -71,6 +71,7 @@ function setup(conflict = false) {
 describe('judge assignments page', () => {
   it('adds an assignment from the standard page action', async () => {
     const fetchMock = setup();
+    expect(screen.queryByRole('link', { name: 'judgeAssignments.manageStaff' })).not.toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'judgeAssignments.addAssignment' }));
     const dialog = screen.getByRole('dialog', { name: 'judgeAssignments.addAssignment' });
     expect(within(dialog).getByRole('button', { name: 'common.save' })).toBeDisabled();

@@ -134,17 +134,20 @@ export default function LabelSettings({ kind }: { kind: 'template' | 'design' })
         {t('labelSettings.noFormatForDesign')}{' '}
         <Link className="text-blue-700 underline" to="/label-formats">{t('labelSettings.formatsTitle')}</Link>
       </p>}
-      {loading ? <p>{t('common.loading')}</p> : loaded && <section className="rounded-lg border bg-white p-6 shadow">
-          {!entries.length ? <p>{t('labelSettings.empty')}</p> :
-            <table className="w-full text-left text-sm">
-              <thead><tr><th className="p-2">{t('labelSettings.name')}</th><th className="p-2">{t('labelSettings.default')}</th><th className="p-2">{t('labelSettings.actions')}</th></tr></thead>
-              <tbody>{entries.map(item => <tr key={item.id} className="border-t">
-                <td className="p-2">{item.name}</td>
-                <td className="p-2"><label><input type="radio" aria-label={t('labelSettings.setDefaultFor', { name: item.name })} name={`default-${kind}`} checked={item.id === defaultId} disabled={busy}
+      {loading ? <p>{t('common.loading')}</p> : loaded && <section className="overflow-x-auto rounded-lg border bg-white shadow-sm">
+          {!entries.length ? <p className="p-6">{t('labelSettings.empty')}</p> :
+            <table className="min-w-full divide-y divide-gray-300">
+              <thead className="bg-gray-50"><tr>{['name', 'default', 'actions'].map(key =>
+                <th key={key} scope="col" className={`px-6 py-3 text-xs font-medium uppercase tracking-wider text-gray-500 ${key === 'actions' ? 'text-right' : 'text-left'}`}>
+                  {t(`labelSettings.${key}`)}
+                </th>)}</tr></thead>
+              <tbody className="divide-y divide-gray-200 bg-white">{entries.map(item => <tr key={item.id} className="hover:bg-gray-50">
+                <td className="px-6 py-4 text-sm text-gray-900">{item.name}</td>
+                <td className="px-6 py-4 text-sm text-gray-500"><label><input type="radio" aria-label={t('labelSettings.setDefaultFor', { name: item.name })} name={`default-${kind}`} checked={item.id === defaultId} disabled={busy}
                   onChange={() => void setDefault(kind, item.id)} /> {t('labelSettings.default')}</label></td>
-                <td className="p-2">{!busy && <UnifiedActionButtons
+                <td className="px-6 py-4 text-sm"><div className="flex justify-end">{!busy && <UnifiedActionButtons
                   editTitle={t('common.edit')} deleteTitle={t('common.delete')}
-                  onEdit={() => openDialog({ kind, id: item.id })} onDelete={() => setPendingDelete({ kind, id: item.id })} />}</td>
+                  onEdit={() => openDialog({ kind, id: item.id })} onDelete={() => setPendingDelete({ kind, id: item.id })} />}</div></td>
               </tr>)}</tbody>
             </table>}
         </section>}

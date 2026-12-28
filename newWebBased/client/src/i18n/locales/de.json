@@ -97,6 +97,7 @@
       },
       "labelFormats": { "title": "Etikettenformate", "description": "Etikettenformate und Druckerkorrekturen verwalten" },
       "labelDesigns": { "title": "Etikettendesigns", "description": "Etikettendesigns und deren Felder verwalten" },
+      "staffTaskTypes": { "title": "Aufgabentypen", "description": "Aufgabentypen und Statistikkategorien verwalten" },
       "regions": {
         "title": "Gebiete verwalten",
         "description": "Turngebiete und Bezirke verwalten"
@@ -1731,6 +1732,13 @@
     }
   },
   "eventStaff": {
+    "taskTypesTitle": "Aufgabentypen",
+    "taskTypesDescription": "Aufgabentypen für Veranstaltungsmitarbeiter und ihre Statistikkategorien verwalten",
+    "addTaskType": "Aufgabentyp hinzufügen",
+    "editTaskType": "Aufgabentyp bearbeiten",
+    "noTaskTypes": "Keine Aufgabentypen gefunden.",
+    "taskTypeLoadError": "Die Aufgabentypen konnten nicht geladen werden.",
+    "taskTypeDuplicate": "Diese Aufgabennummer und Bezeichnung existieren bereits.",
     "taskTypes": "Aufgabentypen verwalten",
     "search": "Mitarbeiter, Verein oder Aufgabe suchen",
     "searchTypes": "Aufgabentyp suchen",
@@ -1745,7 +1753,7 @@
     "statisticsError": "Die Statistik konnte nicht geladen werden.",
     "unclassified": "Nicht zugeordnet",
     "resolveTasks": "Aufgaben zuordnen",
-    "resolveTasksHelp": "Für diese Aufgaben ist die Zuordnung nicht eindeutig. Bitte einen Aufgabentyp auswählen. Fehlende Typen können vor dem erneuten Import in der Aufgabentypenverwaltung angelegt werden.",
+    "resolveTasksHelp": "Für diese Aufgaben ist die Zuordnung nicht eindeutig. Bitte einen Aufgabentyp auswählen. Fehlende Typen können vor dem erneuten Import unter Datenverwaltung → Personen und Organisationen → Aufgabentypen angelegt werden.",
     "continueImport": "Import fortsetzen",
     "selectTaskType": "Aufgabentyp auswählen",
     "categories": {

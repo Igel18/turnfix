@@ -37,6 +37,8 @@ describe('event staff page', () => {
     vi.stubGlobal('fetch', fetchMock);
     render(<MemoryRouter><EventStaff /></MemoryRouter>);
     expect(await screen.findByText('Club A')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'eventStaff.title (1)' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'eventStaff.taskTypes' })).not.toBeInTheDocument();
     expect(screen.getByText('Judge (eventStaff.importedTask)')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'eventStaff.edit' }));
     expect(screen.getByRole('dialog', { name: 'eventStaff.edit' })).toBeInTheDocument();
