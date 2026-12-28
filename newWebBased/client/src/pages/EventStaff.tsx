@@ -7,7 +7,7 @@ import { EventManagementTemplate, UnifiedActionButtons } from '@/components/temp
 import UnifiedModal, { UnifiedConfirmModal } from '@/components/UnifiedModal';
 import { StaffTaskMappingError, uploadGymnetStaff, type StaffTaskMapping, type UnresolvedStaffTask } from '@/utils/gymnetStaffImport';
 import { invalidateCache } from '@/utils/api';
-import StaffTaskTypesModal, { type StaffTaskType } from './StaffTaskTypesModal';
+import type { StaffTaskType } from './StaffTaskTypes';
 
 interface Person {
   int_personenid: number;
@@ -51,7 +51,6 @@ export default function EventStaff() {
   const [editTask, setEditTask] = useState('');
   const [manualTypeIds, setManualTypeIds] = useState<number[]>([]);
   const [importedTypes, setImportedTypes] = useState<Record<number, number>>({});
-  const [showTypes, setShowTypes] = useState(false);
   const [mappingFile, setMappingFile] = useState<File | null>(null);
   const [unresolved, setUnresolved] = useState<UnresolvedStaffTask[]>([]);
   const [mappingIds, setMappingIds] = useState<Record<number, number>>({});
@@ -176,9 +175,7 @@ export default function EventStaff() {
     showAddButton={!!eventId && !loading && !busy && !error}
     addButtonText={t('eventStaff.add')} onAdd={() => { setEditing(null); setPersonId(''); setTask(''); setManualTypeIds([]); setFormOpen(true); }}
     showImportButton={!!eventId && !loading && !busy} importLabel={t('eventStaff.import')}
-    onImport={() => fileInput.current?.click()}
-    customBelowActions={<button type="button" disabled={busy || loading || !eventId} onClick={() => setShowTypes(true)}
-      className="rounded-md border px-4 py-2 text-sm disabled:opacity-50">{t('eventStaff.taskTypes')}</button>}>
+    onImport={() => fileInput.current?.click()}>
     <div className="space-y-4 p-6">
       {!eventId && <p role="alert">{t('eventStaff.selectEvent')}</p>}
       {error && !formOpen && <p role="alert" className="text-red-700">{error} <button type="button" className="underline" onClick={() => setVersion(value => value + 1)}>{t('eventStaff.reload')}</button></p>}
@@ -191,10 +188,12 @@ export default function EventStaff() {
             if (file) void handleUpload(file);
             event.target.value = '';
           }} />
-        {loading ? <p>{t('eventStaff.loading')}</p> : <div className="overflow-x-auto">
+        {loading ? <p>{t('eventStaff.loading')}</p> : <div>
+          <h3 className="mb-4 text-lg font-semibold text-gray-900">{t('eventStaff.title')} ({filteredStaff.length})</h3>
+          <div className="overflow-x-auto rounded-lg border bg-white">
           <table className="min-w-full divide-y divide-gray-200 text-left text-sm">
             <thead className="bg-gray-50"><tr>{['person', 'club', 'tasks', 'actions'].map(key =>
-              <th key={key} className="px-6 py-3 text-xs font-medium uppercase tracking-wider text-gray-500">{t(`eventStaff.${key}`)}</th>)}</tr></thead>
+              <th key={key} scope="col" className={`px-6 py-3 text-xs font-medium uppercase tracking-wider text-gray-500 ${key === 'actions' ? 'text-right' : 'text-left'}`}>{t(`eventStaff.${key}`)}</th>)}</tr></thead>
             <tbody className="divide-y divide-gray-200 bg-white">{filteredStaff.map(item => <tr key={item.int_veranstaltungen_mitarbeiterid} className="hover:bg-gray-50">
               <td className="px-6 py-4">{item.tfx_personen.var_nachname}, {item.tfx_personen.var_vorname}</td>
               <td className="px-6 py-4">{item.tfx_personen.tfx_verein?.var_name || '—'}</td>
@@ -207,7 +206,7 @@ export default function EventStaff() {
                   {entry.txt_lizenzen && <div>{t('eventStaff.licences')}: {entry.txt_lizenzen}</div>}
                 </div>)}
               </td>
-              <td className="px-6 py-4">
+              <td className="px-6 py-4"><div className="flex justify-end">
                 {!busy && <UnifiedActionButtons editTitle={t('eventStaff.edit')} deleteTitle={t('eventStaff.remove')}
                   onEdit={() => {
                     setError(''); setEditing(item.int_veranstaltungen_mitarbeiterid); setEditTask(item.var_aufgabe || '');
@@ -216,12 +215,13 @@ export default function EventStaff() {
                       entry.int_aufgabentypid === null ? [] : [[entry.int_veranstaltungen_mitarbeiter_aufgabenid, entry.int_aufgabentypid]])));
                     setFormOpen(true);
                   }}
-                  onDelete={() => setPendingDelete(item.int_veranstaltungen_mitarbeiterid)} />}
+                  onDelete={() => setPendingDelete(item.int_veranstaltungen_mitarbeiterid)} />}</div>
               </td>
             </tr>)}</tbody>
           </table>
-          {!staff.length && <p className="py-4">{t('eventStaff.empty')}</p>}
-          {!!staff.length && !filteredStaff.length && <p className="py-4">{t('eventStaff.noSearchResults')}</p>}
+          {!staff.length && <p className="py-12 text-center text-gray-500">{t('eventStaff.empty')}</p>}
+          {!!staff.length && !filteredStaff.length && <p className="py-12 text-center text-gray-500">{t('eventStaff.noSearchResults')}</p>}
+          </div>
         </div>}
       </>}
     </div>
@@ -271,8 +271,6 @@ export default function EventStaff() {
         </select>
       </label>)}
     </UnifiedModal>
-    <StaffTaskTypesModal isOpen={showTypes} onClose={() => setShowTypes(false)} types={types}
-      onChanged={() => { invalidateCache('/statistics'); setVersion(value => value + 1); }} />
     <UnifiedModal isOpen={mappingFile !== null} onClose={() => { if (!busy) { setMappingFile(null); setUnresolved([]); } }}
       closeDisabled={busy} title={t('eventStaff.resolveTasks')} saveLabel={t('eventStaff.continueImport')}
       saveDisabled={busy || unresolved.some((_, index) => !mappingIds[index])}

@@ -97,6 +97,7 @@
       },
       "labelFormats": { "title": "Label formats", "description": "Manage label formats and printer corrections" },
       "labelDesigns": { "title": "Label designs", "description": "Manage label designs and their fields" },
+      "staffTaskTypes": { "title": "Staff task types", "description": "Manage task types and statistics categories" },
       "regions": {
         "title": "Manage Regions",
         "description": "Manage gymnastics regions and districts"
@@ -1731,6 +1732,13 @@
     }
   },
   "eventStaff": {
+    "taskTypesTitle": "Staff task types",
+    "taskTypesDescription": "Manage event staff task types and their statistics categories",
+    "addTaskType": "Add task type",
+    "editTaskType": "Edit task type",
+    "noTaskTypes": "No task types found.",
+    "taskTypeLoadError": "Could not load task types.",
+    "taskTypeDuplicate": "This task number and name already exist.",
     "taskTypes": "Manage task types",
     "search": "Search staff, club or task",
     "searchTypes": "Search task types",
@@ -1745,7 +1753,7 @@
     "statisticsError": "Could not load statistics.",
     "unclassified": "Unclassified",
     "resolveTasks": "Assign task types",
-    "resolveTasksHelp": "These tasks cannot be assigned unambiguously. Select a task type. Missing types can be created in task type management before retrying the import.",
+    "resolveTasksHelp": "These tasks cannot be assigned unambiguously. Select a task type. Missing types can be created under Database Management → People and Organizations → Staff task types before retrying the import.",
     "continueImport": "Continue import",
     "selectTaskType": "Select task type",
     "categories": {

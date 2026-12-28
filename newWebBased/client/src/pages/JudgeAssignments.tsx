@@ -171,7 +171,6 @@ export default function JudgeAssignments() {
               {data.rounds.map(value => <option key={value} value={value}>{value}</option>)}
             </select>
           </label>
-          <Link className="text-sm underline" to={`/event-staff?eventId=${eventId}`}>{t('judgeAssignments.manageStaff')}</Link>
         </div>
         {unassigned.length > 0 && <div role="status" className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
           {t('judgeAssignments.unassignedCompetitions')} {unassigned.map(item =>

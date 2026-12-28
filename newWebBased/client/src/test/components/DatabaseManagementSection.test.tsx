@@ -19,6 +19,7 @@ describe('database management groups', () => {
     fireEvent.click(within(disciplines).getByText('managementCenter.databaseManagement.groups.disciplines.title'))
     fireEvent.click(within(resources).getByText('managementCenter.databaseManagement.groups.resources.title'))
     expect(within(people).getByRole('link', { name: /managementCenter.databaseManagement.clubs.title/ })).toHaveAttribute('href', '/clubs')
+    expect(within(people).getByRole('link', { name: /managementCenter.databaseManagement.staffTaskTypes.title/ })).toHaveAttribute('href', '/staff-task-types')
     expect(within(disciplines).getByRole('link', { name: /managementCenter.databaseManagement.disciplines.title/ })).toHaveAttribute('href', '/disciplines')
     expect(within(resources).getByRole('link', { name: /managementCenter.databaseManagement.labelFormats.title/ })).toHaveAttribute('href', '/label-formats')
     expect(within(resources).getByRole('link', { name: /managementCenter.databaseManagement.labelDesigns.title/ })).toHaveAttribute('href', '/label-designs')

@@ -54,6 +54,7 @@ describe('label settings', () => {
   it('shows only formats with the standard add action and persists a changed default', async () => {
     render(<MemoryRouter><LabelSettings kind="template" /></MemoryRouter>)
     const first = await screen.findByRole('radio', { name: 'labelSettings.setDefaultFor:A' })
+    expect(screen.getByRole('columnheader', { name: 'labelSettings.name' }).parentElement?.parentElement).toHaveClass('bg-gray-50')
     expect(apiGet).not.toHaveBeenCalledWith('/configuration/label-designs')
     expect(first).toBeChecked()
     fireEvent.click(screen.getByTestId('action-add'))

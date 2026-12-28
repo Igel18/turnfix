@@ -92,6 +92,7 @@ export const getDatabaseManagementActions = (statistics: Statistics): DbActionIt
   { name: 'Manage Disciplines', description: 'Configure gymnastics disciplines and apparatus', href: '/disciplines', icon: CogIcon, color: 'bg-amber-500', count: statistics.totalDisciplines, countLabel: 'Disciplines' },
   { name: 'Manage Locations', description: 'Manage competition venues and locations', href: '/locations', icon: MapIcon, color: 'bg-red-500', count: statistics.totalLocations, countLabel: 'Locations' },
   { name: 'Manage Persons', description: 'Manage contact persons and individuals', href: '/persons', icon: UserIcon, color: 'bg-orange-500', count: statistics.totalPersons, countLabel: 'Persons' },
+  { name: 'Staff Task Types', description: 'Manage staff task types and statistics categories', href: '/staff-task-types', icon: ClipboardDocumentListIcon, color: 'bg-orange-500' },
   { name: 'Manage Sports', description: 'Manage sport types and categories', href: '/sports', icon: BeakerIcon, color: 'bg-emerald-500', count: statistics.totalSports, countLabel: 'Sports' },
   { name: 'Manage Formulas', description: 'Manage calculation formulas and scoring methods', href: '/formulas', icon: CalculatorIcon, color: 'bg-cyan-500', count: statistics.totalFormulas, countLabel: 'Formulas' },
   { name: 'Manage Discipline Groups', description: 'Manage discipline groups and categories', href: '/discipline-groups', icon: TagIcon, color: 'bg-slate-500', count: statistics.totalDisciplineGroups, countLabel: 'Groups' },

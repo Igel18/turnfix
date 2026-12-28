@@ -185,7 +185,8 @@ If a staff import from the event wizard fails, the event remains created and the
 file can be imported again from the event staff page.
 
 Staff can have multiple manually selected task types as well as imported tasks.
-Task types and their statistical categories can be maintained on the staff page.
+Task types and their statistical categories can be maintained under Staff Task
+Types in database management.
 The migration provides a GymNet-derived starting catalogue; its categories are
 heuristic suggestions and should be reviewed. When a number has multiple types
 or no matching type, import requires an explicit selection. Confirmed mappings
