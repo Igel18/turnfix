@@ -15,7 +15,6 @@ process.env.TEST_DATABASE_URL = testDatabaseUrl.toString();
 
 /** @type {import('jest').Config} */
 module.exports = {
-  preset: 'ts-jest',
   testEnvironment: 'node',
   globals: {
     __TURNFIX_TEST_DATABASE_URL: testDatabaseUrl.toString(),
@@ -26,7 +25,14 @@ module.exports = {
     '**/*.(test|spec).+(ts|tsx|js)'
   ],
   transform: {
-    '^.+\\.(ts|tsx)$': 'ts-jest',
+    '^.+\\.(ts|tsx)$': ['@swc/jest', {
+      jsc: {
+        parser: { syntax: 'typescript', tsx: false, decorators: true },
+        transform: { legacyDecorator: true, decoratorMetadata: true },
+        target: 'es2020',
+      },
+      module: { type: 'commonjs' },
+    }],
   },
   collectCoverageFrom: [
     'src/**/*.{ts,tsx}',

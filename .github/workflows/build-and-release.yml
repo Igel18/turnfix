@@ -25,7 +25,7 @@ on:
 jobs:
   # Test and Build Job
   build-and-test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     
     services:
       postgres:
@@ -37,14 +37,14 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -U turnfix -d turnfix_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
 
     strategy:
       matrix:
-        node-version: [20.x, 22.x]
+        node-version: [22.x, 24.x]
 
     steps:
     - name: Checkout code
@@ -92,6 +92,14 @@ jobs:
         # Debug
         DEBUG=false
         EOF
+        cat > .env.test << EOF
+        DATABASE_URL="postgresql://turnfix:turnfix_test@localhost:5432/turnfix_test"
+        TEST_DATABASE_URL="postgresql://turnfix:turnfix_test@localhost:5432/turnfix_test"
+        DATABASE_USER=turnfix
+        DATABASE_PASSWORD=turnfix_test
+        DATABASE_HOST=localhost
+        DATABASE_PORT=5432
+        EOF
 
     - name: Install dependencies
       run: |
@@ -101,6 +109,14 @@ jobs:
         cd ../server && npm ci
         cd ../client && npm ci
         cd ../jury-portal && npm ci
+
+    - name: Install PostgreSQL 15 client
+      run: |
+        curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo gpg --dearmor -o /usr/share/keyrings/postgresql-ci.gpg
+        echo "deb [signed-by=/usr/share/keyrings/postgresql-ci.gpg] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" | sudo tee /etc/apt/sources.list.d/postgresql-ci.list > /dev/null
+        sudo apt-get update
+        sudo apt-get install -y postgresql-client-15
+        echo "/usr/lib/postgresql/15/bin" >> "$GITHUB_PATH"
 
     - name: Generate Prisma client
       run: |
@@ -116,17 +132,17 @@ jobs:
     - name: Seed test database
       run: |
         cd newWebBased/server
-        npm run db:seed || echo "Seeding failed, continuing..."
+        npm run db:seed
 
     - name: Run server tests
       run: |
         cd newWebBased/server
-        npm run test || echo "Server tests failed, continuing..."
+        npm run test
 
     - name: Run server test coverage
       run: |
         cd newWebBased/server
-        npm run test:coverage || echo "Server coverage failed, continuing..."
+        npm run test:coverage
 
     - name: Type check client
       run: |
@@ -136,12 +152,12 @@ jobs:
     - name: Lint client
       run: |
         cd newWebBased/client
-        npm run lint || echo "Linting failed, continuing..."
+        npm run lint
 
     - name: Run client tests
       run: |
         cd newWebBased/client
-        npm run test:run || echo "Client tests failed, continuing..."
+        npm run test:run
 
     - name: Build server
       run: |
@@ -184,7 +200,7 @@ jobs:
         cp documentation/newWebbased/getting-started/quickstart.md artifacts/GETTING_STARTED.md
 
     - name: Upload build artifacts
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: turnfix-web-build-${{ matrix.node-version }}
         path: artifacts/
@@ -200,10 +216,10 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v7
 
-    - name: Use Node.js 20.x
+    - name: Use Node.js 22.x
       uses: actions/setup-node@v7
       with:
-        node-version: 20.x
+        node-version: 22.x
         cache: 'npm'
         cache-dependency-path: |
           newWebBased/package-lock.json
@@ -288,7 +304,11 @@ jobs:
             $nodeVersion = node --version
             Write-Host "Node.js version: $nodeVersion" -ForegroundColor Yellow
         } catch {
-            Write-Error "Node.js is not installed. Please install Node.js 18.x or higher."
+            Write-Error "Node.js is not installed. Please install Node.js 22.12 or higher."
+            exit 1
+        }
+        if ([version]($nodeVersion.TrimStart('v')) -lt [version]'22.12.0') {
+            Write-Error "Node.js 22.12 or higher is required."
             exit 1
         }
         
@@ -347,7 +367,7 @@ jobs:
         Compress-Archive -Path "setup-package/*" -DestinationPath "turnfix-web-setup-windows.zip"
 
     - name: Upload Windows package
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: turnfix-web-windows-setup
         path: turnfix-web-setup-windows.zip
@@ -376,7 +396,7 @@ jobs:
     - name: Download build artifacts
       uses: actions/download-artifact@v8
       with:
-        name: turnfix-web-build-20.x
+        name: turnfix-web-build-22.x
         path: ./artifacts
 
     - name: Download Windows setup
@@ -487,14 +507,14 @@ jobs:
   #   - name: Download build artifacts
   #     uses: actions/download-artifact@v8
   #     with:
-  #       name: turnfix-web-build-20.x
+  #       name: turnfix-web-build-22.x
   #       path: ./artifacts
 
   #   - name: Create Dockerfile
   #     run: |
   #       cat > Dockerfile << 'EOF'
   #       # Multi-stage build for TurnFix Web
-  #       FROM node:20-alpine AS base
+  #       FROM node:22-alpine AS base
   #       
   #       # Install dependencies only when needed
   #       FROM base AS deps

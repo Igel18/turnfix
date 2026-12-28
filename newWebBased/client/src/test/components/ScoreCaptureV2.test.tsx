@@ -555,9 +555,8 @@ describe('ScoringPanel', () => {
     );
 
     // LinkedFormulaInput should receive initialValues mapped from fieldScores
-    expect(vi.mocked(MockLinkedFormulaInput)).toHaveBeenCalledWith(
+    expect(vi.mocked(MockLinkedFormulaInput).mock.lastCall?.[0]).toEqual(
       expect.objectContaining({ initialValues: { A: 8.5, B: 1.5 } }),
-      expect.anything(),
     );
   });
 
@@ -589,9 +588,8 @@ describe('ScoringPanel', () => {
 
     // When fieldScores is empty the component passes an empty object ({}),
     // which LinkedFormulaInput treats as "no pre-fill".
-      expect(vi.mocked(MockLinkedFormulaInput)).toHaveBeenCalledWith(
+    expect(vi.mocked(MockLinkedFormulaInput).mock.lastCall?.[0]).toEqual(
       expect.objectContaining({ initialValues: {} }),
-      expect.anything(),
     );
   });
 

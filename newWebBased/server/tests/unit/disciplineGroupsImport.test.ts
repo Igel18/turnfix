@@ -31,7 +31,8 @@ jest.mock('../../src/utils/debug', () => ({
 }));
 
 // Import AFTER mocks are set up
-import { importDisciplineGroups, DisciplineGroupsStats } from '../../src/utils/disciplineGroupsImport';
+import type { DisciplineGroupsStats } from '../../src/utils/disciplineGroupsImport';
+const { importDisciplineGroups } = require('../../src/utils/disciplineGroupsImport') as typeof import('../../src/utils/disciplineGroupsImport');
 
 /**
  * Helper: All disciplines that the standard groups reference.

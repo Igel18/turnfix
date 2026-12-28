@@ -6,6 +6,11 @@ import { TestUtils } from '../utils/testUtils';
 import resultsGymnetEventIdRoutes from '../../src/routes/resultsGymnetEventId';
 import * as gymnetStore from '../../src/utils/gymnetEventIdStore';
 
+jest.mock('../../src/utils/gymnetEventIdStore', () => ({
+  __esModule: true,
+  ...jest.requireActual('../../src/utils/gymnetEventIdStore'),
+}));
+
 const app = express();
 app.use(express.json());
 app.use('/api/results', resultsGymnetEventIdRoutes);

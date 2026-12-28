@@ -17,9 +17,15 @@ Kompletter Ablauf von Code-Änderung bis zum fertigen Installer.
 ## 1. Bauen
 
 ### Voraussetzungen
-- Node.js 18+ installiert
+- Node.js 22.12+, 24 oder ab 26 installiert (ungerade Versionen 23 und 25 werden von Vitest nicht unterstützt)
 - PostgreSQL läuft (für Server-Integration-Tests)
 - Dependencies installiert: `npm install` in `server/` und `client/`
+
+Der Server-Build verwendet TypeScript 7. Für `ts-node` wird bis zur
+Kompatibilität mit TypeScript 7 der Alias `typescript-legacy` verwendet;
+die npm-Skripte setzen ihn bereits. Direkte Aufrufe benötigen
+`npx ts-node --compiler typescript-legacy ...`. Jest transformiert Tests mit
+SWC; die Typprüfung erfolgt separat beim Server-Build.
 
 ### Kompilieren
 

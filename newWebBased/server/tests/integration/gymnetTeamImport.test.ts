@@ -27,6 +27,7 @@ describe('GymNet Team Import', () => {
 
   // Track created records for cleanup
   let createdEventId: number | null = null;
+  let additionalEventIds: number[] = [];
   let createdClubIds: number[] = [];
   let createdParticipantIds: number[] = [];
   let createdTeamIds: number[] = [];
@@ -41,6 +42,17 @@ describe('GymNet Team Import', () => {
   });
 
   afterEach(async () => {
+    const eventIds = [...additionalEventIds, ...(createdEventId === null ? [] : [createdEventId])];
+    if (eventIds.length > 0) {
+      const competitions = await prisma.tfx_wettkaempfe.findMany({
+        where: { int_veranstaltungenid: { in: eventIds } },
+      });
+      createdCompetitionIds = [...new Set([...createdCompetitionIds, ...competitions.map(c => c.int_wettkaempfeid)])];
+      const teams = await prisma.tfx_mannschaften.findMany({
+        where: { int_wettkaempfeid: { in: createdCompetitionIds } },
+      });
+      createdTeamIds = [...new Set([...createdTeamIds, ...teams.map(t => t.int_mannschaftenid)])];
+    }
     // Clean up in reverse FK order
     // 1. Delete team members (cascade from tfx_mannschaften)
     if (createdTeamIds.length > 0) {
@@ -74,10 +86,10 @@ describe('GymNet Team Import', () => {
     }
 
     // 4. Delete the event
-    if (createdEventId) {
-      await prisma.tfx_veranstaltungen.delete({
-        where: { int_veranstaltungenid: createdEventId }
-      }).catch(() => {});
+    if (eventIds.length > 0) {
+      await prisma.tfx_veranstaltungen.deleteMany({
+        where: { int_veranstaltungenid: { in: eventIds } }
+      });
     }
 
     // 5. Delete participants
@@ -95,9 +107,9 @@ describe('GymNet Team Import', () => {
     }
 
     // 7. Delete the event-tagged XML file gymnetImport.ts keeps on disk after a successful import
-    if (createdEventId) {
+    for (const eventId of eventIds) {
       const xmlDir = path.resolve(__dirname, '../../uploads/xml');
-      const prefix = `gymnet-event${createdEventId}-`;
+      const prefix = `gymnet-event${eventId}-`;
       if (fs.existsSync(xmlDir)) {
         for (const filename of fs.readdirSync(xmlDir)) {
           if (filename.startsWith(prefix)) {
@@ -109,6 +121,7 @@ describe('GymNet Team Import', () => {
 
     // Reset tracking
     createdEventId = null;
+    additionalEventIds = [];
     createdClubIds = [];
     createdParticipantIds = [];
     createdTeamIds = [];
@@ -615,14 +628,8 @@ describe('GymNet Team Import', () => {
 
       // Track those events for cleanup
       for (const r of [r1, r2]) {
-        if (r.body.createdEvent?.id && !createdEventId) {
-          createdEventId = r.body.createdEvent.id;
-        }
         if (r.body.createdEvent?.id) {
-          const comps = await prisma.tfx_wettkaempfe.findMany({
-            where: { int_veranstaltungenid: r.body.createdEvent.id }
-          });
-          createdCompetitionIds.push(...comps.map(c => c.int_wettkaempfeid));
+          additionalEventIds.push(r.body.createdEvent.id);
         }
       }
 

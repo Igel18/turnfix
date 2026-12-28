@@ -73,8 +73,8 @@ describe('event staff', () => {
     });
     await prisma.tfx_veranstaltungen_mitarbeiter.deleteMany({ where: { int_veranstaltungenid: { in: [eventId, otherEventId] } } });
     await prisma.tfx_mitarbeiter_aufgabentypen.deleteMany({ where: { var_wa_nr: { in: ['22', '98761', '98762'] } } });
-    await prisma.tfx_personen.deleteMany({ where: { int_vereineid: { in: [clubId, otherClubId] } } });
     await prisma.tfx_veranstaltungen.deleteMany({ where: { int_veranstaltungenid: { in: [eventId, otherEventId] } } });
+    await prisma.tfx_personen.deleteMany({ where: { int_vereineid: { in: [clubId, otherClubId] } } });
     await prisma.tfx_vereine_import_ids.deleteMany({ where: { int_vereineid: { in: [clubId, otherClubId] } } });
     await prisma.tfx_vereine.deleteMany({ where: { int_vereineid: { in: [clubId, otherClubId] } } });
     await prisma.tfx_gaue.delete({ where: { int_gaueid: regionId } });

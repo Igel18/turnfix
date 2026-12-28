@@ -44,7 +44,7 @@ describe('gymnetXmlExport', () => {
     expect(xml).toContain('<wedDisNr>270</wedDisNr>');
     expect(xml).toContain('<wtdWertung>12.345</wtdWertung>');
     expect(xml).toContain('<wtdPunkte>12.345</wtdPunkte>');
-    expect(xml).toContain('<etPunkte>12.345</etPunkte>');
+    expect(xml).toContain('<etPunkte>12.350</etPunkte>');
     expect(xml).toContain('<etPlatzierung>1</etPlatzierung>');
     expect(xml).toContain('<etErfasst>1</etErfasst>');
   });
@@ -230,6 +230,17 @@ describe('gymnetXmlExport', () => {
     ])]);
 
     expect(placements(xml)).toEqual({ 11: '1', 12: '1', 14: '3', 15: '3' });
+  });
+
+  it('uses the rounded ranking total for both GymNet points and ties', () => {
+    const xml = buildGymNetResultsXml([competitionWith([
+      participantWithScores(1, [12.341]),
+      participantWithScores(2, [12.344]),
+    ])]);
+    expect(placements(xml)).toEqual({ 1: '1', 2: '1' });
+    expect(xml.match(/<etPunkte>12\.340<\/etPunkte>/g)).toHaveLength(2);
+    expect(xml).toContain('<wtdWertung>12.341</wtdWertung>');
+    expect(xml).toContain('<wtdWertung>12.344</wtdWertung>');
   });
 
   it('applies the sort direction and the Streichwertung of the competition', () => {

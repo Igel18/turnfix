@@ -71,6 +71,24 @@ describe('label preferences', () => {
     expect(await prisma.tfx_etiketten_vorlagen.count()).toBe(0);
   });
 
+  it('creates settings safely for simultaneous updates', async () => {
+    const template = await prisma.tfx_etiketten_vorlagen.create({ data: { var_name: 'Concurrent', js_einstellungen: legacy } });
+    const responses = await Promise.all(Array.from({ length: 5 }, () =>
+      request(app).put('/configuration/label-preferences').send({ templateId: template.int_etiketten_vorlagenid }).expect(200)));
+    expect(responses.map(response => response.body.templateId)).toEqual(Array(5).fill(template.int_etiketten_vorlagenid));
+    expect(await prisma.tfx_etiketten_einstellungen.count()).toBe(1);
+  });
+
+  it('creates settings safely when a format and a design are deleted concurrently', async () => {
+    const template = await prisma.tfx_etiketten_vorlagen.create({ data: { var_name: 'Delete', js_einstellungen: legacy } });
+    const design = await prisma.tfx_etiketten_designs.create({ data: { var_name: 'Delete', js_layout: defaultLayout } });
+    await Promise.all([
+      request(app).delete(`/configuration/label-templates/${template.int_etiketten_vorlagenid}`).expect(200),
+      request(app).delete(`/configuration/label-designs/${design.int_etiketten_designsid}`).expect(200),
+    ]);
+    expect(await prisma.tfx_etiketten_einstellungen.count()).toBe(1);
+  });
+
   it('changes defaults and replaces a deleted default atomically', async () => {
     const initial = await request(app).get('/configuration/label-preferences').expect(200);
     const profile = await request(app).post('/configuration/label-templates').send({ name: 'Other', config: legacy }).expect(201);

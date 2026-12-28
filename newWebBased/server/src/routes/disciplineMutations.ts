@@ -6,7 +6,7 @@ import { authenticateToken, AuthRequest } from '../middleware/authBypass';
 const router = Router();
 
 // Validation schemas - Accept both client-friendly and database field names
-const createDisciplineSchema = z.object({
+const disciplineSchema = z.object({
   name: z.string().min(1).optional(),
   var_name: z.string().min(1).optional(),
   shortName: z.string().max(20).nullable().optional(),  // Increased from 5 to match test data
@@ -39,7 +39,9 @@ const createDisciplineSchema = z.object({
   int_formelid: z.number().nullable().optional(),
   shouldCalculate: z.boolean().default(true).optional(),
   bol_rechnen: z.boolean().default(true).optional()
-}).refine(
+});
+
+const createDisciplineSchema = disciplineSchema.refine(
   data => (data.name && data.name.length > 0) || (data.var_name && data.var_name.length > 0),
   {
     message: "Either 'name' or 'var_name' must be provided and non-empty",
@@ -47,7 +49,7 @@ const createDisciplineSchema = z.object({
   }
 );
 
-const updateDisciplineSchema = createDisciplineSchema.partial();
+const updateDisciplineSchema = disciplineSchema.partial();
 
 // Create new discipline
 router.post('/', authenticateToken, async (req: AuthRequest, res) => {

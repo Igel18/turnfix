@@ -4,15 +4,18 @@
   "description": "TurnFix Backend API",
   "author": "Dominik Prudlo",
   "license": "AGPL-3.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "main": "dist/index.js",
   "scripts": {
-    "dev": "nodemon src/index.ts",
+    "dev": "nodemon --exec \"ts-node --compiler typescript-legacy\" src/index.ts",
     "prebuild": "node scripts/generate-build-info.js",
     "build": "tsc",
     "postbuild": "node scripts/copy-shared.js",
     "build:all": "npm run build && cd ../client && npm run build",
     "start": "node dist/index.js",
-    "check-port": "ts-node src/scripts/check-port.ts",
+    "check-port": "ts-node --compiler typescript-legacy src/scripts/check-port.ts",
     "pm2:start": "pm2 start ecosystem.config.js",
     "pm2:start:prod": "npm run build:all && pm2 start ecosystem.config.js --env production",
     "pm2:stop": "pm2 stop turnfix-server",
@@ -28,16 +31,16 @@
     "pm2:all:restart": "pm2 restart all",
     "db:migrate": "prisma migrate dev",
     "db:generate": "prisma generate",
-    "db:seed": "ts-node prisma/seed.ts",
+    "db:seed": "ts-node --compiler typescript-legacy prisma/seed.ts",
     "db:reset": "prisma migrate reset",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
     "test:integration": "jest tests/integration",
     "test:unit": "jest tests/unit",
-    "test:setup-db": "ts-node tests/scripts/setup-test-db.ts",
-    "test:drop-db": "ts-node tests/scripts/drop-test-db.ts",
-    "test:seed": "ts-node tests/fixtures/seed-test-data.ts",
+    "test:setup-db": "ts-node --compiler typescript-legacy tests/scripts/setup-test-db.ts",
+    "test:drop-db": "ts-node --compiler typescript-legacy tests/scripts/drop-test-db.ts",
+    "test:seed": "ts-node --compiler typescript-legacy tests/fixtures/seed-test-data.ts",
     "test:no-teardown": "jest --globalTeardown=''"
   },
   "dependencies": {
@@ -53,7 +56,7 @@
     "express": "^4.18.2",
     "express-rate-limit": "^7.1.5",
     "form-data": "^4.0.7",
-    "helmet": "^7.1.0",
+    "helmet": "^9.0.0",
     "joi": "^17.12.0",
     "jsonwebtoken": "^9.0.2",
     "jspdf": "^3.0.2",
@@ -65,7 +68,7 @@
     "socket.io": "^4.7.4",
     "xlsx": "^0.18.5",
     "xml2js": "^0.6.2",
-    "zod": "^4.0.17"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
@@ -76,18 +79,20 @@
     "@types/jest": "^29.5.14",
     "@types/jsonwebtoken": "^9.0.5",
     "@types/morgan": "^1.9.9",
-    "@types/node": "^20.10.6",
+    "@types/node": "^22.20.8",
     "@types/pg": "^8.16.0",
     "@types/supertest": "^7.2.1",
+    "@swc/core": "^1.16.32",
+    "@swc/jest": "^0.2.39",
     "axios": "^1.11.0",
     "jest": "^29.7.0",
     "nodemon": "^3.0.2",
     "pg": "^8.18.0",
     "pm2": "^6.0.13",
     "supertest": "^7.3.1",
-    "ts-jest": "^29.4.1",
     "ts-node": "^10.9.2",
-    "typescript": "^5.3.3",
+    "typescript": "^7.1.2",
+    "typescript-legacy": "npm:typescript@^6.0.3",
     "vitest": "^4.0.18"
   }
 }

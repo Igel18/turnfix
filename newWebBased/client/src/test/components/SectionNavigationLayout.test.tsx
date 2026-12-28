@@ -36,7 +36,7 @@ describe('SectionNavigationLayout', () => {
 
     const navigation = screen.getAllByRole('navigation', { name: 'setup' })[0]
     const links = within(navigation).getAllByRole('link')
-    expect(links).toHaveLength(8)
+    expect(links).toHaveLength(eventSetupActions.length)
     expect(links.map(link => link.getAttribute('href'))).toEqual(
       eventSetupActions.map(action => `${action.href}?eventId=59`)
     )
