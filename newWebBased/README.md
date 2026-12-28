@@ -111,18 +111,20 @@ active database. Apply the Prisma migrations and generate the Prisma client
 before using profiles.
 
 In Database Management, open **Templates and other data → Manage labels** to
-create, update or delete profiles and edit the previous JSON defaults. The
-defaults are also available as "Previous defaults" in the print dialog and can
-be saved as a new profile; changing them does not overwrite existing profiles.
-Defaults remain in the server configuration file, while named profiles are
-stored in the active database.
-Choose a format first, then create or edit an independent label design below
-the format settings. Add and position participant fields or fixed text in the
+create, edit and delete printer profiles and designs, and select a default for
+each list. On first access for a database, the previous server configuration
+values are imported once as a profile, or an identical existing profile is
+reused. Existing profiles are not overwritten. If the previous values are
+invalid, correct the printing settings in the server configuration and retry.
+Choose a saved format first when creating or editing a label design. Add and
+position participant fields or fixed text in the
 single-label preview; field positions are relative to the label. Designs and
 their reference formats are stored in the database. The database migration
 creates a standard design matching the previous label output without changing
-existing printer profiles. If all designs are deleted, the standard design is
-recreated on the next access. Choose a design and a format in the print dialog;
+existing printer profiles. Deleting a default selects a remaining entry; if all
+designs are deleted, the standard design is recreated on the next access. If all
+profiles are deleted, create one before printing. The print dialog initially
+selects the database defaults, which can be changed for the current print job;
 when their sizes differ, check the resulting PDF carefully.
 Start row, start column and sorting are per print job and are not saved to the
 profile.

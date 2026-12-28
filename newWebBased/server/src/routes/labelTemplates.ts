@@ -93,7 +93,19 @@ router.delete('/label-templates/:id', authenticateToken, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id < 1 || id > 2147483647) return res.status(400).json({ error: 'Invalid template ID' });
   try {
-    const result = await prisma.tfx_etiketten_vorlagen.deleteMany({ where: { int_etiketten_vorlagenid: id } });
+    const result = await prisma.$transaction(async tx => {
+      const settings = await tx.tfx_etiketten_einstellungen.upsert({
+        where: { int_id: 1 }, create: { int_id: 1 }, update: { int_id: 1 },
+      });
+      const deleted = await tx.tfx_etiketten_vorlagen.deleteMany({ where: { int_etiketten_vorlagenid: id } });
+      if (deleted.count && settings.int_standard_vorlagenid === id) {
+        const replacement = await tx.tfx_etiketten_vorlagen.findFirst({ orderBy: { var_name: 'asc' } });
+        await tx.tfx_etiketten_einstellungen.update({
+          where: { int_id: 1 }, data: { int_standard_vorlagenid: replacement?.int_etiketten_vorlagenid ?? null },
+        });
+      }
+      return deleted;
+    });
     if (!result.count) return res.status(404).json({ error: 'Label template not found' });
     return res.json({ success: true });
   } catch (error) {

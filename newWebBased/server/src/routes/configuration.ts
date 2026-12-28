@@ -19,6 +19,7 @@ import seedingRouter from './configurationSeeding';
 import databaseRouter from './configurationDatabase';
 import labelTemplatesRouter, { labelLayoutSchema } from './labelTemplates';
 import labelDesignsRouter from './labelDesigns';
+import labelPreferencesRouter from './labelPreferences';
 import { authenticateToken } from '../middleware/authBypass';
 
 const router = express.Router();
@@ -33,6 +34,7 @@ router.use('/', seedingRouter);
 router.use('/', databaseRouter);
 router.use('/', labelTemplatesRouter);
 router.use('/', labelDesignsRouter);
+router.use('/', labelPreferencesRouter);
 
 // GET /api/configuration/connected-database - Which database is Prisma actually connected to?
 router.get('/connected-database', async (_req, res) => {

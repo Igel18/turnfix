@@ -26,6 +26,13 @@ model tfx_etiketten_designs {
   js_layout                Json
 }
 
+model tfx_etiketten_einstellungen {
+  int_id                     Int     @id
+  int_standard_vorlagenid    Int?
+  int_standard_designsid     Int?
+  bol_altwerte_uebernommen   Boolean @default(false)
+}
+
 model tfx_bereiche {
   int_bereicheid  Int               @id(map: "pkx_bereicheid") @default(autoincrement())
   var_name        String?           @db.VarChar(150)

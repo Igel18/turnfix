@@ -16,7 +16,13 @@ function validLayout(layout: LabelDesignLayout) {
     field.fontSize >= 4 && field.fontSize <= 40 && field.text.length <= 200)
 }
 
-export default function LabelDesignManager({ format }: { format: { width: number; height: number } }) {
+export default function LabelDesignManager({ format, initialDesignId, onSaved, onDirtyChange, onSavingChange }: {
+  format: { width: number; height: number }
+  initialDesignId?: number | null
+  onSaved?: () => void
+  onDirtyChange?: (dirty: boolean) => void
+  onSavingChange?: (saving: boolean) => void
+}) {
   const { t } = useTranslation()
   const [designs, setDesigns] = useState<LabelDesign[]>([])
   const [selectedId, setSelectedId] = useState<number | null>(null)
@@ -53,7 +59,16 @@ export default function LabelDesignManager({ format }: { format: { width: number
       const result: LabelDesign[] = await apiGet('/configuration/label-designs')
       if (!Array.isArray(result) || !result.length) throw new Error('No label designs available')
       setDesigns(result)
-      selectDesign(result[0])
+      if (initialDesignId === null) {
+        setSelectedId(null)
+        setName('')
+        setLayout({ format, mode: 'free', fields: [] })
+        setDirty(false)
+      } else {
+        const selected = initialDesignId === undefined ? result[0] : result.find(item => item.id === initialDesignId)
+        if (!selected) throw new Error('Label design not found')
+        selectDesign(selected)
+      }
     } catch (error) {
       console.error('Failed to load label designs:', error)
       setDesigns([])
@@ -64,6 +79,8 @@ export default function LabelDesignManager({ format }: { format: { width: number
   }
 
   useEffect(() => { void loadDesigns() }, [])
+  useEffect(() => { onDirtyChange?.(dirty) }, [dirty, onDirtyChange])
+  useEffect(() => { onSavingChange?.(saving) }, [saving, onSavingChange])
 
   const confirmDiscard = () => !dirty || window.confirm(t('labelDesign.discardConfirm'))
 
@@ -102,6 +119,7 @@ export default function LabelDesignManager({ format }: { format: { width: number
       selectDesign(saved)
       setMessage(t('labelDesign.saved'))
       invalidateCache('/configuration/label-designs')
+      onSaved?.()
     } catch (error) {
       console.error('Failed to save label design:', error)
       setError(t('labelDesign.saveError'))
@@ -142,7 +160,7 @@ export default function LabelDesignManager({ format }: { format: { width: number
       {!loading && designs.length > 0 && (
         <div className="mt-4 space-y-4">
           <div className="grid gap-3 md:grid-cols-2">
-            <label>{t('labelDesign.select')}
+            {initialDesignId === undefined && <label>{t('labelDesign.select')}
               <select aria-label={t('labelDesign.select')} value={selectedId ?? ''} disabled={saving}
                 onChange={event => {
                   const design = designs.find(item => item.id === Number(event.target.value))
@@ -151,7 +169,7 @@ export default function LabelDesignManager({ format }: { format: { width: number
                 {selectedId === null && <option value="">{t('labelDesign.newDesign')}</option>}
                 {designs.map(design => <option key={design.id} value={design.id}>{design.name}</option>)}
               </select>
-            </label>
+            </label>}
             <label>{t('labelDesign.name')}
               <input aria-label={t('labelDesign.name')} value={name} maxLength={100} disabled={saving}
                 onChange={event => { setName(event.target.value); setDirty(true); setMessage('') }}
@@ -159,17 +177,17 @@ export default function LabelDesignManager({ format }: { format: { width: number
             </label>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={saving} className="rounded border px-3 py-1" onClick={() => {
+            {initialDesignId === undefined && <button type="button" disabled={saving} className="rounded border px-3 py-1" onClick={() => {
               if (!confirmDiscard()) return
               setSelectedId(null); setName(''); setSelectedFieldId(null)
               setLayout({ format, mode: 'free', fields: [] }); setDirty(false); setMessage('')
-            }}>{t('labelDesign.newDesign')}</button>
-            <button type="button" disabled={saving || !name.trim() || !validFormat || !validLayout(layout)}
-              className="rounded border px-3 py-1 disabled:opacity-50" onClick={() => void save(true)}>{t('labelDesign.saveNew')}</button>
-            <button type="button" disabled={saving || !selectedId || !name.trim() || !validFormat || !validLayout(layout)}
-              className="rounded border px-3 py-1 disabled:opacity-50" onClick={() => void save(false)}>{t('labelDesign.save')}</button>
-            <button type="button" disabled={saving || !selectedId} className="rounded border px-3 py-1 disabled:opacity-50"
-              onClick={() => void remove()}>{t('labelDesign.delete')}</button>
+            }}>{t('labelDesign.newDesign')}</button>}
+            {(initialDesignId === undefined || initialDesignId === null) && <button type="button" disabled={saving || !name.trim() || !validFormat || !validLayout(layout)}
+              className="rounded border px-3 py-1 disabled:opacity-50" onClick={() => void save(true)}>{t('labelDesign.saveNew')}</button>}
+            {initialDesignId !== null && <button type="button" disabled={saving || !selectedId || !name.trim() || !validFormat || !validLayout(layout)}
+              className="rounded border px-3 py-1 disabled:opacity-50" onClick={() => void save(false)}>{t('labelDesign.save')}</button>}
+            {initialDesignId === undefined && <button type="button" disabled={saving || !selectedId} className="rounded border px-3 py-1 disabled:opacity-50"
+              onClick={() => void remove()}>{t('labelDesign.delete')}</button>}
           </div>
           {validFormat && <p className="text-sm text-gray-700">{t('labelDesign.previewFormat', { width: format.width, height: format.height })}</p>}
           {(layout.format.width !== format.width || layout.format.height !== format.height) && validFormat &&
