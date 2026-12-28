@@ -65,6 +65,7 @@ interface Person {
 }
 
 interface EventStatistics {
+  staffTasks: { judge: number; helper: number; office: number; other: number; unclassified: number };
   totalParticipants: number;
   maleParticipants: number;
   femaleParticipants: number;
@@ -104,6 +105,7 @@ const EventManagement: React.FC = () => {
   }, [selectedEvent]);
   const [eventDetails, setEventDetails] = useState<EventDetails | null>(null);
   const [statistics, setStatistics] = useState<EventStatistics | null>(null);
+  const [statisticsError, setStatisticsError] = useState(false);
   const [venues, setVenues] = useState<Venue[]>([]);
   const [persons, setPersons] = useState<Person[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -161,7 +163,8 @@ const EventManagement: React.FC = () => {
       };
       setEditForm(formattedEditForm);
 
-      // Load statistics (with error handling for missing endpoint)
+      setStatistics(null);
+      setStatisticsError(false);
       try {
         // Get current URL search parameters for selective filtering
         // NOTE: squadName is intentionally NOT included - main statistics should show entire event
@@ -179,21 +182,13 @@ const EventManagement: React.FC = () => {
         console.log('📊 Loading statistics for entire event (no squad filter):', statsUrl);
         
         const statsResponse = await apiGet(statsUrl);
+        if (!statsResponse.staffTasks || !['judge', 'helper', 'office', 'other', 'unclassified'].every(
+          key => typeof statsResponse.staffTasks[key] === 'number'
+        )) throw new Error('Invalid staff task statistics');
         setStatistics(statsResponse);
-        setStatistics(statsResponse);
-      } catch (error: any) {
-        console.warn('Statistics endpoint not available:', error.message);
-        // Set default statistics if endpoint doesn't exist
-        setStatistics({
-          totalParticipants: 0,
-          maleParticipants: 0,
-          femaleParticipants: 0,
-          totalClubs: 0,
-          totalCompetitions: 0,
-          totalGroups: 0,
-          ageGroups: {},
-          clubBreakdown: []
-        });
+      } catch (error) {
+        console.error('Failed to load event statistics:', error);
+        setStatisticsError(true);
       }
     } catch (error) {
       console.error('Error loading event data:', error);
@@ -752,6 +747,16 @@ const EventManagement: React.FC = () => {
                     </div>
                   </div>
 
+                  <div>
+                    <h3 className="text-sm font-medium text-gray-700 mb-3">{t('eventStaff.taskStatistics')}</h3>
+                    {(['judge', 'helper', 'office', 'other', 'unclassified'] as const).map(category => (
+                      <div key={category} className="flex justify-between border-b border-gray-100 py-2 text-sm">
+                        <span>{t(`eventStaff.categories.${category}`)}</span>
+                        <span>{statistics.staffTasks[category]}</span>
+                      </div>
+                    ))}
+                  </div>
+
                   {/* Club Breakdown */}
                   {statistics.clubBreakdown && statistics.clubBreakdown.length > 0 && (
                     <div>
@@ -773,7 +778,9 @@ const EventManagement: React.FC = () => {
               ) : (
                 <div className="text-center py-8">
                   <ClipboardDocumentListIcon className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-                  <p className="text-gray-500">{t('eventManagement.statistics.loading')}</p>
+                  <p className={statisticsError ? 'text-red-700' : 'text-gray-500'}>
+                    {t(statisticsError ? 'eventStaff.statisticsError' : 'eventManagement.statistics.loading')}
+                  </p>
                 </div>
               )}
             </div>

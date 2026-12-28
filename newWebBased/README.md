@@ -184,6 +184,23 @@ tasks are updated by reimport; the separately editable task is not overwritten.
 If a staff import from the event wizard fails, the event remains created and the
 file can be imported again from the event staff page.
 
+Staff can have multiple manually selected task types as well as imported tasks.
+Task types and their statistical categories can be maintained on the staff page.
+The migration provides a GymNet-derived starting catalogue; its categories are
+heuristic suggestions and should be reviewed. When a number has multiple types
+or no matching type, import requires an explicit selection. Confirmed mappings
+are reused for matching tasks within the event, unless existing assignments
+conflict. Missing types can be created before retrying the import.
+For `waID = 0`, number and description distinguish tasks within a booking;
+changing either is treated as a different task on reimport.
+
+Event statistics and the event PDF count tasks, not individual people, by judge,
+helper, competition office, other and unclassified. Unmapped imported tasks and
+the legacy free-text task count as unclassified. Existing manually entered
+staff requirements remain stored separately and are not used in the PDF.
+Generate the Prisma client and apply the new migration to the intended database
+before using this functionality.
+
 ## Judge assignments
 
 The judge assignment page uses each competition's round, lane and disciplines

@@ -5,7 +5,9 @@ import { UserGroupIcon } from '@heroicons/react/24/outline';
 import { useEvent } from '@/contexts/EventContext';
 import { EventManagementTemplate, UnifiedActionButtons } from '@/components/templates/EventManagementTemplate';
 import UnifiedModal, { UnifiedConfirmModal } from '@/components/UnifiedModal';
-import { uploadGymnetStaff } from '@/utils/gymnetStaffImport';
+import { StaffTaskMappingError, uploadGymnetStaff, type StaffTaskMapping, type UnresolvedStaffTask } from '@/utils/gymnetStaffImport';
+import { invalidateCache } from '@/utils/api';
+import StaffTaskTypesModal, { type StaffTaskType } from './StaffTaskTypesModal';
 
 interface Person {
   int_personenid: number;
@@ -23,7 +25,9 @@ interface Staff {
     var_bezeichnung: string;
     var_kategorie: string | null;
     txt_lizenzen: string | null;
+    int_aufgabentypid: number | null;
   }>;
+  tfx_manuelle_aufgaben: Array<{ int_aufgabentypid: number; tfx_aufgabentyp: StaffTaskType }>;
 }
 
 export default function EventStaff() {
@@ -35,6 +39,8 @@ export default function EventStaff() {
   currentEventId.current = eventId;
   const [staff, setStaff] = useState<Staff[]>([]);
   const [persons, setPersons] = useState<Person[]>([]);
+  const [types, setTypes] = useState<StaffTaskType[]>([]);
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -43,11 +49,23 @@ export default function EventStaff() {
   const [personId, setPersonId] = useState('');
   const [task, setTask] = useState('');
   const [editTask, setEditTask] = useState('');
+  const [manualTypeIds, setManualTypeIds] = useState<number[]>([]);
+  const [importedTypes, setImportedTypes] = useState<Record<number, number>>({});
+  const [showTypes, setShowTypes] = useState(false);
+  const [mappingFile, setMappingFile] = useState<File | null>(null);
+  const [unresolved, setUnresolved] = useState<UnresolvedStaffTask[]>([]);
+  const [mappingIds, setMappingIds] = useState<Record<number, number>>({});
   const [editing, setEditing] = useState<number | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<number | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const editingStaff = staff.find(item => item.int_veranstaltungen_mitarbeiterid === editing);
+  const searchValue = search.trim().toLocaleLowerCase();
+  const filteredStaff = !searchValue ? staff : staff.filter(item => [
+    item.tfx_personen.var_vorname, item.tfx_personen.var_nachname, item.tfx_personen.tfx_verein?.var_name,
+    item.var_aufgabe, ...item.tfx_aufgaben.map(task => task.var_bezeichnung),
+    ...item.tfx_manuelle_aufgaben.map(task => task.tfx_aufgabentyp.var_bezeichnung),
+  ].some(value => value?.toLocaleLowerCase().includes(searchValue)));
 
   useEffect(() => { setMessage(''); }, [eventId]);
 
@@ -59,9 +77,13 @@ export default function EventStaff() {
     setPersonId('');
     setTask('');
     setEditTask('');
+    setManualTypeIds([]);
+    setImportedTypes({});
     setEditing(null);
     setFormOpen(false);
     setPendingDelete(null);
+    setMappingFile(null);
+    setUnresolved([]);
     if (!eventId) { setLoading(false); return; }
     setLoading(true);
     const load = async () => {
@@ -70,6 +92,10 @@ export default function EventStaff() {
         if (!staffResponse.ok) throw new Error(`HTTP ${staffResponse.status}`);
         const staffData = await staffResponse.json();
         if (!Array.isArray(staffData.staff)) throw new Error('Invalid staff response');
+        const typeResponse = await fetch('/api/event-staff/task-types');
+        if (!typeResponse.ok) throw new Error(`HTTP ${typeResponse.status}`);
+        const typeData = await typeResponse.json();
+        if (!Array.isArray(typeData.types)) throw new Error('Invalid task types response');
         const allPersons: Person[] = [];
         let offset = 0;
         let more = true;
@@ -83,7 +109,7 @@ export default function EventStaff() {
           offset += data.persons.length;
           more = data.pagination.hasMore;
         }
-        if (active) { setStaff(staffData.staff); setPersons(allPersons); }
+        if (active) { setStaff(staffData.staff); setPersons(allPersons); setTypes(typeData.types); }
       } catch (loadError) {
         console.error('Failed to load event staff:', loadError);
         if (active) setError(t('eventStaff.loadError'));
@@ -108,6 +134,7 @@ export default function EventStaff() {
         throw new Error(result.error || `HTTP ${response.status}`);
       }
       if (currentEventId.current === eventId) {
+        invalidateCache(`/events/${eventId}/statistics`);
         setEditing(null);
         setFormOpen(false);
         setVersion(value => value + 1);
@@ -118,29 +145,41 @@ export default function EventStaff() {
     } finally { setBusy(false); }
   };
 
-  const handleUpload = async (file: File) => {
+  const handleUpload = async (file: File, mappings: StaffTaskMapping[] = []) => {
     setBusy(true);
     setError('');
     setMessage('');
     try {
-      const result = await uploadGymnetStaff(eventId, file);
+      const result = await uploadGymnetStaff(eventId, file, mappings);
       if (currentEventId.current === eventId) {
+        invalidateCache(`/events/${eventId}/statistics`);
+        setMappingFile(null);
+        setUnresolved([]);
         setVersion(value => value + 1);
         setMessage([t('eventStaff.imported', { count: result.persons }), ...(result.warnings || [])].join(' '));
       }
     } catch (importError) {
       console.error('Failed to import event staff:', importError);
-      if (currentEventId.current === eventId) setError(importError instanceof Error ? importError.message : t('eventStaff.saveError'));
+      if (currentEventId.current === eventId) {
+        if (importError instanceof StaffTaskMappingError) {
+          setMappingFile(file);
+          setUnresolved(importError.tasks);
+          setMappingIds({});
+        } else setError(importError instanceof Error ? importError.message : t('eventStaff.saveError'));
+      }
     } finally { setBusy(false); }
   };
 
   return <EventManagementTemplate title={t('eventStaff.title')} description={t('eventStaff.description')}
     icon={UserGroupIcon} showViewToggle={false} loading={loading} itemCount={staff.length}
+    searchTerm={search} onSearchChange={setSearch} searchPlaceholder={t('eventStaff.search')}
     showAddButton={!!eventId && !loading && !busy && !error}
-    addButtonText={t('eventStaff.add')} onAdd={() => { setEditing(null); setPersonId(''); setTask(''); setFormOpen(true); }}
+    addButtonText={t('eventStaff.add')} onAdd={() => { setEditing(null); setPersonId(''); setTask(''); setManualTypeIds([]); setFormOpen(true); }}
     showImportButton={!!eventId && !loading && !busy} importLabel={t('eventStaff.import')}
-    onImport={() => fileInput.current?.click()}>
-    <div className="space-y-4 p-4">
+    onImport={() => fileInput.current?.click()}
+    customBelowActions={<button type="button" disabled={busy || loading || !eventId} onClick={() => setShowTypes(true)}
+      className="rounded-md border px-4 py-2 text-sm disabled:opacity-50">{t('eventStaff.taskTypes')}</button>}>
+    <div className="space-y-4 p-6">
       {!eventId && <p role="alert">{t('eventStaff.selectEvent')}</p>}
       {error && !formOpen && <p role="alert" className="text-red-700">{error} <button type="button" className="underline" onClick={() => setVersion(value => value + 1)}>{t('eventStaff.reload')}</button></p>}
       {message && <p role="status">{message}</p>}
@@ -154,13 +193,14 @@ export default function EventStaff() {
           }} />
         {loading ? <p>{t('eventStaff.loading')}</p> : <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200 text-left text-sm">
-            <thead className="bg-gray-50"><tr>{['person', 'club', 'task', 'actions'].map(key =>
+            <thead className="bg-gray-50"><tr>{['person', 'club', 'tasks', 'actions'].map(key =>
               <th key={key} className="px-6 py-3 text-xs font-medium uppercase tracking-wider text-gray-500">{t(`eventStaff.${key}`)}</th>)}</tr></thead>
-            <tbody className="divide-y divide-gray-200 bg-white">{staff.map(item => <tr key={item.int_veranstaltungen_mitarbeiterid} className="hover:bg-gray-50">
+            <tbody className="divide-y divide-gray-200 bg-white">{filteredStaff.map(item => <tr key={item.int_veranstaltungen_mitarbeiterid} className="hover:bg-gray-50">
               <td className="px-6 py-4">{item.tfx_personen.var_nachname}, {item.tfx_personen.var_vorname}</td>
               <td className="px-6 py-4">{item.tfx_personen.tfx_verein?.var_name || '—'}</td>
               <td className="px-6 py-4">
                 {item.var_aufgabe}
+                {item.tfx_manuelle_aufgaben.map(entry => <div key={entry.int_aufgabentypid}>{entry.tfx_aufgabentyp.var_bezeichnung}</div>)}
                 {item.tfx_aufgaben.map(entry => <div key={entry.int_veranstaltungen_mitarbeiter_aufgabenid}>
                   {entry.var_bezeichnung} ({t('eventStaff.importedTask')})
                   {entry.var_kategorie && <div>{entry.var_kategorie}</div>}
@@ -169,12 +209,19 @@ export default function EventStaff() {
               </td>
               <td className="px-6 py-4">
                 {!busy && <UnifiedActionButtons editTitle={t('eventStaff.edit')} deleteTitle={t('eventStaff.remove')}
-                  onEdit={() => { setError(''); setEditing(item.int_veranstaltungen_mitarbeiterid); setEditTask(item.var_aufgabe || ''); setFormOpen(true); }}
+                  onEdit={() => {
+                    setError(''); setEditing(item.int_veranstaltungen_mitarbeiterid); setEditTask(item.var_aufgabe || '');
+                    setManualTypeIds(item.tfx_manuelle_aufgaben.map(entry => entry.int_aufgabentypid));
+                    setImportedTypes(Object.fromEntries(item.tfx_aufgaben.flatMap(entry =>
+                      entry.int_aufgabentypid === null ? [] : [[entry.int_veranstaltungen_mitarbeiter_aufgabenid, entry.int_aufgabentypid]])));
+                    setFormOpen(true);
+                  }}
                   onDelete={() => setPendingDelete(item.int_veranstaltungen_mitarbeiterid)} />}
               </td>
             </tr>)}</tbody>
           </table>
           {!staff.length && <p className="py-4">{t('eventStaff.empty')}</p>}
+          {!!staff.length && !filteredStaff.length && <p className="py-4">{t('eventStaff.noSearchResults')}</p>}
         </div>}
       </>}
     </div>
@@ -182,8 +229,9 @@ export default function EventStaff() {
       closeDisabled={busy} title={t(editing === null ? 'eventStaff.add' : 'eventStaff.edit')}
       saveLabel={t('eventStaff.save')} saveDisabled={busy || (editing === null && !personId)}
       onSave={() => {
-        if (editing === null) void mutate(`/api/event-staff/${eventId}`, 'POST', { personId: Number(personId), task });
-        else void mutate(`/api/event-staff/${eventId}/${editing}`, 'PUT', { task: editTask });
+        if (editing === null) void mutate(`/api/event-staff/${eventId}`, 'POST', { personId: Number(personId), task, manualTypeIds });
+        else void mutate(`/api/event-staff/${eventId}/${editing}`, 'PUT', { task: editTask, manualTypeIds,
+          importedTypes: Object.entries(importedTypes).map(([id, typeId]) => ({ id: Number(id), typeId })) });
       }}>
       {error && <p role="alert" className="mb-3 text-red-700">{error}</p>}
       {editingStaff && <p className="mb-4 font-medium">
@@ -203,6 +251,50 @@ export default function EventStaff() {
           onChange={event => editing === null ? setTask(event.target.value) : setEditTask(event.target.value)}
           className="mt-1 block w-full rounded border p-2" />
       </label>
+      <label className="mt-4 block text-sm">{t('eventStaff.manualTasks')}
+        <select multiple value={manualTypeIds.map(String)} disabled={busy} className="mt-1 block w-full rounded border p-2" size={6}
+          onChange={event => setManualTypeIds(Array.from(event.target.selectedOptions, option => Number(option.value)))}>
+          {types.map(type => <option key={type.int_aufgabentypid} value={type.int_aufgabentypid}>
+            {type.var_wa_nr} · {type.var_bezeichnung}
+          </option>)}
+        </select>
+      </label>
+      {editingStaff?.tfx_aufgaben.map(entry => <label key={entry.int_veranstaltungen_mitarbeiter_aufgabenid} className="mt-3 block text-sm">
+        {t('eventStaff.importedTask')}: {entry.var_bezeichnung}
+        <select disabled={busy} value={importedTypes[entry.int_veranstaltungen_mitarbeiter_aufgabenid] ?? ''}
+          onChange={event => setImportedTypes(previous => ({ ...previous, [entry.int_veranstaltungen_mitarbeiter_aufgabenid]: Number(event.target.value) }))}
+          className="mt-1 block w-full rounded border p-2">
+          <option value="" disabled>{t('eventStaff.unclassified')}</option>
+          {types.map(type => <option key={type.int_aufgabentypid} value={type.int_aufgabentypid}>
+            {type.var_wa_nr} · {type.var_bezeichnung}
+          </option>)}
+        </select>
+      </label>)}
+    </UnifiedModal>
+    <StaffTaskTypesModal isOpen={showTypes} onClose={() => setShowTypes(false)} types={types}
+      onChanged={() => { invalidateCache('/statistics'); setVersion(value => value + 1); }} />
+    <UnifiedModal isOpen={mappingFile !== null} onClose={() => { if (!busy) { setMappingFile(null); setUnresolved([]); } }}
+      closeDisabled={busy} title={t('eventStaff.resolveTasks')} saveLabel={t('eventStaff.continueImport')}
+      saveDisabled={busy || unresolved.some((_, index) => !mappingIds[index])}
+      onSave={() => {
+        if (mappingFile) void handleUpload(mappingFile, unresolved.map((entry, index) => ({
+          number: entry.number, name: entry.name, typeId: mappingIds[index],
+        })));
+      }}>
+      <p className="mb-4 text-sm">{t('eventStaff.resolveTasksHelp')}</p>
+      {error && <p role="alert" className="mb-3 text-red-700">{error}</p>}
+      {unresolved.map((entry, index) => <label className="mb-3 block text-sm" key={JSON.stringify([entry.number, entry.name])}>
+        {entry.number || '—'} · {entry.name}
+        <select value={mappingIds[index] ?? ''} disabled={busy}
+          onChange={event => setMappingIds(previous => ({ ...previous, [index]: Number(event.target.value) }))}
+          className="mt-1 block w-full rounded border p-2">
+          <option value="">{t('eventStaff.selectTaskType')}</option>
+          {types.filter(type => !entry.candidateIds.length || entry.candidateIds.includes(type.int_aufgabentypid))
+            .map(type => <option key={type.int_aufgabentypid} value={type.int_aufgabentypid}>
+              {type.var_wa_nr} · {type.var_bezeichnung}
+            </option>)}
+        </select>
+      </label>)}
     </UnifiedModal>
     <UnifiedConfirmModal isOpen={pendingDelete !== null} onClose={() => setPendingDelete(null)}
       onConfirm={() => { if (pendingDelete !== null) void mutate(`/api/event-staff/${eventId}/${pendingDelete}`, 'DELETE'); setPendingDelete(null); }}

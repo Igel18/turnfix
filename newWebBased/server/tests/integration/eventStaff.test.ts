@@ -4,11 +4,13 @@ import * as XLSX from 'xlsx';
 import prisma from '../../src/lib/prisma';
 import eventStaff from '../../src/routes/eventStaff';
 import persons from '../../src/routes/persons';
+import events from '../../src/routes/events';
 
 const app = express();
 app.use(express.json());
 app.use('/event-staff', eventStaff);
 app.use('/persons', persons);
+app.use('/events', events);
 
 function workbook(rows: Array<Record<string, unknown>>) {
   const book = XLSX.utils.book_new();
@@ -34,8 +36,12 @@ describe('event staff', () => {
   let associationId: number;
   let countryId: number;
   let personId: number;
+  let taskTypeId: number;
 
   beforeAll(async () => {
+    taskTypeId = (await prisma.tfx_mitarbeiter_aufgabentypen.create({ data: {
+      var_wa_nr: '22', var_bezeichnung: 'Staff integration test', var_statistik_kategorie: 'judge',
+    } })).int_aufgabentypid;
     const country = await prisma.tfx_laender.create({ data: { var_name: 'Staff test country' } });
     countryId = country.int_laenderid;
     const association = await prisma.tfx_verbaende.create({ data: { int_laenderid: countryId, var_name: 'Staff test association' } });
@@ -59,10 +65,14 @@ describe('event staff', () => {
   });
 
   afterAll(async () => {
+    await prisma.tfx_veranstaltungen_mitarbeiter_manuelle_aufgaben.deleteMany({
+      where: { tfx_mitarbeiter: { int_veranstaltungenid: { in: [eventId, otherEventId] } } },
+    });
     await prisma.tfx_veranstaltungen_mitarbeiter_aufgaben.deleteMany({
       where: { tfx_mitarbeiter: { int_veranstaltungenid: { in: [eventId, otherEventId] } } },
     });
     await prisma.tfx_veranstaltungen_mitarbeiter.deleteMany({ where: { int_veranstaltungenid: { in: [eventId, otherEventId] } } });
+    await prisma.tfx_mitarbeiter_aufgabentypen.deleteMany({ where: { var_wa_nr: { in: ['22', '98761', '98762'] } } });
     await prisma.tfx_personen.deleteMany({ where: { int_vereineid: { in: [clubId, otherClubId] } } });
     await prisma.tfx_veranstaltungen.deleteMany({ where: { int_veranstaltungenid: { in: [eventId, otherEventId] } } });
     await prisma.tfx_vereine_import_ids.deleteMany({ where: { int_vereineid: { in: [clubId, otherClubId] } } });
@@ -138,6 +148,64 @@ describe('event staff', () => {
     const response = await request(app).get(`/persons/${personId}`).expect(200);
     expect(response.body).toMatchObject({
       dat_geburtstag: '2000-02-29T00:00:00.000Z', var_geschlecht: 'w', var_land: 'DE',
+    });
+  });
+
+  it('resolves ambiguous tasks, preserves their mappings and supports multiple zero IDs', async () => {
+      const first = await prisma.tfx_mitarbeiter_aufgabentypen.create({ data: {
+        var_wa_nr: '98761', var_bezeichnung: 'Task A', var_statistik_kategorie: 'helper',
+      } });
+      const second = await prisma.tfx_mitarbeiter_aufgabentypen.create({ data: {
+        var_wa_nr: '98761', var_bezeichnung: 'Task B', var_statistik_kategorie: 'office',
+      } });
+      const rows = [
+        { ...row, waID: '0', waNr: '98761', waBezeichnung: 'Task A', BuchungsID: 'Z' },
+        { ...row, waID: '0', waNr: '98761', waBezeichnung: 'Task B', BuchungsID: 'Z' },
+      ];
+      const conflict = await request(app).post(`/event-staff/${eventId}/import`)
+        .attach('file', workbook(rows), 'staff.xlsx').expect(409);
+      expect(conflict.body.code).toBe('TASK_MAPPING_REQUIRED');
+      expect(conflict.body.tasks).toHaveLength(2);
+      const mappings = [
+        { number: '98761', name: 'Task A', typeId: first.int_aufgabentypid },
+        { number: '98761', name: 'Task B', typeId: second.int_aufgabentypid },
+      ];
+      await request(app).post(`/event-staff/${eventId}/import`).field('mappings', JSON.stringify(mappings))
+        .attach('file', workbook(rows), 'staff.xlsx').expect(200);
+      await request(app).post(`/event-staff/${eventId}/import`).attach('file', workbook(rows), 'staff.xlsx').expect(200);
+      const result = await request(app).get(`/event-staff/${eventId}`).expect(200);
+      const assigned = result.body.staff.find((member: { int_personenid: number }) => member.int_personenid === personId);
+      expect(assigned.tfx_aufgaben.filter((task: { var_wa_id: string }) => task.var_wa_id === '0'))
+        .toHaveLength(2);
+      const staffId = assigned.int_veranstaltungen_mitarbeiterid;
+      await request(app).put(`/event-staff/${eventId}/${staffId}`).send({
+        task: 'Legacy', manualTypeIds: [taskTypeId],
+      }).expect(200);
+      await request(app).put(`/event-staff/${eventId}/${staffId}`).send({
+        task: 'Changed', manualTypeIds: [2147483647],
+      }).expect(400);
+      const updated = await request(app).get(`/event-staff/${eventId}`).expect(200);
+      const saved = updated.body.staff.find((member: { int_personenid: number }) => member.int_personenid === personId);
+      expect(saved.var_aufgabe).toBe('Legacy');
+      expect(saved.tfx_manuelle_aufgaben).toHaveLength(1);
+  });
+
+  it('requires an explicit choice for unknown task numbers without partial changes', async () => {
+    const newRow = { ...row, perID: '000300', perName: 'Gamma', perVorname: 'Gale',
+      waID: '909', waNr: '98762', waBezeichnung: 'Unknown task' };
+    const conflict = await request(app).post(`/event-staff/${eventId}/import`)
+      .attach('file', workbook([newRow]), 'staff.xlsx').expect(409);
+    expect(conflict.body.tasks[0].candidateIds).toEqual([]);
+    expect(await prisma.tfx_personen.findUnique({ where: { var_gymnet_id: '000300' } })).toBeNull();
+    await request(app).post(`/event-staff/${eventId}/import`)
+      .field('mappings', JSON.stringify([{ number: '98762', name: 'Unknown task', typeId: taskTypeId }]))
+      .attach('file', workbook([newRow]), 'staff.xlsx').expect(200);
+  });
+
+  it('returns task counts in the event statistics', async () => {
+    const response = await request(app).get(`/events/${eventId}/statistics`).expect(200);
+    expect(response.body.staffTasks).toEqual({
+      total: 8, judge: 5, helper: 1, office: 1, other: 0, unclassified: 1,
     });
   });
 });
