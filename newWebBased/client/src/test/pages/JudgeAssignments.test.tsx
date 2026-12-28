@@ -89,7 +89,6 @@ describe('judge assignments page', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('No lane');
     fireEvent.click(screen.getByRole('button', { name: /Floor.*judgeAssignments.lane 2/ }));
     fireEvent.click(screen.getByRole('button', { name: 'judgeAssignments.assignPerson' }));
-    fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/judge-assignments/42', expect.objectContaining({
       method: 'POST', body: JSON.stringify({ staffId: 9, disciplineId: 1, round: 1, lane: 2 }),
     })));
@@ -119,10 +118,36 @@ describe('judge assignments page', () => {
     setup(true);
     fireEvent.click(await screen.findByRole('button', { name: /Floor.*judgeAssignments.lane 2/ }));
     fireEvent.click(screen.getByRole('button', { name: 'judgeAssignments.assignPerson' }));
-    fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('judgeAssignments.conflict');
     expect(within(screen.getByRole('region', { name: 'judgeAssignments.assigned' }))
       .queryByRole('button', { name: 'judgeAssignments.removePerson' })).not.toBeInTheDocument();
+  });
+
+  it('filters stations and people using the column searches, and retains them after assignment', async () => {
+    setup();
+    const stationSearch = await screen.findByPlaceholderText('judgeAssignments.searchStations');
+    fireEvent.change(stationSearch, { target: { value: 'Floor' } });
+    expect(screen.queryByRole('button', { name: /Vault.*judgeAssignments.lane 3/ })).not.toBeInTheDocument();
+    const peopleSearch = screen.getByPlaceholderText('judgeAssignments.searchPeople');
+    fireEvent.change(peopleSearch, { target: { value: 'absent' } });
+    expect(screen.queryByText('Alex Test')).not.toBeInTheDocument();
+    fireEvent.change(peopleSearch, { target: { value: 'Alex' } });
+    fireEvent.click(screen.getByRole('button', { name: /Floor.*judgeAssignments.lane 2/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'judgeAssignments.assignPerson' }));
+    await screen.findByRole('button', { name: 'judgeAssignments.removePerson' });
+    expect(screen.getByPlaceholderText('judgeAssignments.searchStations')).toHaveValue('Floor');
+    expect(screen.getByPlaceholderText('judgeAssignments.searchPeople')).toHaveValue('Alex');
+  });
+
+  it('filters stations by lane and clears the filter when the panel closes', async () => {
+    setup();
+    await screen.findByRole('button', { name: /Floor.*judgeAssignments.lane 1/ });
+    fireEvent.click(screen.getByRole('button', { name: 'common.filter' }));
+    fireEvent.change(screen.getByLabelText('judgeAssignments.lane'), { target: { value: '2' } });
+    expect(screen.queryByRole('button', { name: /Floor.*judgeAssignments.lane 1/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Floor.*judgeAssignments.lane 2/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'common.filter' }));
+    expect(screen.getByRole('button', { name: /Floor.*judgeAssignments.lane 1/ })).toBeInTheDocument();
   });
 
   it('exports the complete event, not only the selected round', async () => {

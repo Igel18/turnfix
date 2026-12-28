@@ -8,8 +8,14 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string, values?: { name?: string }) => values?.name ? `${key}:${values.name}` : key }),
 }))
 vi.mock('@/components/UnifiedPageHeader', () => ({
-  default: ({ title, customBelowActions }: { title: string; customBelowActions: React.ReactNode }) =>
-    <header><h1>{title}</h1>{customBelowActions}</header>,
+  default: ({ title, customBelowActions, showFilters, onToggleFilters, filterOptions }: {
+    title: string; customBelowActions: React.ReactNode; showFilters: boolean; onToggleFilters: () => void
+    filterOptions: Array<{ value: string; label: string; selectedValue: string; options: Array<{ value: string; label: string }>; onChange: (value: string) => void }>
+  }) => <header><h1>{title}</h1>{customBelowActions}<button onClick={onToggleFilters}>filters</button>
+    {showFilters && filterOptions.map(filter => <label key={filter.value}>{filter.label}
+      <select value={filter.selectedValue} onChange={event => filter.onChange(event.target.value)}>
+        <option value="">all</option>{filter.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select></label>)}</header>,
 }))
 vi.mock('@/pages/EventParticipants/hooks/useLabelPrinting', () => ({
   useLabelPrinting: () => ({ generateLabelTestPDF: vi.fn() }),
@@ -49,6 +55,23 @@ describe('label settings', () => {
       selected = { ...selected, ...payload }
       return selected
     })
+  })
+
+  it.each(['template', 'design'] as const)('filters %s by default and format and clears filters on close', async kind => {
+      render(<MemoryRouter><LabelSettings kind={kind} /></MemoryRouter>)
+      const first = kind === 'template' ? 'A' : 'Design A'
+      const second = kind === 'template' ? 'B' : 'Design B'
+      await screen.findByText(first)
+      fireEvent.click(screen.getByRole('button', { name: 'filters' }))
+      fireEvent.change(screen.getByRole('combobox', { name: 'labelSettings.default' }), { target: { value: 'other' } })
+      expect(screen.queryByText(first)).not.toBeInTheDocument()
+      expect(screen.getByText(second)).toBeInTheDocument()
+      fireEvent.change(screen.getByRole('combobox', { name: 'labelSettings.default' }), { target: { value: '' } })
+      fireEvent.change(screen.getByLabelText('labelSettings.format'), { target: { value: '48.5 × 16.9 mm' } })
+      expect(screen.getByText(first)).toBeInTheDocument()
+      expect(screen.queryByText(second)).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'filters' }))
+      expect(screen.getByText(second)).toBeInTheDocument()
   })
 
   it('shows only formats with the standard add action and persists a changed default', async () => {

@@ -10,7 +10,10 @@ import type { BaseMasterItem, DetailPaneProps } from './UnifiedAssignmentModal.t
 export function DetailPane<TMaster extends BaseMasterItem>({
   selectedItem,
   entityName,
-  renderContent
+  renderContent,
+  noSelectionLabel,
+  selectionHelpLabel,
+  detailsLabel
 }: DetailPaneProps<TMaster>) {
 
   if (!selectedItem) {
@@ -19,10 +22,10 @@ export function DetailPane<TMaster extends BaseMasterItem>({
         <div className="text-center py-8">
           <Users className="mx-auto h-12 w-12 text-gray-400" />
           <h3 className="mt-2 text-sm font-medium text-gray-900">
-            No {entityName} Selected
+            {noSelectionLabel || `No ${entityName} Selected`}
           </h3>
           <p className="mt-1 text-sm text-gray-500">
-            Select a {entityName.toLowerCase()} to view details
+            {selectionHelpLabel || `Select a ${entityName.toLowerCase()} to view details`}
           </p>
         </div>
       </div>
@@ -32,7 +35,7 @@ export function DetailPane<TMaster extends BaseMasterItem>({
   return (
     <div className="lg:col-span-1">
       <h3 className="text-lg font-semibold text-gray-900 mb-4">
-        {entityName} Details: {selectedItem.name}
+        {detailsLabel || `${entityName} Details`}: {selectedItem.name}
       </h3>
       <div className="bg-white rounded-lg border p-4">
         {/* Custom content or default rendering */}

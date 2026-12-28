@@ -144,7 +144,7 @@ export const DatabaseManagementTemplate: React.FC<DatabaseManagementTemplateProp
   // Pagination with smart logic
   const { currentPage, setCurrentPage, getPaginatedItems } = usePagination({
     itemsPerPage,
-    resetDependencies: [searchTerm, showFiltersState]
+    resetDependencies: [searchTerm, showFiltersState, JSON.stringify(filterOptions.map(option => option.selectedValue))]
   });
 
   // Get paginated data

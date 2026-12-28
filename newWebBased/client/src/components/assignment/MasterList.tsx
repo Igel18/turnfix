@@ -21,7 +21,7 @@ export function MasterList<TMaster extends BaseMasterItem>({
   const handleClick = (item: TMaster) => {
     if (selectedItem?.id === item.id) {
       // Click on selected item = unselect
-      onSelect(null as any); // Unselect by passing null
+      onSelect(null);
     } else {
       onSelect(item);
     }
@@ -38,6 +38,15 @@ export function MasterList<TMaster extends BaseMasterItem>({
           return (
             <div
               key={item.id}
+              role="button"
+              tabIndex={0}
+              aria-pressed={selectedItem?.id === item.id}
+              onKeyDown={event => {
+                if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+                  event.preventDefault();
+                  handleClick(item);
+                }
+              }}
               className={`bg-white rounded-lg border p-4 cursor-pointer transition-colors ${
                 selectedItem?.id === item.id 
                   ? 'border-blue-500 bg-blue-50' 

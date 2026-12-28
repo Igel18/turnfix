@@ -10,6 +10,7 @@ import { LabelConfigEditor, type LabelTemplate } from '@/pages/EventParticipants
 import { useLabelPrinting } from '@/pages/EventParticipants/hooks/useLabelPrinting'
 import type { LabelDesign } from '@/pages/EventParticipants/labelDesign'
 import { apiDelete, apiGet, apiPut, invalidateCache } from '@/utils/api'
+import { useFilterPanel } from '@/hooks/useFilterPanel'
 import LabelDesignManager from './LabelDesignManager'
 
 type Preferences = { templateId: number | null; designId: number | null }
@@ -30,6 +31,11 @@ export default function LabelSettings({ kind }: { kind: 'template' | 'design' })
   const [formatId, setFormatId] = useState('')
   const [dirty, setDirty] = useState(false)
   const [dialogSaving, setDialogSaving] = useState(false)
+  const [search, setSearch] = useState('')
+  const [defaultFilter, setDefaultFilter] = useState('')
+  const [formatFilter, setFormatFilter] = useState('')
+  const resetFilters = () => { setSearch(''); setDefaultFilter(''); setFormatFilter('') }
+  const { showFilters, toggleFilters } = useFilterPanel(!!(search || defaultFilter || formatFilter), resetFilters)
   const markDirty = useCallback(() => setDirty(true), [])
 
   const load = async () => {
@@ -119,11 +125,24 @@ export default function LabelSettings({ kind }: { kind: 'template' | 'design' })
       : { width: Number.NaN, height: Number.NaN }
   const entries = kind === 'template' ? templates : designs
   const defaultId = kind === 'template' ? preferences.templateId : preferences.designId
+  const formatKey = (item: LabelTemplate | LabelDesign) => 'config' in item
+    ? `${item.config.width} × ${item.config.height} mm` : `${item.layout.format.width} × ${item.layout.format.height} mm`
+  const filteredEntries = entries.filter(item => item.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()) &&
+    (!defaultFilter || (defaultFilter === 'default' ? item.id === defaultId : item.id !== defaultId)) &&
+    (!formatFilter || formatKey(item) === formatFilter))
 
   return <div className="max-w-7xl mx-auto">
     <UnifiedPageHeader title={t(kind === 'template' ? 'labelSettings.formatsTitle' : 'labelDesign.title')}
       subtitle={t(kind === 'template' ? 'labelSettings.formatsSubtitle' : 'labelSettings.designsSubtitle')}
       icon={kind === 'template' ? TagIcon : PaintBrushIcon} showEventContext={false}
+      searchTerm={search} onSearchChange={setSearch} searchPlaceholder={t('labelSettings.search')}
+      hasFilters showFilters={showFilters} onToggleFilters={toggleFilters} onClearAllFilters={resetFilters}
+      filterOptions={[
+        { value: 'default', label: t('labelSettings.default'), selectedValue: defaultFilter, onChange: setDefaultFilter,
+          options: [{ value: 'default', label: t('labelSettings.default') }, { value: 'other', label: t('labelSettings.notDefault') }] },
+        { value: 'format', label: t('labelSettings.format'), selectedValue: formatFilter, onChange: setFormatFilter,
+          options: [...new Set(entries.map(formatKey))].sort().map(value => ({ value, label: value })) },
+      ]}
       customBelowActions={<AddButton onClick={() => openDialog({ kind, id: null })}
         label={t(kind === 'template' ? 'labelSettings.addProfile' : 'labelDesign.newDesign')}
         disabled={loading || !loaded || busy || (kind === 'design' && !templates.length)} />} />
@@ -135,13 +154,13 @@ export default function LabelSettings({ kind }: { kind: 'template' | 'design' })
         <Link className="text-blue-700 underline" to="/label-formats">{t('labelSettings.formatsTitle')}</Link>
       </p>}
       {loading ? <p>{t('common.loading')}</p> : loaded && <section className="overflow-x-auto rounded-lg border bg-white shadow-sm">
-          {!entries.length ? <p className="p-6">{t('labelSettings.empty')}</p> :
+          {!filteredEntries.length ? <p className="p-6">{t(entries.length ? 'labelSettings.noResults' : 'labelSettings.empty')}</p> :
             <table className="min-w-full divide-y divide-gray-300">
               <thead className="bg-gray-50"><tr>{['name', 'default', 'actions'].map(key =>
                 <th key={key} scope="col" className={`px-6 py-3 text-xs font-medium uppercase tracking-wider text-gray-500 ${key === 'actions' ? 'text-right' : 'text-left'}`}>
                   {t(`labelSettings.${key}`)}
                 </th>)}</tr></thead>
-              <tbody className="divide-y divide-gray-200 bg-white">{entries.map(item => <tr key={item.id} className="hover:bg-gray-50">
+              <tbody className="divide-y divide-gray-200 bg-white">{filteredEntries.map(item => <tr key={item.id} className="hover:bg-gray-50">
                 <td className="px-6 py-4 text-sm text-gray-900">{item.name}</td>
                 <td className="px-6 py-4 text-sm text-gray-500"><label><input type="radio" aria-label={t('labelSettings.setDefaultFor', { name: item.name })} name={`default-${kind}`} checked={item.id === defaultId} disabled={busy}
                   onChange={() => void setDefault(kind, item.id)} /> {t('labelSettings.default')}</label></td>
