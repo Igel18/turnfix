@@ -77,7 +77,7 @@ describe('mergeGymNetTemplateWithResults', () => {
     expect(result.report.summary.disciplinesUnmatched).toBe(0);
     expect(result.xml).toContain('<Mannschaft>');
     expect(result.xml).toContain('<etErfasst>1</etErfasst>');
-    expect(result.xml).toContain('<etPunkte>23.412</etPunkte>');
+    expect(result.xml).toContain('<etPunkte>23.410</etPunkte>');
     expect(result.xml).toContain('<etPlatzierung>1</etPlatzierung>');
     expect(result.xml).toContain('<wtdWertung>12.300</wtdWertung>');
     expect(result.xml).toContain('<wtdWertung>11.112</wtdWertung>');

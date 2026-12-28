@@ -13,7 +13,7 @@ on:
 
 jobs:
   test-and-build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     
     services:
       postgres:
@@ -78,16 +78,23 @@ jobs:
         cd ../client && npm ci
         cd ../jury-portal && npm ci
 
+    - name: Install PostgreSQL 15 client
+      run: |
+        curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo gpg --dearmor -o /usr/share/keyrings/postgresql-ci.gpg
+        echo "deb [signed-by=/usr/share/keyrings/postgresql-ci.gpg] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" | sudo tee /etc/apt/sources.list.d/postgresql-ci.list > /dev/null
+        sudo apt-get update
+        sudo apt-get install -y postgresql-client-15
+        echo "/usr/lib/postgresql/15/bin" >> "$GITHUB_PATH"
+
     - name: Generate Prisma client and run migrations
       run: |
         cd newWebBased/server
         npx prisma --version
         # Generate Prisma client first
         npx prisma generate
-        # Deploy migrations (this may fail in CI if no DB, but client should still be generated)
-        npx prisma migrate deploy || echo "Migrations skipped - no database connection"
+        npx prisma migrate deploy
         # Verify that Prisma client was generated
-        ls -la node_modules/.prisma/client/ || echo "Prisma client not found in expected location"
+        ls -la node_modules/.prisma/client/
 
     - name: Lint and type check
       run: |
@@ -98,8 +105,7 @@ jobs:
     - name: Run tests
       run: |
         cd newWebBased/server
-        # Try to run server tests, but continue if they fail due to Prisma issues
-        npm run test || echo "Server tests failed - likely due to Prisma/database issues in CI"
+        npm run test
         cd ../client
         npm run test:run
 

@@ -25,7 +25,7 @@ on:
 jobs:
   # Test and Build Job
   build-and-test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     
     services:
       postgres:
@@ -110,6 +110,14 @@ jobs:
         cd ../client && npm ci
         cd ../jury-portal && npm ci
 
+    - name: Install PostgreSQL 15 client
+      run: |
+        curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo gpg --dearmor -o /usr/share/keyrings/postgresql-ci.gpg
+        echo "deb [signed-by=/usr/share/keyrings/postgresql-ci.gpg] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" | sudo tee /etc/apt/sources.list.d/postgresql-ci.list > /dev/null
+        sudo apt-get update
+        sudo apt-get install -y postgresql-client-15
+        echo "/usr/lib/postgresql/15/bin" >> "$GITHUB_PATH"
+
     - name: Generate Prisma client
       run: |
         cd newWebBased/server
@@ -124,17 +132,17 @@ jobs:
     - name: Seed test database
       run: |
         cd newWebBased/server
-        npm run db:seed || echo "Seeding failed, continuing..."
+        npm run db:seed
 
     - name: Run server tests
       run: |
         cd newWebBased/server
-        npm run test || echo "Server tests failed, continuing..."
+        npm run test
 
     - name: Run server test coverage
       run: |
         cd newWebBased/server
-        npm run test:coverage || echo "Server coverage failed, continuing..."
+        npm run test:coverage
 
     - name: Type check client
       run: |
@@ -144,12 +152,12 @@ jobs:
     - name: Lint client
       run: |
         cd newWebBased/client
-        npm run lint || echo "Linting failed, continuing..."
+        npm run lint
 
     - name: Run client tests
       run: |
         cd newWebBased/client
-        npm run test:run || echo "Client tests failed, continuing..."
+        npm run test:run
 
     - name: Build server
       run: |
@@ -499,14 +507,14 @@ jobs:
   #   - name: Download build artifacts
   #     uses: actions/download-artifact@v8
   #     with:
-  #       name: turnfix-web-build-20.x
+  #       name: turnfix-web-build-22.x
   #       path: ./artifacts
 
   #   - name: Create Dockerfile
   #     run: |
   #       cat > Dockerfile << 'EOF'
   #       # Multi-stage build for TurnFix Web
-  #       FROM node:20-alpine AS base
+  #       FROM node:22-alpine AS base
   #       
   #       # Install dependencies only when needed
   #       FROM base AS deps

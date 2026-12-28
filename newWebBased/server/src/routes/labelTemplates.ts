@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import prisma from '../lib/prisma';
 import { authenticateToken } from '../middleware/authBypass';
+import { lockLabelSettings } from '../utils/labelSettings';
 
 const router = Router();
 const spacing = z.number().finite().min(0).max(50);
@@ -94,9 +95,7 @@ router.delete('/label-templates/:id', authenticateToken, async (req, res) => {
   if (!Number.isInteger(id) || id < 1 || id > 2147483647) return res.status(400).json({ error: 'Invalid template ID' });
   try {
     const result = await prisma.$transaction(async tx => {
-      const settings = await tx.tfx_etiketten_einstellungen.upsert({
-        where: { int_id: 1 }, create: { int_id: 1 }, update: { int_id: 1 },
-      });
+      const settings = await lockLabelSettings(tx);
       const deleted = await tx.tfx_etiketten_vorlagen.deleteMany({ where: { int_etiketten_vorlagenid: id } });
       if (deleted.count && settings.int_standard_vorlagenid === id) {
         const replacement = await tx.tfx_etiketten_vorlagen.findFirst({ orderBy: { var_name: 'asc' } });

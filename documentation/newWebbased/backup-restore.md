@@ -18,7 +18,7 @@ Unter Einstellungen > Sicherung lassen sich die automatische Sicherung, das Inte
 
 Das Ziel sollte auf einem anderen physischen Datenträger oder einem verfügbaren Netzlaufwerk liegen. Ein Laufwerksbuchstabe muss für das Konto des TurnFix-Serverprozesses erreichbar sein; bei Windows-Diensten ist ein UNC-Pfad oft geeigneter. Der Statusbereich in den Einstellungen zeigt den letzten Erfolg oder Fehler seit dem Serverstart. Nach Einrichtung unbedingt eine Sicherung und eine Wiederherstellung auf einem Ersatzrechner erproben.
 
-Der Server verwendet `pg_dump` im PostgreSQL-Custom-Format sowie separate Kopien der Dateien. PostgreSQL-Clientwerkzeuge müssen installiert und mit der Serverversion kompatibel sein. Gesichert werden die aktive Datenbank und, soweit vorhanden:
+Der Server verwendet `pg_dump` im PostgreSQL-Custom-Format sowie separate Kopien der Dateien. PostgreSQL-Clientwerkzeuge müssen installiert und mit der Serverversion kompatibel sein. Für eine Wiederherstellung auf derselben PostgreSQL-Hauptversion sollten `pg_dump` und `pg_restore` dieselbe Hauptversion wie der Datenbankserver verwenden: Ein neueres `pg_dump` kann Anweisungen erzeugen, die ein älterer Zielserver nicht versteht. Gesichert werden die aktive Datenbank und, soweit vorhanden:
 
 | Sicherungsname | Ursprünglicher Ort |
 | --- | --- |

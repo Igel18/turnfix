@@ -3,6 +3,7 @@ import { z } from 'zod';
 import prisma from '../lib/prisma';
 import { authenticateToken } from '../middleware/authBypass';
 import { loadConfig } from '../utils/configurationUtils';
+import { lockLabelSettings } from '../utils/labelSettings';
 import { labelLayoutSchema } from './labelTemplates';
 import { defaultLayout } from './labelDesigns';
 
@@ -14,11 +15,7 @@ const preferenceSchema = z.object({
 
 async function initializePreferences() {
   return prisma.$transaction(async tx => {
-    const settings = await tx.tfx_etiketten_einstellungen.upsert({
-      where: { int_id: 1 },
-      create: { int_id: 1 },
-      update: { int_id: 1 },
-    });
+    const settings = await lockLabelSettings(tx);
     const templates = await tx.tfx_etiketten_vorlagen.findMany({ orderBy: { var_name: 'asc' } });
     let templateId = settings.int_standard_vorlagenid;
     if (!settings.bol_altwerte_uebernommen) {
@@ -83,9 +80,7 @@ router.put('/label-preferences', authenticateToken, async (req, res) => {
   if (!parsed.success) return res.status(400).json({ error: 'Invalid label preferences' });
   try {
     const result = await prisma.$transaction(async tx => {
-      const settings = await tx.tfx_etiketten_einstellungen.upsert({
-        where: { int_id: 1 }, create: { int_id: 1 }, update: { int_id: 1 },
-      });
+      const settings = await lockLabelSettings(tx);
       if (parsed.data.templateId !== undefined && !await tx.tfx_etiketten_vorlagen.findUnique({
         where: { int_etiketten_vorlagenid: parsed.data.templateId }, select: { int_etiketten_vorlagenid: true },
       })) return null;

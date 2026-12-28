@@ -38,8 +38,26 @@ describe('Squad migration', () => {
       runPrisma('migrate', 'resolve', '--applied', '0_init');
       await expect(checkHistory(migrationClient)).resolves.toBeUndefined();
       runPrisma('migrate', 'deploy');
-      runPrisma('migrate', 'diff', '--from-schema-datasource', 'prisma/schema.prisma',
-        '--to-schema-datamodel', 'prisma/schema.prisma', '--exit-code');
+      const diff = runPrisma('migrate', 'diff', '--from-schema-datasource', 'prisma/schema.prisma',
+        '--to-schema-datamodel', 'prisma/schema.prisma', '--script');
+      // relationMode=prisma cannot represent these intentionally enforced database foreign keys.
+      const expectedForeignKeys = [
+        ['tfx_disziplinen_import_ids', 'tfx_disziplinen_import_ids_discipline_fkey'],
+        ['tfx_kampfrichter_einteilungen', 'tfx_judge_assignment_discipline_fkey'],
+        ['tfx_kampfrichter_einteilungen', 'tfx_judge_assignment_staff_fkey'],
+        ['tfx_personen', 'tfx_personen_int_vereineid_fkey'],
+        ['tfx_veranstaltungen_import_ids', 'tfx_veranstaltungen_import_ids_event_fkey'],
+        ['tfx_veranstaltungen_mitarbeiter', 'tfx_event_staff_event_fkey'],
+        ['tfx_veranstaltungen_mitarbeiter', 'tfx_event_staff_person_fkey'],
+        ['tfx_veranstaltungen_mitarbeiter_aufgaben', 'tfx_staff_task_staff_fkey'],
+        ['tfx_veranstaltungen_mitarbeiter_aufgaben', 'tfx_staff_task_type_fkey'],
+        ['tfx_veranstaltungen_mitarbeiter_manuelle_aufgaben', 'tfx_staff_manual_task_staff_fkey'],
+        ['tfx_veranstaltungen_mitarbeiter_manuelle_aufgaben', 'tfx_staff_manual_task_type_fkey'],
+        ['tfx_vereine_import_ids', 'tfx_vereine_import_ids_club_fkey'],
+      ].map(([table, constraint]) => `ALTER TABLE "${table}" DROP CONSTRAINT "${constraint}";`).sort();
+      const statements = diff.split(/\r?\n/).map(line => line.trim())
+        .filter(line => line && !line.startsWith('--')).sort();
+      expect(statements).toEqual(expectedForeignKeys);
       const squads = await client.query('SELECT "var_name" FROM "tfx_riegen" WHERE "int_veranstaltungenid" = 1');
       expect(squads.rows).toEqual([{ var_name: 'Alt' }]);
       await client.query('UPDATE "tfx_wertungen" SET "var_riege" = $1 WHERE "int_wettkaempfeid" = 1', ['Langer Riegenname']);
