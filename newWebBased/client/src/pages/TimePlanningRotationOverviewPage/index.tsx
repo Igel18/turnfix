@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
@@ -15,6 +15,7 @@ import { SquadLoadError } from '@/components/SquadLoadError'
 import { EventManagementTemplate } from '@/components/templates/EventManagementTemplate'
 import UnifiedModal from '@/components/UnifiedModal'
 import TimePlanningRotationOverview from '@/pages/TimePlanningRotationOverview'
+import { SquadAssignmentNotice } from '@/pages/TimePlanning/components/SquadAssignmentNotice'
 import {
   HelpPanels,
   TimePlanningFilters,
@@ -29,11 +30,10 @@ import {
 import type { TimeSettings } from '@/pages/TimePlanning/TimePlanning.types'
 import { DEFAULT_TIME_SETTINGS } from '@/pages/TimePlanning/TimePlanning.types'
 import {
-  loadRotationRoundFromStorage,
   loadTimeSettingsFromStorage,
-  saveRotationRoundToStorage,
   saveTimeSettingsToStorage,
 } from '@/pages/TimePlanning/timePlanningSettingsStorage'
+import { getRotationRoundFromSessionFilter } from '@/pages/TimePlanning/rotationUtils'
 
 const HELP_BUTTON_ACTIVE_CLASS = 'bg-blue-600 text-white border-blue-600'
 const HELP_BUTTON_DEFAULT_CLASS = 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
@@ -50,7 +50,6 @@ export default function TimePlanningRotationOverviewPage() {
   const [timeSettings, setTimeSettings] = useState<TimeSettings>(() =>
     eventId ? loadTimeSettingsFromStorage(eventId) : DEFAULT_TIME_SETTINGS
   )
-  const [selectedRotationRound, setSelectedRotationRound] = useState<number>(1)
   const [showTimeSettings, setShowTimeSettings] = useState(false)
   const [showWizard, setShowWizard] = useState(false)
   const [showHelp, setShowHelp] = useState(false)
@@ -82,15 +81,7 @@ export default function TimePlanningRotationOverviewPage() {
     sessionGroups,
   })
 
-  useEffect(() => {
-    if (!eventId) return
-    setSelectedRotationRound(loadRotationRoundFromStorage(eventId))
-  }, [eventId])
-
-  useEffect(() => {
-    if (!eventId) return
-    saveRotationRoundToStorage(eventId, selectedRotationRound)
-  }, [eventId, selectedRotationRound])
+  const selectedRotationRound = getRotationRoundFromSessionFilter(timePlanningFilters.sessionFilter)
 
   const saveTimeSettings = () => {
     if (eventId) saveTimeSettingsToStorage(eventId, timeSettings)
@@ -225,6 +216,7 @@ export default function TimePlanningRotationOverviewPage() {
     >
       {squadsError && <SquadLoadError onRetry={retrySquads} />}
       {showHelp && <HelpPanels />}
+      {!loading && competitions.length > 0 && squads.length === 0 && <SquadAssignmentNotice />}
 
       {loading ? (
         <div className="text-center py-8">
@@ -235,7 +227,6 @@ export default function TimePlanningRotationOverviewPage() {
         <div className="bg-white border rounded-lg p-6">
           <TimePlanningRotationOverview
             selectedRound={selectedRotationRound}
-            onSelectedRoundChange={setSelectedRotationRound}
             squads={mappedSquads}
             devices={mappedDevices}
             competitions={timePlanningFilters.filteredCompetitions}

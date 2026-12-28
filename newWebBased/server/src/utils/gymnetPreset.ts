@@ -16,6 +16,7 @@ import path from 'path';
 import prisma from '../lib/prisma';
 import { PrismaClient } from '@prisma/client';
 import { loadMappingProfile } from './gymnetMapping';
+import { DISCIPLINE_IDS } from './gymnetDisciplineIds';
 
 // ---------------------------------------------------------------------------
 // Types for the JSON schema
@@ -221,6 +222,27 @@ export async function applyGymNetPreset(customPrismaClient?: PrismaClient) {
         if (existingByName.int_sportid !== sportId) {
           warnings.push(`Disziplin "${device.name}" gehört zu einer anderen Sportart; keine automatische GymNet-Zuordnung.`);
           continue;
+        }
+        if (device.id === DISCIPLINE_IDS.PAR_BARREN_P && device.name === 'Par.-Barren P1-P9' &&
+            device.bol_m === true && device.bol_w === false &&
+            existingByName.bol_m === false && existingByName.bol_w === true) {
+          const correction = await db.tfx_disziplinen.updateMany({
+            where: {
+              int_disziplinenid: disziplinId,
+              var_name: device.name,
+              int_sportid: sportId,
+              bol_m: false,
+              bol_w: true,
+            },
+            data: { bol_m: true, bol_w: false },
+          });
+          if (correction.count !== 1) {
+            warnings.push(`Disziplin "${device.name}" wurde zwischenzeitlich geändert und nicht automatisch korrigiert.`);
+            continue;
+          }
+          existingByName.bol_m = true;
+          existingByName.bol_w = false;
+          warnings.push(`Disziplin "${device.name}": fehlerhafte Geschlechtszuordnung wurde auf männlich korrigiert.`);
         }
         if (existingByName.int_sportid !== sportId || existingByName.int_formelid !== disziplinData.int_formelid ||
             existingByName.bol_m !== device.bol_m || existingByName.bol_w !== device.bol_w) {

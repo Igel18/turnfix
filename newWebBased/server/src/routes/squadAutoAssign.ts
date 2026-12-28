@@ -5,8 +5,7 @@
  * Considers: gender separation, club grouping, age categories, squad size limits,
  * and break/pause support.
  * 
- * Squad naming: gender prefix + color abbreviation.
- * Examples: "wGlb" (weiblich gelb), "mRot" (männlich rot), "gBlau" (gemischt blau)
+ * Squad naming: gender prefix + color name.
  */
 
 import { Router } from 'express';
@@ -16,28 +15,28 @@ import prisma from '../lib/prisma';
 
 const router = Router();
 
-// ── Color palette for squad naming (abbreviations ≤ 4 chars to fit with prefix in 5 chars) ──
+// ── Color palette for squad naming ──
 const SQUAD_COLORS = [
-  { name: 'Rot', abbr: 'Rot' },
-  { name: 'Blau', abbr: 'Blau' },
-  { name: 'Grün', abbr: 'Grn' },
-  { name: 'Gelb', abbr: 'Glb' },
-  { name: 'Schwarz', abbr: 'Schw' },
-  { name: 'Weiß', abbr: 'Weiß' },
-  { name: 'Lila', abbr: 'Lila' },
-  { name: 'Orange', abbr: 'Oran' },
-  { name: 'Rosa', abbr: 'Rosa' },
-  { name: 'Grau', abbr: 'Grau' },
-  { name: 'Türkis', abbr: 'Türk' },
-  { name: 'Braun', abbr: 'Brn' },
-  { name: 'Mint', abbr: 'Mint' },
-  { name: 'Sand', abbr: 'Sand' },
-  { name: 'Navy', abbr: 'Navy' },
-  { name: 'Rubin', abbr: 'Rbn' },
-  { name: 'Gold', abbr: 'Gold' },
-  { name: 'Silber', abbr: 'Slbr' },
-  { name: 'Kupfer', abbr: 'Kpfr' },
-  { name: 'Jade', abbr: 'Jade' },
+  { name: 'Rot', backgroundColor: '#ff0000', textColor: '#ffffff' },
+  { name: 'Blau', backgroundColor: '#0000ff', textColor: '#ffffff' },
+  { name: 'Grün', backgroundColor: '#008000', textColor: '#ffffff' },
+  { name: 'Gelb', backgroundColor: '#ffff00', textColor: '#000000' },
+  { name: 'Schwarz', backgroundColor: '#000000', textColor: '#ffffff' },
+  { name: 'Weiß', backgroundColor: '#ffffff', textColor: '#000000' },
+  { name: 'Lila', backgroundColor: '#800080', textColor: '#ffffff' },
+  { name: 'Orange', backgroundColor: '#ffa500', textColor: '#000000' },
+  { name: 'Rosa', backgroundColor: '#ffc0cb', textColor: '#000000' },
+  { name: 'Grau', backgroundColor: '#808080', textColor: '#000000' },
+  { name: 'Türkis', backgroundColor: '#40e0d0', textColor: '#000000' },
+  { name: 'Braun', backgroundColor: '#8b4513', textColor: '#ffffff' },
+  { name: 'Mint', backgroundColor: '#98ffcc', textColor: '#000000' },
+  { name: 'Sand', backgroundColor: '#c2b280', textColor: '#000000' },
+  { name: 'Navy', backgroundColor: '#000080', textColor: '#ffffff' },
+  { name: 'Rubin', backgroundColor: '#9b111e', textColor: '#ffffff' },
+  { name: 'Gold', backgroundColor: '#ffd700', textColor: '#000000' },
+  { name: 'Silber', backgroundColor: '#c0c0c0', textColor: '#000000' },
+  { name: 'Kupfer', backgroundColor: '#b87333', textColor: '#000000' },
+  { name: 'Jade', backgroundColor: '#00a86b', textColor: '#000000' },
 ];
 
 // Gender prefixes for squad naming
@@ -66,6 +65,8 @@ const applyProposalSchema = z.object({
   squads: z.array(z.object({
     name: z.string().min(1).max(100),
     participantIds: z.array(z.number().int().positive()),
+    backgroundColor: z.string().regex(/^#[0-9a-f]{6}$/i).nullable().optional(),
+    textColor: z.string().regex(/^#[0-9a-f]{6}$/i).nullable().optional(),
   })),
   clearExisting: z.boolean().default(true),
 });
@@ -86,6 +87,8 @@ interface AutoAssignParticipant {
 interface ProposedSquad {
   name: string;
   colorName: string;
+  backgroundColor: string | null;
+  textColor: string | null;
   genderGroup: string;
   ageCategory: string | null;
   participants: AutoAssignParticipant[];
@@ -262,15 +265,9 @@ function generateSquadName(
     return `R${String(squadIndex).padStart(2, '0')}`;
   }
 
-  if (namingPrefix === 'none') {
-    // Just color abbreviation
-    return color.abbr.substring(0, 5);
-  }
-
-  // Gender prefix + color: "mRot", "wGlb"
-  const prefix = GENDER_PREFIX[genderGroup] || 'g';
-  const maxColorLen = 5 - prefix.length;
-  return `${prefix}${color.abbr.substring(0, maxColorLen)}`;
+  const prefix = namingPrefix === 'none' ? '' : GENDER_PREFIX[genderGroup] || 'g';
+  const cycle = Math.floor(colorIndex / SQUAD_COLORS.length);
+  return `${prefix}${color.name}${cycle > 0 ? cycle + 1 : ''}`;
 }
 
 /**
@@ -423,14 +420,17 @@ function generateProposal(
         do {
           name = generateSquadName(genderGroup, globalColorIndex + attempts, namingPrefix, globalSquadIndex + attempts);
           attempts++;
-        } while (existingSquadNames.has(name) && attempts < SQUAD_COLORS.length * 2);
+        } while (existingSquadNames.has(name));
         
         // Track the name to avoid duplicates within this proposal too
         existingSquadNames.add(name);
         
+        const color = SQUAD_COLORS[(globalColorIndex + attempts - 1) % SQUAD_COLORS.length];
         allSquads.push({
           name,
-          colorName: SQUAD_COLORS[(globalColorIndex + attempts - 1) % SQUAD_COLORS.length].name,
+          colorName: color.name,
+          backgroundColor: color.backgroundColor,
+          textColor: color.textColor,
           genderGroup,
           ageCategory: ageCat || null,
           participants: squadMembers,
@@ -446,10 +446,12 @@ function generateProposal(
   for (let i = 0; i < breakCount; i++) {
     const name = namingPrefix === 'number'
       ? `P${String(i + 1).padStart(2, '0')}`
-      : `Paus${i + 1 > 1 ? i + 1 : ''}`.substring(0, 5);
+      : `Paus${i + 1 > 1 ? i + 1 : ''}`;
     allSquads.push({
       name,
       colorName: 'Pause',
+      backgroundColor: null,
+      textColor: null,
       genderGroup: 'break',
       ageCategory: null,
       participants: [],
@@ -586,7 +588,8 @@ router.post('/auto-assign/apply', authenticateToken, async (req: AuthRequest, re
         if (squad.participantIds.length === 0) continue;
         await tx.tfx_riegen.upsert({
           where: { int_veranstaltungenid_var_name: { int_veranstaltungenid: eventId, var_name: squad.name } },
-          create: { int_veranstaltungenid: eventId, var_name: squad.name },
+          create: { int_veranstaltungenid: eventId, var_name: squad.name,
+            var_hintergrundfarbe: squad.backgroundColor ?? null, var_schriftfarbe: squad.textColor ?? null },
           update: {}
         });
         for (const participantId of squad.participantIds) {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { buildBahnenForRound, generateRoundRobinSchedule } from "./useTimePlanningRotationModel";
 import type { TimePlanningRotationProps } from "./TimePlanningRotation.types";
@@ -11,63 +11,33 @@ type TimePlanningRotationOverviewProps = Pick<
   TimePlanningRotationProps,
   "competitions" | "devices" | "squads"
 > & {
-  selectedRound?: number;
+  selectedRound?: number | null;
   onSelectedRoundChange?: (round: number) => void;
 };
 
 export default function TimePlanningRotationOverview({
   competitions,
   devices,
-  onSelectedRoundChange,
   selectedRound,
   squads,
 }: TimePlanningRotationOverviewProps) {
   const { t } = useTranslation();
-  const [internalSelectedRound, setInternalSelectedRound] = useState<number>(selectedRound ?? 1);
+  const rounds = selectedRound == null
+    ? Array.from(new Set(competitions.map(comp => comp.round || 1))).sort((a, b) => a - b)
+    : [selectedRound];
 
-  useEffect(() => {
-    if (selectedRound !== undefined) {
-      setInternalSelectedRound(selectedRound);
-    }
-  }, [selectedRound]);
+  if (rounds.length === 0) return <p className="text-center text-gray-400 italic py-8">{t("timePlanning.noLanesYet")}</p>;
 
-  const activeRound = selectedRound ?? internalSelectedRound;
+  return <div className="space-y-6">{rounds.map(round => (
+    <RotationRoundOverview key={round} activeRound={round} devices={devices} squads={squads}
+      competitions={selectedRound == null ? competitions.filter(comp => (comp.round || 1) === round) : competitions} />
+  ))}</div>;
+}
 
-  const setActiveRound = (round: number) => {
-    if (onSelectedRoundChange) {
-      onSelectedRoundChange(round);
-      return;
-    }
-    setInternalSelectedRound(round);
-  };
-
-  const competitionsByRound = useMemo(() => {
-    const grouped = new Map<number, TimePlanningRotationProps["competitions"]>();
-    competitions.forEach((comp) => {
-      const round = comp.round || 1;
-      if (!grouped.has(round)) {
-        grouped.set(round, []);
-      }
-      grouped.get(round)!.push(comp);
-    });
-
-    return Array.from(grouped.entries())
-      .sort(([a], [b]) => a - b)
-      .map(([round, comps]) => ({ round, competitions: comps }));
-  }, [competitions]);
-
-  useEffect(() => {
-    if (competitionsByRound.length === 0) {
-      return;
-    }
-
-    const hasActiveRound = competitionsByRound.some(({ round }) => round === activeRound);
-    if (hasActiveRound) {
-      return;
-    }
-
-    setActiveRound(competitionsByRound[0].round);
-  }, [competitionsByRound, activeRound]);
+function RotationRoundOverview({ competitions, devices, squads, activeRound }: Pick<
+  TimePlanningRotationProps, "competitions" | "devices" | "squads"
+> & { activeRound: number }) {
+  const { t } = useTranslation();
 
   const bahnenInRound = useMemo(
     () => buildBahnenForRound(competitions, squads, activeRound),

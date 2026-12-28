@@ -99,7 +99,16 @@ export function filterTimePlanningData(
     .filter(group => selectedSession === null || group.session === selectedSession)
     .map(group => ({
       ...group,
-      competitions: group.competitions.filter(competition => filteredCompetitionIds.has(competition.id)),
+      competitions: group.competitions
+        .filter(competition => filteredCompetitionIds.has(competition.id))
+        .map(competition => selectedSquad ? {
+          ...competition,
+          participantIds: competition.participantIdsBySquad
+            ? Object.prototype.hasOwnProperty.call(competition.participantIdsBySquad, selectedSquad.name)
+              ? competition.participantIdsBySquad[selectedSquad.name]
+              : []
+            : undefined,
+        } : competition),
       squads: group.squads.filter(squad => filteredSquadNames.has(squad.name)),
     }))
     .filter(group => {

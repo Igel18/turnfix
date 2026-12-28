@@ -30,6 +30,7 @@ router.get('/', authenticateToken, async (req: AuthRequest, res) => {
         int_bahn: true, // ✅ Include Bahn assignment
         tim_startzeit: true,
         tim_einturnen: true,
+        tfx_wertungen: { select: { int_teilnehmerid: true, var_riege: true } },
         tfx_veranstaltungen: {
           select: {
             dat_von: true
@@ -59,9 +60,28 @@ router.get('/', authenticateToken, async (req: AuthRequest, res) => {
       disciplineCountMap.set(row.int_wettkaempfeid, row._count.int_disziplinenid);
     }
 
-    const competitions: CompetitionScheduleEntry[] = competitionsData.map(comp =>
-      mapCompetitionToScheduleEntry(comp, disciplineCountMap.get(comp.int_wettkaempfeid) || 0)
-    );
+    const competitions: (CompetitionScheduleEntry & {
+      participantIds: number[];
+      participantIdsBySquad: Record<string, number[]>;
+    })[] = competitionsData.map(comp => {
+      const participantIds = new Set<number>();
+      const participantIdsBySquad = new Map<string, Set<number>>();
+      for (const wertung of comp.tfx_wertungen) {
+        if (wertung.int_teilnehmerid === null) continue;
+        participantIds.add(wertung.int_teilnehmerid);
+        if (wertung.var_riege) {
+          if (!participantIdsBySquad.has(wertung.var_riege)) participantIdsBySquad.set(wertung.var_riege, new Set());
+          participantIdsBySquad.get(wertung.var_riege)!.add(wertung.int_teilnehmerid);
+        }
+      }
+      return {
+        ...mapCompetitionToScheduleEntry(comp, disciplineCountMap.get(comp.int_wettkaempfeid) || 0),
+        participantIds: Array.from(participantIds),
+        participantIdsBySquad: Object.fromEntries(
+          Array.from(participantIdsBySquad, ([name, ids]) => [name, Array.from(ids)])
+        )
+      };
+    });
 
     // Get squad-discipline assignments with rotation information (int_runde, bol_erstes_geraet)
     const squadDisciplinesRaw = await prisma.tfx_riegen_x_disziplinen.findMany({

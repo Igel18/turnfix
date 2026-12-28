@@ -172,7 +172,9 @@ Sondercodes:
 
 ## Feste Disziplin-IDs (DB-Wizard)
 
-Der DB-Wizard (`gymnetPreset.ts`) erstellt alle 78 Disziplinen mit **festen IDs**. Da der Wizard immer in eine leere Datenbank importiert, sind die IDs deterministisch.
+Der DB-Wizard (`gymnetPreset.ts`) verwendet bevorzugte Preset-IDs. Belegte IDs werden nicht überschrieben; die GymNet-Zuordnungen werden auf die tatsächlich verwendeten Datenbank-IDs angelegt.
+
+Beim erneuten GymNet-Preset-Import korrigiert der Wizard bei „Par.-Barren P1-P9“ gezielt die früher fehlerhaft angelegten Geschlechtsmerkmale `m=false, w=true` auf `m=true, w=false`. Andere bestehende Abweichungen bleiben erhalten und werden gemeldet.
 
 ### ID-Schema
 

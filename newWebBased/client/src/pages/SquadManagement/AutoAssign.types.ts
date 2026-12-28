@@ -29,6 +29,8 @@ export interface AutoAssignParticipant {
 export interface ProposedSquad {
   name: string;
   colorName: string;
+  backgroundColor: string | null;
+  textColor: string | null;
   genderGroup: string;
   ageCategory: string | null;
   participants: AutoAssignParticipant[];

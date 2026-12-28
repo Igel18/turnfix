@@ -31,11 +31,26 @@ describe('label profile selection', () => {
     render(<LabelConfigModal isOpen onClose={vi.fn()} onPrint={print} onTestPrint={vi.fn()} participantCount={2} />)
     await waitFor(() => expect(screen.getByLabelText('eventParticipants.labelConfig.template')).toHaveValue('6'))
     expect(screen.getByLabelText('labelDesign.select')).toHaveValue('2')
+    expect(screen.queryByLabelText('eventParticipants.labelConfig.rows')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/eventParticipants.labelConfig.width/)).not.toBeInTheDocument()
+    expect(screen.queryByText('eventParticipants.labelConfig.preset.a4-2x7')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('eventParticipants.labelConfig.sortBy')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('eventParticipants.labelConfig.template'), { target: { value: '5' } })
     fireEvent.change(screen.getByLabelText('labelDesign.select'), { target: { value: '1' } })
     fireEvent.click(screen.getByRole('button', { name: 'eventParticipants.labelConfig.generatePDF' }))
     expect(print).toHaveBeenCalledWith(expect.objectContaining({ rows: 7, design }))
     expect(apiPut).not.toHaveBeenCalled()
+  })
+
+  it('offers cancel and save actions after the format fields in management mode', async () => {
+    const close = vi.fn()
+    render(<LabelConfigEditor isOpen management initialTemplateId={5} onClose={close} />)
+    await screen.findByDisplayValue('Printer')
+    const cancel = screen.getByRole('button', { name: 'common.cancel' })
+    const save = screen.getByRole('button', { name: 'common.save' })
+    expect(cancel.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.click(cancel)
+    expect(close).toHaveBeenCalledOnce()
   })
 
   it('edits only the profile opened by the list', async () => {
@@ -45,7 +60,7 @@ describe('label profile selection', () => {
     await waitFor(() => expect(screen.getByLabelText('eventParticipants.labelConfig.templateName')).toHaveValue('Printer'))
     expect(screen.queryByLabelText('eventParticipants.labelConfig.template')).not.toBeInTheDocument()
     fireEvent.change(document.getElementById('label-offsetX')!, { target: { value: '1' } })
-    fireEvent.click(screen.getByRole('button', { name: 'eventParticipants.labelConfig.saveChanges' }))
+    fireEvent.click(screen.getByRole('button', { name: 'common.save' }))
     await waitFor(() => expect(apiPut).toHaveBeenCalledWith('/configuration/label-templates/5', {
       name: 'Printer', config: { ...config, offsetX: 1 },
     }))
@@ -57,7 +72,7 @@ describe('label profile selection', () => {
     render(<LabelConfigEditor isOpen management initialTemplateId={null} />)
     await waitFor(() => expect(screen.getByLabelText('eventParticipants.labelConfig.template')).toBeEnabled())
     fireEvent.change(screen.getByLabelText('eventParticipants.labelConfig.templateName'), { target: { value: 'New' } })
-    fireEvent.click(screen.getByRole('button', { name: 'eventParticipants.labelConfig.saveNew' }))
+    fireEvent.click(screen.getByRole('button', { name: 'common.save' }))
     await waitFor(() => expect(apiPost).toHaveBeenCalled())
     expect(vi.mocked(apiPost).mock.calls[0][1].config).not.toHaveProperty('startRow')
   })

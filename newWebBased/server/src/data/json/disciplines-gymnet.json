@@ -1343,8 +1343,8 @@
       "symbol": "/icons/barren.png",
       "formula": "P-Wettkampf",
       "sport": "Turnen DTB P",
-      "bol_m": false,
-      "bol_w": true,
+      "bol_m": true,
+      "bol_w": false,
       "isP": true,
       "fields": [
         {

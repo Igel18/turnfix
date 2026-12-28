@@ -2934,6 +2934,8 @@
     "noSessionSelected": "Bitte einen Durchgang auswählen.",
     "editSessionTimes": "Durchgangszeiten bearbeiten",
     "applySessionStartToAllCompetitions": "Startzeit für alle Wettkämpfe in Durchgang {{session}} setzen.",
+    "sessionNeedsCompetition": "Fügen Sie diesem Durchgang zuerst einen Wettkampf hinzu, bevor Sie eine Startzeit speichern.",
+    "squadAssignmentRequired": "Für die Zeitplanung müssen zuerst Teilnehmer Riegen zugeordnet werden.",
     "lanesAssigned": "Bahnen belegt",
     "lanesTitle": "Bahnen",
     "laneLabel": "Bahn",

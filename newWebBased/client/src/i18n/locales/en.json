@@ -2900,6 +2900,8 @@
     "noSessionSelected": "Please select a session.",
     "editSessionTimes": "Edit session times",
     "applySessionStartToAllCompetitions": "Set start time for all competitions in session {{session}}.",
+    "sessionNeedsCompetition": "Add a competition to this session before saving a start time.",
+    "squadAssignmentRequired": "Assign participants to squads before planning the schedule.",
     "lanesAssigned": "Lanes assigned",
     "lanesTitle": "Lanes",
     "laneLabel": "Lane",

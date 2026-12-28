@@ -256,18 +256,16 @@ export function LabelConfigEditor({ isOpen, onClose, onPrint, onTestPrint, parti
         <div className="space-y-2 rounded border p-3">
           {(!management || initialTemplateId === null) && <><label htmlFor="label-template" className="block font-medium">{t('eventParticipants.labelConfig.template')}</label>
           <select id="label-template" value={selectedId} onChange={event => selectTemplate(event.target.value)} disabled={loading || saving} className="w-full rounded border p-2">
-            {BUILT_IN_TEMPLATES.map(template => <option key={template.key} value={template.key}>{t(`eventParticipants.labelConfig.preset.${template.key}`)}</option>)}
+            {management && BUILT_IN_TEMPLATES.map(template => <option key={template.key} value={template.key}>{t(`eventParticipants.labelConfig.preset.${template.key}`)}</option>)}
             {!management && templates.map(template => <option key={template.id} value={template.id}>{template.name}</option>)}
           </select></>}
           {management && <>
           <label htmlFor="label-template-name" className="block">{t('eventParticipants.labelConfig.templateName')}</label>
           <input id="label-template-name" maxLength={100} value={templateName} onChange={event => setTemplateName(event.target.value)} className="w-full rounded border p-2" />
-          <div className="flex flex-wrap gap-2">
-            {initialTemplateId === null && <button type="button" onClick={() => void saveTemplate(false)} disabled={loading || !loaded || saving || !isConfigValid || !templateName.trim()} className="rounded border px-3 py-1 disabled:opacity-50">{t('eventParticipants.labelConfig.saveNew')}</button>}
-            {initialTemplateId !== null && <button type="button" onClick={() => void saveTemplate(true)} disabled={loading || !loaded || saving || !isConfigValid || !isStoredTemplate || !templateName.trim()} className="rounded border px-3 py-1 disabled:opacity-50">{t('eventParticipants.labelConfig.saveChanges')}</button>}
-          </div></>}
+          </>}
         </div>
         {error && <div role="alert" className="text-red-700">{error} {!loaded && <button type="button" onClick={() => void loadLabelConfig()} className="underline">{t('eventParticipants.labelConfig.retry')}</button>}</div>}
+        {management && <>
         <p className="text-sm text-gray-700">{t('eventParticipants.labelConfig.printHint')}</p>
         {/* Rows and Columns */}
         <div className="grid grid-cols-2 gap-4">
@@ -412,8 +410,6 @@ export function LabelConfigEditor({ isOpen, onClose, onPrint, onTestPrint, parti
             </div>
           ))}
         </div>
-        {!isConfigValid && <p role="alert" className="text-red-700">{t('eventParticipants.labelConfig.invalidLayout')}</p>}
-
         {/* Show Borders Checkbox */}
         <div className="flex items-center">
           <input
@@ -433,6 +429,15 @@ export function LabelConfigEditor({ isOpen, onClose, onPrint, onTestPrint, parti
             {t('eventParticipants.labelConfig.testPage')}
           </button>
         )}
+        </>}
+        {!isConfigValid && <p role="alert" className="text-red-700">{t('eventParticipants.labelConfig.invalidLayout')}</p>}
+
+        {management && <div className="flex justify-end gap-3">
+          <button type="button" onClick={onClose} disabled={saving} className="rounded-lg bg-gray-200 px-4 py-2 text-gray-700 hover:bg-gray-300">{t('common.cancel')}</button>
+          <button type="button" onClick={() => void saveTemplate(initialTemplateId !== null)}
+            disabled={loading || !loaded || saving || !isConfigValid || (initialTemplateId !== null && !isStoredTemplate) || !templateName.trim()}
+            className="rounded-lg bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 disabled:opacity-50">{t('common.save')}</button>
+        </div>}
 
         {!management && <><div>
           <label htmlFor="label-design" className="block font-medium">{t('labelDesign.select')}</label>
@@ -457,10 +462,11 @@ export function LabelConfigEditor({ isOpen, onClose, onPrint, onTestPrint, parti
           <p className="text-xs text-gray-500 mb-3">{t('eventParticipants.labelConfig.startPositionHint')}</p>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="label-start-row" className="block text-sm font-medium text-gray-700 mb-1">
                 {t('eventParticipants.labelConfig.startRow')}
               </label>
               <input
+                id="label-start-row"
                 type="number"
                 required
                 min="1"
@@ -471,10 +477,11 @@ export function LabelConfigEditor({ isOpen, onClose, onPrint, onTestPrint, parti
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="label-start-column" className="block text-sm font-medium text-gray-700 mb-1">
                 {t('eventParticipants.labelConfig.startColumn')}
               </label>
               <input
+                id="label-start-column"
                 type="number"
                 required
                 min="1"

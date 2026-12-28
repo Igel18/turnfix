@@ -27,6 +27,27 @@ vi.mock('react-i18next', () => ({
 describe('TimePlanningRotationOverview', () => {
   const devices = [{ name: 'Boden' }, { name: 'Sprung' }]
 
+  it('shows all sessions by default and keeps identically numbered lanes separate', () => {
+    render(
+      <TimePlanningRotationOverview
+        devices={devices}
+        competitions={[
+          { id: 11, name: 'WK R1', round: 1, participantCount: 1, int_bahn: 1 },
+          { id: 22, name: 'WK R2', round: 2, participantCount: 1, int_bahn: 1 },
+        ]}
+        squads={[
+          { name: 'Riege A', participantCount: 1, competitionIds: [11] },
+          { name: 'Riege B', participantCount: 1, competitionIds: [22] },
+        ]}
+      />,
+    )
+    expect(screen.getByText('Session 1')).toBeInTheDocument()
+    expect(screen.getByText('Session 2')).toBeInTheDocument()
+    expect(screen.getAllByText(/Lane 1/)).toHaveLength(2)
+    expect(screen.getByRole('columnheader', { name: 'Riege A' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Riege B' })).toBeInTheDocument()
+  })
+
   it('displays configured squad colors in rotation headers', () => {
     render(
       <TimePlanningRotationOverview

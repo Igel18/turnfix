@@ -181,7 +181,7 @@ export function SessionsView({
                 </div>
                 <div className="bg-gray-50 rounded px-2 py-2 text-gray-700">
                   <div className="text-[11px] text-gray-500">{t('timePlanning.participants')}</div>
-                  <div className="font-semibold text-gray-900">{getSessionParticipantCount(group)}</div>
+                  <div className="font-semibold text-gray-900">{getSessionParticipantCount(group) ?? '–'}</div>
                 </div>
                 <div className="bg-gray-50 rounded px-2 py-2 text-gray-700">
                   <div className="text-[11px] text-gray-500">{t('timePlanning.estimatedDurationShort')}</div>
@@ -350,7 +350,7 @@ export function SessionsView({
                   {sessionSummary.devices} {t('timePlanning.devices')}
                 </div>
                 <div className="bg-white border rounded p-2 text-gray-700">
-                  {sessionSummary.participants} {t('timePlanning.participants')}
+                  {sessionSummary.participants ?? '–'} {t('timePlanning.participants')}
                 </div>
               </div>
               <button

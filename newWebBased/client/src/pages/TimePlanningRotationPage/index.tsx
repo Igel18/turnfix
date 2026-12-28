@@ -15,6 +15,7 @@ import { SquadLoadError } from '@/components/SquadLoadError'
 import { EventManagementTemplate } from '@/components/templates/EventManagementTemplate'
 import UnifiedModal from '@/components/UnifiedModal'
 import TimePlanningRotation, { TimePlanningRotationRef } from '@/pages/TimePlanningRotation'
+import { SquadAssignmentNotice } from '@/pages/TimePlanning/components/SquadAssignmentNotice'
 import {
   HelpPanels,
   TimePlanningFilters,
@@ -223,6 +224,7 @@ export default function TimePlanningRotationPage() {
     >
       {squadsError && <SquadLoadError onRetry={retrySquads} />}
       {showHelp && <HelpPanels />}
+      {!loading && competitions.length > 0 && squads.length === 0 && <SquadAssignmentNotice />}
 
       {loading ? (
         <div className="text-center py-8">

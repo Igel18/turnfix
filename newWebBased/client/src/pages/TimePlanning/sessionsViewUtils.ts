@@ -12,8 +12,9 @@ export function getCompetitionParticipantCount(group: SessionGroup, competitionI
   )
 }
 
-export function getSessionParticipantCount(group: SessionGroup): number {
-  return group.squads.reduce((sum, squad) => sum + squad.participantCount, 0)
+export function getSessionParticipantCount(group: SessionGroup): number | null {
+  if (group.competitions.some(competition => !competition.participantIds)) return null
+  return new Set(group.competitions.flatMap(competition => competition.participantIds ?? [])).size
 }
 
 export function getSessionDeviceCount(group: SessionGroup): number {
