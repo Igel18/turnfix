@@ -259,7 +259,7 @@ export default function UnifiedPageHeader({
                 }`}
               >
                 <TableCellsIcon className="h-4 w-4 mr-1.5" />
-                Table
+                {t('common.viewTable')}
               </button>
               <button
                 onClick={() => onViewModeChange('grid')}
@@ -270,7 +270,7 @@ export default function UnifiedPageHeader({
                 }`}
               >
                 <Squares2X2Icon className="h-4 w-4 mr-1.5" />
-                Grid
+                {t('common.viewGrid')}
               </button>
             </div>
           )}
@@ -283,7 +283,7 @@ export default function UnifiedPageHeader({
         <div className="max-w-7xl mx-auto">
           <div className="mt-4 bg-blue-50 border border-blue-200 rounded-md p-3">
           <p className="text-sm text-blue-800">
-            <span className="font-medium">Selected Event:</span> {selectedEvent.var_eventname}
+            <span className="font-medium">{t('common.selectedEvent')}:</span> {selectedEvent.var_eventname}
           </p>
         </div>
         </div>

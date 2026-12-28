@@ -112,6 +112,27 @@ describe('judge assignments', () => {
     ]);
   });
 
+  it('updates assignments atomically and rejects conflicts, invalid stations and other events', async () => {
+    const first = { staffId, disciplineId: apparatus1, round: 1, lane: 1 };
+    const second = { ...first, lane: 2 };
+    const created = await request(app).post(`/judges/${eventId}`).send(first).expect(201);
+    await request(app).put(`/judges/${eventId}/${created.body.id}`).send(second).expect(200);
+    const duplicate = await request(app).post(`/judges/${eventId}`).send(first).expect(201);
+    await request(app).put(`/judges/${eventId}/${created.body.id}`).send(first).expect(409);
+    await request(app).put(`/judges/${eventId}/${created.body.id}`)
+      .send({ ...second, disciplineId: apparatusWithoutLane }).expect(409);
+    await request(app).put(`/judges/${eventId}/${created.body.id}`)
+      .send({ ...second, staffId: otherStaffId }).expect(404);
+    await request(app).put(`/judges/${otherEventId}/${created.body.id}`)
+      .send({ ...first, staffId: otherStaffId }).expect(404);
+    const response = await request(app).get(`/judges/${eventId}`).expect(200);
+    const station = response.body.stations.find((s: { lane: number; disciplineId: number }) =>
+      s.lane === 2 && s.disciplineId === apparatus1);
+    expect(station.judges).toEqual([expect.objectContaining({ id: created.body.id, staffId })]);
+    await request(app).delete(`/judges/${eventId}/${created.body.id}`).expect(200);
+    await request(app).delete(`/judges/${eventId}/${duplicate.body.id}`).expect(200);
+  });
+
   it('permits multiple judges and multiple lanes or apparatus, but not duplicates or unplanned stations', async () => {
     const post = (body: object) => request(app).post(`/judges/${eventId}`).send(body);
     const first = { staffId, disciplineId: apparatus1, round: 1, lane: 1 };

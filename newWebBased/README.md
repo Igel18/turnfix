@@ -156,8 +156,9 @@ import fields do not erase existing values.
 
 ## Event staff and GymNet spreadsheets
 
-The event setup includes an event staff page for assigning existing persons,
-editing additional tasks and removing assignments without deleting the person.
+The event setup includes an event staff page for assigning existing persons
+and editing additional tasks in dialogs, and removing assignments without
+deleting the person.
 GymNet XLS/XLSX employee files can be imported there or selected in the event
 import wizard. The file is processed in memory and is not retained.
 
@@ -189,9 +190,11 @@ they are listed on the assignment page instead of being placed on lane 1.
 Any event staff member can be assigned to multiple apparatus or lanes, while
 duplicate assignments to the same station are prevented.
 
-Assignments remain saved if time planning changes. Stations no longer present
-in the schedule are marked as stale; their assignments can be removed, but no
-new judges can be added there. Removing an event staff member also removes their
+Assignments can be added or edited in a dialog. Editing moves an assignment in
+one update; conflicts leave the original assignment intact. Assignments remain
+saved if time planning changes. Stations no longer present in the schedule are
+marked as stale; their assignments can be removed or moved to a valid station,
+but no new judges can be added there. Removing an event staff member also removes their
 judge assignments, without deleting the person.
 The PDF export includes all rounds, with apparatus and lanes in a grid. It marks
 stale assignments and lists competitions without a lane; more than three lanes

@@ -460,6 +460,7 @@ const PersonsUnified: React.FC = () => {
         renderTableHeaders={renderTableHeaders}
         renderTableRow={renderTableRow}
         renderCard={renderCard}
+        renderEmptyState={() => <p className="py-12 text-center text-gray-500">{t('persons.noPersons')}</p>}
       />
 
       <PersonFormModal

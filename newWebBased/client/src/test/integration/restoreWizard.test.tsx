@@ -75,8 +75,10 @@ describe('restore wizard', () => {
     expect(screen.getByRole('button', { name: /wiederherstellung läuft/i })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: /wiederherstellung läuft/i }));
     expect(screen.getByRole('button', { name: /zurück zur einrichtung/i })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /schließen/i })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    const closeButtons = screen.getAllByRole('button', { name: /schließen/i });
+    expect(closeButtons).toHaveLength(2);
+    closeButtons.forEach(button => expect(button).toBeDisabled());
+    fireEvent.click(closeButtons[0]);
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).not.toHaveBeenCalled();
     expect(post).toHaveBeenCalledTimes(1);

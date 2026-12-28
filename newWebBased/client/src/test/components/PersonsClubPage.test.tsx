@@ -41,7 +41,7 @@ describe('person club page', () => {
     await waitFor(() => expect(select).toHaveValue('42'));
     fireEvent.change(select, { target: { value: '' } });
     fireEvent.change(screen.getByLabelText('persons.gymnetId.label'), { target: { value: '000100' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Update Person' }));
+    fireEvent.click(screen.getByRole('button', { name: 'persons.form.save' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/persons/7', expect.objectContaining({
       method: 'PUT',
       body: expect.stringContaining('"int_vereineid":null'),
