@@ -18,7 +18,7 @@ interface Props {
 const groups: ReadonlyArray<{ key: string; paths: readonly string[] }> = [
   { key: 'people', paths: ['/countries', '/associations', '/regions', '/clubs', '/participants', '/persons', '/locations'] },
   { key: 'disciplines', paths: ['/areas', '/disciplines', '/sports', '/formulas', '/discipline-groups', '/discipline-fields'] },
-  { key: 'resources', paths: ['/certificate-layouts', '/label-settings', '/status-management', '/documents', '/events'] },
+  { key: 'resources', paths: ['/certificate-layouts', '/label-formats', '/label-designs', '/status-management', '/documents', '/events'] },
 ]
 
 export function DatabaseManagementSection({ statistics, isCollapsed, onToggle }: Props) {

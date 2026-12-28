@@ -1,8 +1,10 @@
-import { PrinterIcon } from '@heroicons/react/24/outline'
+import { PaintBrushIcon, TagIcon } from '@heroicons/react/24/outline'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import UnifiedPageHeader from '@/components/UnifiedPageHeader'
 import UnifiedModal, { UnifiedConfirmModal } from '@/components/UnifiedModal'
+import { AddButton } from '@/components/ui/ActionButtons'
 import { UnifiedActionButtons } from '@/components/templates/EventManagementTemplate'
 import { LabelConfigEditor, type LabelTemplate } from '@/pages/EventParticipants/components/LabelConfigModal'
 import { useLabelPrinting } from '@/pages/EventParticipants/hooks/useLabelPrinting'
@@ -13,13 +15,14 @@ import LabelDesignManager from './LabelDesignManager'
 type Preferences = { templateId: number | null; designId: number | null }
 type Dialog = { kind: 'template' | 'design'; id: number | null }
 
-export default function LabelSettings() {
+export default function LabelSettings({ kind }: { kind: 'template' | 'design' }) {
   const { t } = useTranslation()
   const { generateLabelTestPDF } = useLabelPrinting({ participants: [], competitions: [], eventId: 'settings' })
   const [templates, setTemplates] = useState<LabelTemplate[]>([])
   const [designs, setDesigns] = useState<LabelDesign[]>([])
   const [preferences, setPreferences] = useState<Preferences>({ templateId: null, designId: null })
   const [loading, setLoading] = useState(true)
+  const [loaded, setLoaded] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [dialog, setDialog] = useState<Dialog | null>(null)
@@ -31,6 +34,7 @@ export default function LabelSettings() {
 
   const load = async () => {
     setLoading(true)
+    setLoaded(false)
     setError('')
     try {
       invalidateCache('/configuration/label-preferences')
@@ -38,16 +42,17 @@ export default function LabelSettings() {
       invalidateCache('/configuration/label-designs')
       const selected: Preferences = await apiGet('/configuration/label-preferences')
       const [profiles, layouts]: [LabelTemplate[], LabelDesign[]] = await Promise.all([
-        apiGet('/configuration/label-templates'), apiGet('/configuration/label-designs'),
+        apiGet('/configuration/label-templates'), kind === 'design' ? apiGet('/configuration/label-designs') : Promise.resolve([]),
       ])
       if (!Array.isArray(profiles) || !Array.isArray(layouts) ||
         (selected.templateId !== null && !profiles.some(item => item.id === selected.templateId)) ||
-        (selected.designId !== null && !layouts.some(item => item.id === selected.designId))) {
+        (kind === 'design' && selected.designId !== null && !layouts.some(item => item.id === selected.designId))) {
         throw new Error('Invalid label settings response')
       }
       setTemplates(profiles)
       setDesigns(layouts)
       setPreferences(selected)
+      setLoaded(true)
     } catch (loadError) {
       console.error('Failed to load label settings:', loadError)
       setError(t(loadError instanceof Error && loadError.message === 'Invalid legacy label settings'
@@ -112,25 +117,24 @@ export default function LabelSettings() {
   const format = formatId === 'original' && originalFormat ? originalFormat
     : selectedFormat ? { width: selectedFormat.config.width, height: selectedFormat.config.height }
       : { width: Number.NaN, height: Number.NaN }
+  const entries = kind === 'template' ? templates : designs
+  const defaultId = kind === 'template' ? preferences.templateId : preferences.designId
 
   return <div className="max-w-7xl mx-auto">
-    <UnifiedPageHeader title={t('labelSettings.title')} subtitle={t('labelSettings.subtitle')}
-      icon={PrinterIcon} showEventContext={false} />
+    <UnifiedPageHeader title={t(kind === 'template' ? 'labelSettings.formatsTitle' : 'labelDesign.title')}
+      subtitle={t(kind === 'template' ? 'labelSettings.formatsSubtitle' : 'labelSettings.designsSubtitle')}
+      icon={kind === 'template' ? TagIcon : PaintBrushIcon} showEventContext={false}
+      customBelowActions={<AddButton onClick={() => openDialog({ kind, id: null })}
+        label={t(kind === 'template' ? 'labelSettings.addProfile' : 'labelDesign.newDesign')}
+        disabled={loading || !loaded || busy || (kind === 'design' && !templates.length)} />} />
     <div className="space-y-6 p-6">
       {error && <p role="alert" className="text-red-700">{error}{' '}
         <button type="button" className="underline" onClick={() => void load()}>{t('labelDesign.retry')}</button></p>}
-      {loading ? <p>{t('common.loading')}</p> : (['template', 'design'] as const).map(kind => {
-        const entries = kind === 'template' ? templates : designs
-        const defaultId = kind === 'template' ? preferences.templateId : preferences.designId
-        return <section key={kind} className="rounded-lg border bg-white p-6 shadow">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 className="text-xl font-semibold">{t(kind === 'template' ? 'labelSettings.profiles' : 'labelDesign.title')}</h2>
-            <button type="button" disabled={busy || (kind === 'design' && !templates.length)}
-              className="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-50"
-              onClick={() => openDialog({ kind, id: null })}>
-              {t(kind === 'template' ? 'labelSettings.addProfile' : 'labelDesign.newDesign')}
-            </button>
-          </div>
+      {kind === 'design' && loaded && !loading && !templates.length && <p>
+        {t('labelSettings.noFormatForDesign')}{' '}
+        <Link className="text-blue-700 underline" to="/label-formats">{t('labelSettings.formatsTitle')}</Link>
+      </p>}
+      {loading ? <p>{t('common.loading')}</p> : loaded && <section className="rounded-lg border bg-white p-6 shadow">
           {!entries.length ? <p>{t('labelSettings.empty')}</p> :
             <table className="w-full text-left text-sm">
               <thead><tr><th className="p-2">{t('labelSettings.name')}</th><th className="p-2">{t('labelSettings.default')}</th><th className="p-2">{t('labelSettings.actions')}</th></tr></thead>
@@ -143,8 +147,7 @@ export default function LabelSettings() {
                   onEdit={() => openDialog({ kind, id: item.id })} onDelete={() => setPendingDelete({ kind, id: item.id })} />}</td>
               </tr>)}</tbody>
             </table>}
-        </section>
-      })}
+        </section>}
     </div>
     <UnifiedModal isOpen={dialog !== null} onClose={closeDialog} closeDisabled={dialogSaving} size="3xl" fullHeight showFooter={false}
       title={t(dialog?.kind === 'template'

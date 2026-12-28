@@ -42,7 +42,7 @@ describe('label preferences', () => {
 
   it('imports legacy values once under concurrent requests without overwriting existing names', async () => {
     const existing = await prisma.tfx_etiketten_vorlagen.create({
-      data: { var_name: 'Standardprofil', js_einstellungen: { ...legacy, rows: 15 } },
+      data: { var_name: 'Standardformat', js_einstellungen: { ...legacy, rows: 15 } },
     });
     const responses = await Promise.all(Array.from({ length: 5 }, () =>
       request(app).get('/configuration/label-preferences').expect(200)));
@@ -50,7 +50,7 @@ describe('label preferences', () => {
     const profiles = await prisma.tfx_etiketten_vorlagen.findMany({ orderBy: { var_name: 'asc' } });
     expect(profiles).toHaveLength(2);
     expect(profiles[0].js_einstellungen).toEqual({ ...legacy, rows: 15 });
-    expect(profiles[1]).toMatchObject({ var_name: 'Standardprofil 2', js_einstellungen: legacy });
+    expect(profiles[1]).toMatchObject({ var_name: 'Standardformat 2', js_einstellungen: legacy });
     expect(await prisma.tfx_etiketten_designs.count()).toBe(1);
     jest.mocked(loadConfig).mockRejectedValue(new Error('legacy config is no longer available'));
     await request(app).get('/configuration/label-preferences').expect(200);
@@ -58,10 +58,13 @@ describe('label preferences', () => {
   });
 
   it('reuses an identical profile and does not recreate a deleted imported profile', async () => {
-    const existing = await prisma.tfx_etiketten_vorlagen.create({ data: { var_name: 'Mine', js_einstellungen: legacy } });
+    const existing = await prisma.tfx_etiketten_vorlagen.create({ data: { var_name: 'Standardprofil', js_einstellungen: legacy } });
     const initial = await request(app).get('/configuration/label-preferences').expect(200);
     expect(initial.body.templateId).toBe(existing.int_etiketten_vorlagenid);
     expect(await prisma.tfx_etiketten_vorlagen.count()).toBe(1);
+    expect((await prisma.tfx_etiketten_vorlagen.findUniqueOrThrow({
+      where: { int_etiketten_vorlagenid: existing.int_etiketten_vorlagenid },
+    })).var_name).toBe('Standardprofil');
     await request(app).delete(`/configuration/label-templates/${initial.body.templateId}`).expect(200);
     const after = await request(app).get('/configuration/label-preferences').expect(200);
     expect(after.body.templateId).toBeNull();

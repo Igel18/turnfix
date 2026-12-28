@@ -25,6 +25,7 @@ interface EventDetailsForPdf {
 }
 
 interface StatisticsForPdf {
+  staffTasks: { judge: number; helper: number; office: number; other: number; unclassified: number }
   totalParticipants: number
   maleParticipants: number
   femaleParticipants: number
@@ -131,24 +132,13 @@ export const exportEventManagementPDF = ({ selectedEvent, eventDetails, statisti
     })
   }
 
-  if (eventDetails.int_kampfrichter || eventDetails.int_helfer || eventDetails.int_edv) {
-    yPosition += PDF_CONFIG.spacing.section
-    yPosition = checkPageBreak(yPosition, 30)
-    yPosition = addSectionTitle(doc, t('eventManagement.staffRequirements'), yPosition)
-
-    if (eventDetails.int_kampfrichter) {
-      yPosition = checkPageBreak(yPosition, 10)
-      yPosition = addLabeledValue(doc, `  ${t('eventManagement.form.numberOfJudges')}`, eventDetails.int_kampfrichter.toString(), contentArea.startX, yPosition)
-    }
-    if (eventDetails.int_helfer) {
-      yPosition = checkPageBreak(yPosition, 10)
-      yPosition = addLabeledValue(doc, `  ${t('eventManagement.form.numberOfHelpers')}`, eventDetails.int_helfer.toString(), contentArea.startX, yPosition)
-    }
-    if (eventDetails.int_edv) {
-      yPosition = checkPageBreak(yPosition, 10)
-      yPosition = addLabeledValue(doc, `  ${t('eventManagement.form.numberOfCompOffice')}`, eventDetails.int_edv.toString(), contentArea.startX, yPosition)
-    }
-  }
+  yPosition += PDF_CONFIG.spacing.section
+  yPosition = checkPageBreak(yPosition, 30)
+  yPosition = addSectionTitle(doc, t('eventStaff.taskStatistics'), yPosition)
+  ;(['judge', 'helper', 'office', 'other', 'unclassified'] as const).forEach(category => {
+    yPosition = checkPageBreak(yPosition, 10)
+    yPosition = addLabeledValue(doc, `  ${t(`eventStaff.categories.${category}`)}`, statistics.staffTasks[category].toString(), contentArea.startX, yPosition)
+  })
 
   if (eventDetails.txt_hinweise) {
     yPosition += PDF_CONFIG.spacing.section

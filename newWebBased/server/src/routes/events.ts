@@ -23,6 +23,7 @@ import { z } from 'zod';
 import prisma from '../lib/prisma';
 import gymnetImportRouter from './gymnetImport';
 import { generateStartNumbersForEvent } from '../utils/startNumberUtils';
+import { summarizeStaffTasks } from '../utils/staffTaskStatistics';
 
 const router = Router();
 
@@ -476,7 +477,16 @@ router.get('/:id/statistics', authenticateToken, async (req: AuthRequest, res) =
     const riegenCount = await prisma.$queryRawUnsafe(riegenCountQuery, ...queryParams) as any[];
     const groups = riegenCount[0] || { total_groups: 0 };
 
+    const eventStaff = await prisma.tfx_veranstaltungen_mitarbeiter.findMany({
+      where: { int_veranstaltungenid: eventId },
+      select: {
+        var_aufgabe: true,
+        tfx_aufgaben: { select: { tfx_aufgabentyp: { select: { var_statistik_kategorie: true } } } },
+        tfx_manuelle_aufgaben: { select: { tfx_aufgabentyp: { select: { var_statistik_kategorie: true } } } },
+      },
+    });
     const result = {
+      staffTasks: summarizeStaffTasks(eventStaff),
       totalParticipants: Number(stats.total_participants),
       maleParticipants: Number(stats.male_participants),
       femaleParticipants: Number(stats.female_participants),

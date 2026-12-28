@@ -389,6 +389,7 @@ model tfx_veranstaltungen_mitarbeiter {
   tfx_veranstaltungen tfx_veranstaltungen @relation(fields: [int_veranstaltungenid], references: [int_veranstaltungenid], onDelete: Cascade, onUpdate: Cascade, map: "tfx_event_staff_event_fkey")
   tfx_personen tfx_personen @relation(fields: [int_personenid], references: [int_personenid], onDelete: Restrict, onUpdate: Cascade, map: "tfx_event_staff_person_fkey")
   tfx_aufgaben tfx_veranstaltungen_mitarbeiter_aufgaben[]
+  tfx_manuelle_aufgaben tfx_veranstaltungen_mitarbeiter_manuelle_aufgaben[]
   tfx_kampfrichter_einteilungen tfx_kampfrichter_einteilungen[]
 
   @@unique([int_veranstaltungenid, int_personenid], map: "tfx_event_staff_event_person_key")
@@ -416,10 +417,36 @@ model tfx_veranstaltungen_mitarbeiter_aufgaben {
   var_bezeichnung String @db.VarChar(255)
   var_kategorie String? @db.VarChar(255)
   var_buchung_id String @default("") @db.VarChar(255)
+  var_aufgaben_schluessel String @default("") @db.VarChar(64)
   txt_lizenzen String?
+  int_aufgabentypid Int?
   tfx_mitarbeiter tfx_veranstaltungen_mitarbeiter @relation(fields: [int_veranstaltungen_mitarbeiterid], references: [int_veranstaltungen_mitarbeiterid], onDelete: Cascade, onUpdate: Cascade, map: "tfx_staff_task_staff_fkey")
+  tfx_aufgabentyp tfx_mitarbeiter_aufgabentypen? @relation(fields: [int_aufgabentypid], references: [int_aufgabentypid], onDelete: Restrict, onUpdate: Cascade)
 
-  @@unique([int_veranstaltungen_mitarbeiterid, var_wa_id, var_buchung_id], map: "tfx_staff_task_import_key")
+  @@unique([int_veranstaltungen_mitarbeiterid, var_wa_id, var_buchung_id, var_aufgaben_schluessel], map: "tfx_staff_task_import_key")
+}
+
+model tfx_mitarbeiter_aufgabentypen {
+  int_aufgabentypid Int @id @default(autoincrement())
+  var_wa_nr String @db.VarChar(255)
+  var_bezeichnung String @db.VarChar(255)
+  var_statistik_kategorie String @db.VarChar(32)
+  tfx_importierte_aufgaben tfx_veranstaltungen_mitarbeiter_aufgaben[]
+  tfx_manuelle_aufgaben tfx_veranstaltungen_mitarbeiter_manuelle_aufgaben[]
+
+  @@unique([var_wa_nr, var_bezeichnung], map: "tfx_staff_task_type_number_name_key")
+  @@index([var_wa_nr], map: "tfx_staff_task_type_number_idx")
+}
+
+model tfx_veranstaltungen_mitarbeiter_manuelle_aufgaben {
+  int_manuelle_aufgabenid Int @id @default(autoincrement())
+  int_veranstaltungen_mitarbeiterid Int
+  int_aufgabentypid Int
+  tfx_mitarbeiter tfx_veranstaltungen_mitarbeiter @relation(fields: [int_veranstaltungen_mitarbeiterid], references: [int_veranstaltungen_mitarbeiterid], onDelete: Cascade, onUpdate: Cascade)
+  tfx_aufgabentyp tfx_mitarbeiter_aufgabentypen @relation(fields: [int_aufgabentypid], references: [int_aufgabentypid], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([int_veranstaltungen_mitarbeiterid, int_aufgabentypid], map: "tfx_staff_manual_task_key")
+  @@index([int_aufgabentypid], map: "tfx_staff_manual_task_type_idx")
 }
 
 model tfx_veranstaltungen_import_ids {

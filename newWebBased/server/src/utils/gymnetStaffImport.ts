@@ -1,10 +1,22 @@
 import { Prisma } from '@prisma/client';
+import { createHash } from 'crypto';
 import prisma from '../lib/prisma';
 import type { GymnetStaffRow } from './gymnetStaffParser';
 
 export class StaffImportConflict extends Error {}
+function taskKey(row: GymnetStaffRow) {
+  return row.taskId === '0'
+    ? createHash('sha256').update(`${Buffer.byteLength(row.taskNumber, 'utf8')}:${row.taskNumber}${row.task}`, 'utf8').digest('hex')
+    : '';
+}
+export class StaffTaskMappingConflict extends Error {
+  constructor(public tasks: Array<{ number: string; name: string; candidateIds: number[] }>) {
+    super('Aufgabentypen müssen manuell zugeordnet werden.');
+  }
+}
 
-export async function importGymnetStaff(eventId: number, rows: GymnetStaffRow[]) {
+export async function importGymnetStaff(eventId: number, rows: GymnetStaffRow[],
+  mappings: Array<{ number: string; name: string; typeId: number }> = []) {
   const personRows = new Map<string, GymnetStaffRow>();
   const taskRows = new Map<string, GymnetStaffRow>();
   for (const row of rows) {
@@ -29,7 +41,7 @@ export async function importGymnetStaff(eventId: number, rows: GymnetStaffRow[])
     } else {
       personRows.set(row.personId, row);
     }
-    const key = JSON.stringify([row.personId, row.taskId, row.bookingId]);
+    const key = JSON.stringify([row.personId, row.taskId, row.bookingId, taskKey(row)]);
     const existing = taskRows.get(key);
     if (existing && (existing.task !== row.task || existing.taskNumber !== row.taskNumber
       || existing.category !== row.category || existing.licences !== row.licences)) {
@@ -43,6 +55,41 @@ export async function importGymnetStaff(eventId: number, rows: GymnetStaffRow[])
       where: { int_veranstaltungenid: eventId }, select: { int_veranstaltungenid: true },
     });
     if (!event) throw new StaffImportConflict('Veranstaltung nicht gefunden.');
+    const catalog = await tx.tfx_mitarbeiter_aufgabentypen.findMany();
+    const previousTasks = await tx.tfx_veranstaltungen_mitarbeiter_aufgaben.findMany({
+      where: { tfx_mitarbeiter: { int_veranstaltungenid: eventId }, int_aufgabentypid: { not: null } },
+      select: { var_wa_nr: true, var_bezeichnung: true, int_aufgabentypid: true },
+    });
+    const previousMappings = new Map<string, Set<number>>();
+    for (const task of previousTasks) {
+      if (task.int_aufgabentypid === null) continue;
+      const key = JSON.stringify([task.var_wa_nr || '', task.var_bezeichnung]);
+      const ids = previousMappings.get(key) ?? new Set<number>();
+      ids.add(task.int_aufgabentypid);
+      previousMappings.set(key, ids);
+    }
+    const selections = new Map(mappings.map(mapping => [JSON.stringify([mapping.number, mapping.name]), mapping.typeId]));
+    if (selections.size !== mappings.length) throw new StaffImportConflict('Mehrfache Aufgabenzuordnung.');
+    const resolved = new Map<string, number>();
+    const unresolved = new Map<string, { number: string; name: string; candidateIds: number[] }>();
+    for (const row of taskRows.values()) {
+      const key = JSON.stringify([row.taskNumber, row.task]);
+      const candidates = catalog.filter(type => type.var_wa_nr === row.taskNumber);
+      const selectedId = selections.get(key);
+      if (selectedId !== undefined) {
+        const selected = catalog.find(type => type.int_aufgabentypid === selectedId);
+        if (!selected || (candidates.length > 0 && !candidates.some(type => type.int_aufgabentypid === selectedId)))
+          throw new StaffImportConflict(`Zeile ${row.row}: Ungültige Aufgabenzuordnung.`);
+        resolved.set(key, selectedId);
+      } else if (previousMappings.get(key)?.size === 1) {
+        resolved.set(key, [...previousMappings.get(key)!][0]);
+      } else if (!previousMappings.has(key) && candidates.length === 1) {
+        resolved.set(key, candidates[0].int_aufgabentypid);
+      } else {
+        unresolved.set(key, { number: row.taskNumber, name: row.task, candidateIds: candidates.map(type => type.int_aufgabentypid) });
+      }
+    }
+    if (unresolved.size) throw new StaffTaskMappingConflict([...unresolved.values()]);
     const personToStaff = new Map<string, number>();
     const warnings: string[] = [];
 
@@ -127,11 +174,14 @@ export async function importGymnetStaff(eventId: number, rows: GymnetStaffRow[])
       const data = {
         var_wa_id: row.taskId, var_wa_nr: row.taskNumber || null, var_bezeichnung: row.task,
         var_kategorie: row.category || null, var_buchung_id: row.bookingId,
+        var_aufgaben_schluessel: taskKey(row),
         txt_lizenzen: row.licences || null,
+        int_aufgabentypid: resolved.get(JSON.stringify([row.taskNumber, row.task]))!,
       };
       await tx.tfx_veranstaltungen_mitarbeiter_aufgaben.upsert({
-        where: { int_veranstaltungen_mitarbeiterid_var_wa_id_var_buchung_id: {
+        where: { int_veranstaltungen_mitarbeiterid_var_wa_id_var_buchung_id_var_aufgaben_schluessel: {
           int_veranstaltungen_mitarbeiterid: staffId, var_wa_id: row.taskId, var_buchung_id: row.bookingId,
+          var_aufgaben_schluessel: data.var_aufgaben_schluessel,
         } },
         create: { ...data, int_veranstaltungen_mitarbeiterid: staffId },
         update: {
@@ -139,6 +189,7 @@ export async function importGymnetStaff(eventId: number, rows: GymnetStaffRow[])
           var_wa_nr: data.var_wa_nr ?? undefined,
           var_kategorie: data.var_kategorie ?? undefined,
           txt_lizenzen: data.txt_lizenzen ?? undefined,
+          int_aufgabentypid: data.int_aufgabentypid,
         },
       });
     }

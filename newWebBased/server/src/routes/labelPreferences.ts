@@ -37,8 +37,8 @@ async function initializePreferences() {
       });
       if (!existing) {
         const names = new Set(templates.map(item => item.var_name));
-        let name = 'Standardprofil';
-        for (let suffix = 2; names.has(name); suffix++) name = `Standardprofil ${suffix}`;
+        let name = 'Standardformat';
+        for (let suffix = 2; names.has(name); suffix++) name = `Standardformat ${suffix}`;
         existing = await tx.tfx_etiketten_vorlagen.create({ data: { var_name: name, js_einstellungen: legacy } });
         templates.push(existing);
       }
