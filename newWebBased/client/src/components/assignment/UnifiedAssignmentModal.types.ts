@@ -43,6 +43,12 @@ export interface AssignmentConfig<
     masterPlural: string;    // e.g., "Squads", "Groups", "Teams"
     availablePlural: string; // e.g., "Participants", "Athletes"
   };
+  labels?: {
+    selectFirst?: string;
+    noSelection?: string;
+    selectionHelp?: string;
+    details?: string;
+  };
 
   // Icons
   icons?: {
@@ -80,6 +86,8 @@ export interface AssignmentConfig<
 
   // Callbacks
   onAssign: (availableItem: TAvailable, masterId: number | string) => Promise<void>;
+  isAssignmentDisabled?: (master: TMaster) => boolean;
+  getAssignLabel?: (item: TAvailable, master: TMaster) => string;
   onUnassign: (masterId: number | string, itemId: number | string) => Promise<void>;
   onCreateMaster?: () => void;
   onEditMaster?: (master: TMaster) => void; // NEW: Edit master item
@@ -156,7 +164,7 @@ export interface UnifiedAssignmentModalProps<
 export interface MasterListProps<TMaster extends BaseMasterItem> {
   items: TMaster[];
   selectedItem: TMaster | null;
-  onSelect: (item: TMaster) => void;
+  onSelect: (item: TMaster | null) => void;
   onDelete?: (itemId: number | string) => void;
   onEdit?: (item: TMaster) => void;
   entityName: string;
@@ -177,6 +185,9 @@ export interface AvailableListProps<TAvailable extends BaseAvailableItem> {
   items: TAvailable[];
   selectedMaster: BaseMasterItem | null;
   onAssign: (item: TAvailable, masterId: number | string) => void;
+  assignmentDisabled?: boolean;
+  getAssignLabel?: (item: TAvailable) => string;
+  selectFirstLabel?: string;
   entityName: string;
   getMetadata: (item: TAvailable) => {
     subtitle?: string;
@@ -191,4 +202,7 @@ export interface DetailPaneProps<TMaster extends BaseMasterItem> {
   selectedItem: TMaster | null;
   entityName: string;
   renderContent?: (item: TMaster) => React.ReactNode;
+  noSelectionLabel?: string;
+  selectionHelpLabel?: string;
+  detailsLabel?: string;
 }

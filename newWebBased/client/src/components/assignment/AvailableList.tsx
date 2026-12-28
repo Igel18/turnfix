@@ -25,6 +25,9 @@ export function AvailableList<TAvailable extends BaseAvailableItem>({
   items,
   selectedMaster,
   onAssign,
+  assignmentDisabled = false,
+  getAssignLabel,
+  selectFirstLabel,
   entityName,
   getMetadata
 }: AvailableListProps<TAvailable>) {
@@ -41,7 +44,7 @@ export function AvailableList<TAvailable extends BaseAvailableItem>({
         </h3>
         {!selectedMaster && items.length > 0 && (
           <div className="text-xs text-orange-600 bg-orange-50 px-2 py-1 rounded">
-            Select an item first
+            {selectFirstLabel || 'Select an item first'}
           </div>
         )}
       </div>
@@ -78,8 +81,10 @@ export function AvailableList<TAvailable extends BaseAvailableItem>({
                   selectedMaster ? (
                     <button
                       onClick={() => onAssign(item, selectedMaster.id)}
-                      className="p-1 text-blue-600 hover:bg-blue-50 rounded"
-                      title={`Assign to ${selectedMaster.name}`}
+                      disabled={assignmentDisabled}
+                      className="p-1 text-blue-600 hover:bg-blue-50 rounded disabled:opacity-40"
+                      title={getAssignLabel?.(item) || `Assign to ${selectedMaster.name}`}
+                      aria-label={getAssignLabel?.(item)}
                     >
                       <ArrowRight className="w-4 h-4" />
                     </button>
@@ -113,8 +118,10 @@ export function AvailableList<TAvailable extends BaseAvailableItem>({
                     {selectedMaster && (
                       <button
                         onClick={() => onAssign(item, selectedMaster.id)}
-                        className="ml-2 p-1 text-blue-600 hover:bg-blue-50 rounded"
-                        title={`Assign to ${selectedMaster.name}`}
+                        disabled={assignmentDisabled}
+                        className="ml-2 p-1 text-blue-600 hover:bg-blue-50 rounded disabled:opacity-40"
+                        title={getAssignLabel?.(item) || `Assign to ${selectedMaster.name}`}
+                        aria-label={getAssignLabel?.(item)}
                       >
                         <ArrowRight className="w-4 h-4" />
                       </button>

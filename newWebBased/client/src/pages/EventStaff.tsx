@@ -7,6 +7,7 @@ import { EventManagementTemplate, UnifiedActionButtons } from '@/components/temp
 import UnifiedModal, { UnifiedConfirmModal } from '@/components/UnifiedModal';
 import { StaffTaskMappingError, uploadGymnetStaff, type StaffTaskMapping, type UnresolvedStaffTask } from '@/utils/gymnetStaffImport';
 import { invalidateCache } from '@/utils/api';
+import { useFilterPanel } from '@/hooks/useFilterPanel';
 import type { StaffTaskType } from './StaffTaskTypes';
 
 interface Person {
@@ -41,6 +42,8 @@ export default function EventStaff() {
   const [persons, setPersons] = useState<Person[]>([]);
   const [types, setTypes] = useState<StaffTaskType[]>([]);
   const [search, setSearch] = useState('');
+  const [clubFilter, setClubFilter] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('');
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -60,13 +63,24 @@ export default function EventStaff() {
   const fileInput = useRef<HTMLInputElement>(null);
   const editingStaff = staff.find(item => item.int_veranstaltungen_mitarbeiterid === editing);
   const searchValue = search.trim().toLocaleLowerCase();
-  const filteredStaff = !searchValue ? staff : staff.filter(item => [
-    item.tfx_personen.var_vorname, item.tfx_personen.var_nachname, item.tfx_personen.tfx_verein?.var_name,
-    item.var_aufgabe, ...item.tfx_aufgaben.map(task => task.var_bezeichnung),
-    ...item.tfx_manuelle_aufgaben.map(task => task.tfx_aufgabentyp.var_bezeichnung),
-  ].some(value => value?.toLocaleLowerCase().includes(searchValue)));
+  const filteredStaff = staff.filter(item => {
+    const matchesSearch = !searchValue || [
+      item.tfx_personen.var_vorname, item.tfx_personen.var_nachname, item.tfx_personen.tfx_verein?.var_name,
+      item.var_aufgabe, ...item.tfx_aufgaben.map(task => task.var_bezeichnung),
+      ...item.tfx_manuelle_aufgaben.map(task => task.tfx_aufgabentyp.var_bezeichnung),
+    ].some(value => value?.toLocaleLowerCase().includes(searchValue));
+    const categories = [
+      ...(item.var_aufgabe?.trim() ? ['unclassified'] : []),
+      ...item.tfx_aufgaben.map(task => types.find(type => type.int_aufgabentypid === task.int_aufgabentypid)?.var_statistik_kategorie || 'unclassified'),
+      ...item.tfx_manuelle_aufgaben.map(task => task.tfx_aufgabentyp.var_statistik_kategorie),
+    ];
+    return matchesSearch && (!clubFilter || item.tfx_personen.tfx_verein?.var_name === clubFilter)
+      && (!categoryFilter || categories.includes(categoryFilter));
+  });
+  const resetFilters = () => { setSearch(''); setClubFilter(''); setCategoryFilter(''); };
+  const { showFilters, toggleFilters } = useFilterPanel(!!(search || clubFilter || categoryFilter), resetFilters);
 
-  useEffect(() => { setMessage(''); }, [eventId]);
+  useEffect(() => { setMessage(''); resetFilters(); }, [eventId]);
 
   useEffect(() => {
     let active = true;
@@ -172,6 +186,23 @@ export default function EventStaff() {
   return <EventManagementTemplate title={t('eventStaff.title')} description={t('eventStaff.description')}
     icon={UserGroupIcon} showViewToggle={false} loading={loading} itemCount={staff.length}
     searchTerm={search} onSearchChange={setSearch} searchPlaceholder={t('eventStaff.search')}
+    showFilters={showFilters} onToggleFilters={toggleFilters}
+    filterSection={<div className="grid gap-4 md:grid-cols-3">
+      <label className="text-sm">{t('common.search')}
+        <input value={search} onChange={event => setSearch(event.target.value)} placeholder={t('eventStaff.search')} className="mt-1 block w-full rounded border p-2" /></label>
+      <label className="text-sm">{t('eventStaff.club')}
+        <select value={clubFilter} onChange={event => setClubFilter(event.target.value)} className="mt-1 block w-full rounded border p-2">
+          <option value="">{t('common.all')}</option>
+          {[...new Set(staff.flatMap(item => item.tfx_personen.tfx_verein?.var_name ? [item.tfx_personen.tfx_verein.var_name] : []))]
+            .sort((a, b) => a.localeCompare(b)).map(value => <option key={value} value={value}>{value}</option>)}
+        </select></label>
+      <label className="text-sm">{t('eventStaff.statisticsCategory')}
+        <select value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)} className="mt-1 block w-full rounded border p-2">
+          <option value="">{t('common.all')}</option>
+          {['judge', 'helper', 'office', 'other', 'unclassified'].map(value => <option key={value} value={value}>{t(`eventStaff.categories.${value}`)}</option>)}
+        </select></label>
+      <button type="button" onClick={resetFilters} className="rounded border px-3 py-2 text-sm">{t('common.resetFilters')}</button>
+    </div>}
     showAddButton={!!eventId && !loading && !busy && !error}
     addButtonText={t('eventStaff.add')} onAdd={() => { setEditing(null); setPersonId(''); setTask(''); setManualTypeIds([]); setFormOpen(true); }}
     showImportButton={!!eventId && !loading && !busy} importLabel={t('eventStaff.import')}

@@ -23,6 +23,7 @@ export default function StaffTaskTypes() {
   const [loadError, setLoadError] = useState('')
   const [formError, setFormError] = useState('')
   const [search, setSearch] = useState('')
+  const [categoryFilter, setCategoryFilter] = useState('')
   const [editing, setEditing] = useState<StaffTaskType | null>(null)
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -86,7 +87,7 @@ export default function StaffTaskTypes() {
     }
   }
 
-  const filtered = sortData(types.filter(type =>
+  const filtered = sortData(types.filter(type => (!categoryFilter || type.var_statistik_kategorie === categoryFilter) &&
     `${type.var_wa_nr} ${type.var_bezeichnung} ${t(`eventStaff.categories.${type.var_statistik_kategorie}`)}`
       .toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())
   ), (type, key) => key === 'var_statistik_kategorie'
@@ -102,6 +103,10 @@ export default function StaffTaskTypes() {
     <DatabaseManagementTemplate title={t('eventStaff.taskTypesTitle')} subtitle={t('eventStaff.taskTypesDescription')}
       icon={ClipboardDocumentListIcon} data={filtered} isLoading={loading} error={loadError}
       searchTerm={search} onSearchChange={setSearch} searchPlaceholder={t('eventStaff.searchTypes')}
+      filterOptions={[{ value: 'category', label: t('eventStaff.statisticsCategory'), selectedValue: categoryFilter,
+        options: categories.map(value => ({ value, label: t(`eventStaff.categories.${value}`) })), onChange: setCategoryFilter }]}
+      onToggleFilters={() => { setSearch(''); setCategoryFilter('') }}
+      onClearAllFilters={() => { setSearch(''); setCategoryFilter('') }}
       viewStorageKey="staff-task-types-view" onAdd={!loading && !loadError && !busy ? () => openForm(null) : undefined}
       addLabel={t('eventStaff.addTaskType')}
       additionalContent={loadError && <button type="button" className="mb-4 text-blue-700 underline" onClick={() => void load()}>{t('eventStaff.reload')}</button>}

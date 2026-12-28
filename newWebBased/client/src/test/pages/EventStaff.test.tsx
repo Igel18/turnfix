@@ -7,9 +7,11 @@ const t = (key: string) => key;
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t }) }));
 vi.mock('../../contexts/EventContext', () => ({ useEvent: () => ({ selectedEvent: { int_eventid: 42 } }) }));
 vi.mock('../../components/templates/EventManagementTemplate', () => ({
-  EventManagementTemplate: ({ children, showAddButton, onAdd, addButtonText }: {
+  EventManagementTemplate: ({ children, showAddButton, onAdd, addButtonText, showFilters, onToggleFilters, filterSection }: {
     children: React.ReactNode; showAddButton: boolean; onAdd: () => void; addButtonText: string;
-  }) => <><header>{showAddButton && <button onClick={onAdd}>{addButtonText}</button>}</header>{children}</>,
+    showFilters: boolean; onToggleFilters: () => void; filterSection: React.ReactNode;
+  }) => <><header>{showAddButton && <button onClick={onAdd}>{addButtonText}</button>}
+    <button onClick={onToggleFilters}>filters</button></header>{showFilters && filterSection}{children}</>,
   UnifiedActionButtons: ({ onEdit, onDelete, editTitle, deleteTitle }: {
     onEdit: () => void; onDelete: () => void; editTitle: string; deleteTitle: string;
   }) => <><button onClick={onEdit} title={editTitle}>{editTitle}</button><button onClick={onDelete} title={deleteTitle}>{deleteTitle}</button></>,
@@ -26,6 +28,38 @@ const types = [{ int_aufgabentypid: 1, var_wa_nr: '22', var_bezeichnung: 'Judge'
 afterEach(() => vi.unstubAllGlobals());
 
 describe('event staff page', () => {
+  it('filters by club and classified or unclassified tasks, and resets on close', async () => {
+    const members = [
+      staff[0],
+      { ...staff[0], int_veranstaltungen_mitarbeiterid: 10, var_aufgabe: null,
+        tfx_personen: { ...staff[0].tfx_personen, var_vorname: 'Robin', tfx_verein: { var_name: 'Club B' } },
+        tfx_aufgaben: [{ ...staff[0].tfx_aufgaben[0], int_aufgabentypid: 1 }] },
+      { ...staff[0], int_veranstaltungen_mitarbeiterid: 11, var_aufgabe: null,
+        tfx_personen: { ...staff[0].tfx_personen, var_vorname: 'Kim' }, tfx_aufgaben: [],
+        tfx_manuelle_aufgaben: [{ int_aufgabentypid: 1, tfx_aufgabentyp: types[0] }] },
+    ];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/api/event-staff/42') return { ok: true, json: async () => ({ staff: members }) };
+      if (url === '/api/event-staff/task-types') return { ok: true, json: async () => ({ types }) };
+      return { ok: true, json: async () => ({ persons: [], pagination: { hasMore: false } }) };
+    }));
+    render(<MemoryRouter><EventStaff /></MemoryRouter>);
+    await screen.findByText('Test, Robin');
+    fireEvent.click(screen.getByRole('button', { name: 'filters' }));
+    fireEvent.change(screen.getByLabelText('eventStaff.statisticsCategory'), { target: { value: 'judge' } });
+    expect(screen.queryByText('Test, Alex')).not.toBeInTheDocument();
+    expect(screen.getByText('Test, Robin')).toBeInTheDocument();
+    expect(screen.getByText('Test, Kim')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('eventStaff.statisticsCategory'), { target: { value: 'unclassified' } });
+    expect(screen.getByText('Test, Alex')).toBeInTheDocument();
+    expect(screen.queryByText('Test, Robin')).not.toBeInTheDocument();
+    expect(screen.queryByText('Test, Kim')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('eventStaff.statisticsCategory'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('eventStaff.club'), { target: { value: 'Club B' } });
+    expect(screen.queryByText('Test, Alex')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'filters' }));
+    expect(screen.getByText('Test, Alex')).toBeInTheDocument();
+  });
   it('shows imported duties and saves an edited task for the selected event', async () => {
     const fetchMock = vi.fn(async (url: string, options?: RequestInit) => {
       if (options?.method === 'PUT') return { ok: true };

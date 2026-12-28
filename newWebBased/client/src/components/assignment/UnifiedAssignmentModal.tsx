@@ -79,6 +79,7 @@ export function UnifiedAssignmentModal<
     showSearch: true,
     supportsVirtual: false
   };
+  const getAssignLabel = config.getAssignLabel;
 
   return (
     <div className="max-w-7xl mx-auto px-6">
@@ -138,6 +139,9 @@ export function UnifiedAssignmentModal<
               items={filteredAvailable}
               selectedMaster={selectedMaster}
               onAssign={config.onAssign}
+              assignmentDisabled={selectedMaster ? config.isAssignmentDisabled?.(selectedMaster) : false}
+              getAssignLabel={selectedMaster && getAssignLabel ? item => getAssignLabel(item, selectedMaster) : undefined}
+              selectFirstLabel={config.labels?.selectFirst}
               entityName={config.entityNames.availablePlural}
               getMetadata={config.getAvailableMetadata}
               filters={filters}
@@ -156,6 +160,9 @@ export function UnifiedAssignmentModal<
             }
             selectedItem={selectedMaster}
             entityName={config.entityNames.master}
+            noSelectionLabel={config.labels?.noSelection}
+            selectionHelpLabel={config.labels?.selectionHelp}
+            detailsLabel={config.labels?.details}
             renderContent={config.renderDetailPane}
           />
         </div>
