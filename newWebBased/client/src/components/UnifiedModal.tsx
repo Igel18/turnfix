@@ -108,7 +108,7 @@ export const UnifiedModal: React.FC<UnifiedModalProps> = ({
             onClick={onClose}
             disabled={closeDisabled}
             className="text-gray-400 hover:text-gray-600 transition-colors p-1 hover:bg-gray-100 rounded"
-            aria-label="Close"
+            aria-label={t('common.close')}
             type="button"
           >
             <XMarkIcon className="w-6 h-6" />

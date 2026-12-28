@@ -11,7 +11,7 @@ const defaultFields = [
   { id: 'competition', type: 'competition', x: 0.04, y: 0.5, width: 0.92, height: 0.22, fontSize: 7, bold: false, align: 'left', text: '' },
   { id: 'squad', type: 'squad', x: 0.04, y: 0.72, width: 0.92, height: 0.22, fontSize: 7, bold: false, align: 'left', text: '' },
 ];
-const defaultLayout = { format: { width: 48.5, height: 16.9 }, mode: 'flow', fields: defaultFields };
+export const defaultLayout = { format: { width: 48.5, height: 16.9 }, mode: 'flow', fields: defaultFields };
 const fieldSchema = z.object({
   id: z.string().min(1).max(64),
   type: z.enum(['nameAndNumber', 'name', 'startNumber', 'club', 'competition', 'squad', 'text']),
@@ -104,7 +104,19 @@ router.delete('/label-designs/:id', authenticateToken, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id < 1 || id > 2147483647) return res.status(400).json({ error: 'Invalid design ID' });
   try {
-    const result = await prisma.tfx_etiketten_designs.deleteMany({ where: { int_etiketten_designsid: id } });
+    const result = await prisma.$transaction(async tx => {
+      const settings = await tx.tfx_etiketten_einstellungen.upsert({
+        where: { int_id: 1 }, create: { int_id: 1 }, update: { int_id: 1 },
+      });
+      const deleted = await tx.tfx_etiketten_designs.deleteMany({ where: { int_etiketten_designsid: id } });
+      if (deleted.count && settings.int_standard_designsid === id) {
+        const replacement = await tx.tfx_etiketten_designs.findFirst({ orderBy: { int_etiketten_designsid: 'asc' } });
+        await tx.tfx_etiketten_einstellungen.update({
+          where: { int_id: 1 }, data: { int_standard_designsid: replacement?.int_etiketten_designsid ?? null },
+        });
+      }
+      return deleted;
+    });
     if (!result.count) return res.status(404).json({ error: 'Label design not found' });
     return res.json({ success: true });
   } catch (error) {

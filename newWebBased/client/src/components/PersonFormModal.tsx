@@ -65,7 +65,7 @@ const PersonFormModal: React.FC<PersonFormModalProps> = ({
     <UnifiedModal
       isOpen={isOpen}
       onClose={onClose}
-      title={editingPerson ? 'Edit Person' : 'Add New Person'}
+      title={t(editingPerson ? 'persons.editPerson' : 'persons.addPerson')}
       size="2xl"
       showFooter={false}
     >
@@ -73,11 +73,12 @@ const PersonFormModal: React.FC<PersonFormModalProps> = ({
           {/* Name fields */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                First Name *
+              <label htmlFor="person-first-name" className="block text-sm font-medium text-gray-700 mb-1">
+                {t('persons.form.firstName')} *
               </label>
               <input
                 type="text"
+                id="person-first-name"
                 value={formData.var_vorname}
                 onChange={(e) => handleInputChange('var_vorname', e.target.value)}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
@@ -85,11 +86,12 @@ const PersonFormModal: React.FC<PersonFormModalProps> = ({
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Last Name *
+              <label htmlFor="person-last-name" className="block text-sm font-medium text-gray-700 mb-1">
+                {t('persons.form.lastName')} *
               </label>
               <input
                 type="text"
+                id="person-last-name"
                 value={formData.var_nachname}
                 onChange={(e) => handleInputChange('var_nachname', e.target.value)}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
@@ -142,11 +144,12 @@ const PersonFormModal: React.FC<PersonFormModalProps> = ({
 
           {/* Contact fields */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Email
+            <label htmlFor="person-email" className="block text-sm font-medium text-gray-700 mb-1">
+              {t('persons.form.email')}
             </label>
             <input
               type="email"
+              id="person-email"
               value={formData.var_email}
               onChange={(e) => handleInputChange('var_email', e.target.value)}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
@@ -155,22 +158,24 @@ const PersonFormModal: React.FC<PersonFormModalProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Phone
+              <label htmlFor="person-phone" className="block text-sm font-medium text-gray-700 mb-1">
+                {t('persons.form.phone')}
               </label>
               <input
                 type="tel"
+                id="person-phone"
                 value={formData.var_telefon}
                 onChange={(e) => handleInputChange('var_telefon', e.target.value)}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Fax
+              <label htmlFor="person-fax" className="block text-sm font-medium text-gray-700 mb-1">
+                {t('persons.form.fax')}
               </label>
               <input
                 type="tel"
+                id="person-fax"
                 value={formData.var_fax}
                 onChange={(e) => handleInputChange('var_fax', e.target.value)}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
@@ -180,11 +185,12 @@ const PersonFormModal: React.FC<PersonFormModalProps> = ({
 
           {/* Address fields */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Address
+            <label htmlFor="person-address" className="block text-sm font-medium text-gray-700 mb-1">
+              {t('persons.form.address')}
             </label>
             <input
               type="text"
+              id="person-address"
               value={formData.var_adresse}
               onChange={(e) => handleInputChange('var_adresse', e.target.value)}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
@@ -193,22 +199,24 @@ const PersonFormModal: React.FC<PersonFormModalProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Postal Code
+              <label htmlFor="person-zip" className="block text-sm font-medium text-gray-700 mb-1">
+                {t('persons.form.zipCode')}
               </label>
               <input
                 type="text"
+                id="person-zip"
                 value={formData.var_plz}
                 onChange={(e) => handleInputChange('var_plz', e.target.value)}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               />
             </div>
             <div className="md:col-span-2">
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                City
+              <label htmlFor="person-city" className="block text-sm font-medium text-gray-700 mb-1">
+                {t('persons.form.city')}
               </label>
               <input
                 type="text"
+                id="person-city"
                 value={formData.var_ort}
                 onChange={(e) => handleInputChange('var_ort', e.target.value)}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
@@ -223,14 +231,14 @@ const PersonFormModal: React.FC<PersonFormModalProps> = ({
               onClick={onClose}
               className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 border border-gray-300 rounded-md hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500"
             >
-              Cancel
+              {t('persons.form.cancel')}
             </button>
             <button
               type="submit"
               disabled={clubsStatus !== 'ready'}
               className="px-4 py-2 text-sm font-medium text-white bg-blue-600 border border-transparent rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
             >
-              {editingPerson ? 'Update Person' : 'Create Person'}
+              {t('persons.form.save')}
             </button>
           </div>
         </form>

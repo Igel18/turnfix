@@ -14,6 +14,26 @@ const assignmentSchema = z.object({
 }).strict();
 const stationKey = (round: number, lane: number, disciplineId: number) => `${round}:${lane}:${disciplineId}`;
 
+async function validateTarget(eventId: number, target: z.infer<typeof assignmentSchema>) {
+  const { staffId, disciplineId, round, lane } = target;
+  const staff = await prisma.tfx_veranstaltungen_mitarbeiter.findFirst({
+    where: { int_veranstaltungen_mitarbeiterid: staffId, int_veranstaltungenid: eventId },
+    select: { int_veranstaltungen_mitarbeiterid: true },
+  });
+  if (!staff) return 'staff';
+  const station = await prisma.tfx_wettkaempfe_x_disziplinen.findFirst({
+    where: {
+      int_disziplinenid: disciplineId,
+      tfx_wettkaempfe: {
+        int_veranstaltungenid: eventId, int_bahn: lane,
+        ...(round === 1 ? { OR: [{ int_durchgang: { lte: 1 } }, { int_durchgang: null }] } : { int_durchgang: round }),
+      },
+    },
+    select: { int_wettkaempfe_x_disziplinenid: true },
+  });
+  return station ? null : 'station';
+}
+
 router.use(authenticateToken);
 
 router.get('/:eventId', async (req, res) => {
@@ -106,22 +126,9 @@ router.post('/:eventId', async (req, res) => {
   if (!eventId.success || !body.success) return res.status(400).json({ error: 'Invalid assignment' });
   const { staffId, disciplineId, round, lane } = body.data;
   try {
-    const staff = await prisma.tfx_veranstaltungen_mitarbeiter.findFirst({
-      where: { int_veranstaltungen_mitarbeiterid: staffId, int_veranstaltungenid: eventId.data },
-      select: { int_veranstaltungen_mitarbeiterid: true },
-    });
-    if (!staff) return res.status(404).json({ error: 'Event staff member not found' });
-    const station = await prisma.tfx_wettkaempfe_x_disziplinen.findFirst({
-      where: {
-        int_disziplinenid: disciplineId,
-        tfx_wettkaempfe: {
-          int_veranstaltungenid: eventId.data, int_bahn: lane,
-          ...(round === 1 ? { OR: [{ int_durchgang: { lte: 1 } }, { int_durchgang: null }] } : { int_durchgang: round }),
-        },
-      },
-      select: { int_wettkaempfe_x_disziplinenid: true },
-    });
-    if (!station) return res.status(409).json({ error: 'Station is no longer in the schedule' });
+    const invalid = await validateTarget(eventId.data, body.data);
+    if (invalid === 'staff') return res.status(404).json({ error: 'Event staff member not found' });
+    if (invalid === 'station') return res.status(409).json({ error: 'Station is no longer in the schedule' });
     const created = await prisma.tfx_kampfrichter_einteilungen.create({
       data: { int_veranstaltungen_mitarbeiterid: staffId, int_disziplinenid: disciplineId, int_durchgang: round, int_bahn: lane },
       select: { int_kampfrichter_einteilungenid: true },
@@ -133,6 +140,36 @@ router.post('/:eventId', async (req, res) => {
     }
     console.error('Failed to assign judge:', error);
     return res.status(500).json({ error: 'Failed to assign judge' });
+  }
+});
+
+router.put('/:eventId/:assignmentId', async (req, res) => {
+  const eventId = id.safeParse(req.params.eventId);
+  const assignmentId = id.safeParse(req.params.assignmentId);
+  const body = assignmentSchema.safeParse(req.body);
+  if (!eventId.success || !assignmentId.success || !body.success) return res.status(400).json({ error: 'Invalid assignment' });
+  try {
+    const existing = await prisma.tfx_kampfrichter_einteilungen.findFirst({
+      where: { int_kampfrichter_einteilungenid: assignmentId.data, tfx_mitarbeiter: { int_veranstaltungenid: eventId.data } },
+      select: { int_kampfrichter_einteilungenid: true },
+    });
+    if (!existing) return res.status(404).json({ error: 'Assignment not found' });
+    const invalid = await validateTarget(eventId.data, body.data);
+    if (invalid === 'staff') return res.status(404).json({ error: 'Event staff member not found' });
+    if (invalid === 'station') return res.status(409).json({ error: 'Station is no longer in the schedule' });
+    const { staffId, disciplineId, round, lane } = body.data;
+    const result = await prisma.tfx_kampfrichter_einteilungen.updateMany({
+      where: { int_kampfrichter_einteilungenid: assignmentId.data, tfx_mitarbeiter: { int_veranstaltungenid: eventId.data } },
+      data: { int_veranstaltungen_mitarbeiterid: staffId, int_disziplinenid: disciplineId, int_durchgang: round, int_bahn: lane },
+    });
+    if (!result.count) return res.status(404).json({ error: 'Assignment not found' });
+    return res.json({ id: assignmentId.data });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      return res.status(409).json({ error: 'Judge already assigned to this station' });
+    }
+    console.error('Failed to update judge assignment:', error);
+    return res.status(500).json({ error: 'Failed to update judge assignment' });
   }
 });
 

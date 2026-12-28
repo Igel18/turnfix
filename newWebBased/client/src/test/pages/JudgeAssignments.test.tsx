@@ -7,10 +7,11 @@ import * as pdf from '../../pages/judgeAssignmentsPdf';
 
 const t = (key: string) => key;
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t }) }));
-vi.mock('../../contexts/EventContext', () => ({ useEvent: () => ({ selectedEvent: { int_eventid: 42 } }) }));
-vi.mock('../../components/templates/EventManagementTemplate', () => ({
-  EventManagementTemplate: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+vi.mock('../../contexts/EventContext', () => ({
+  useEvent: () => ({ selectedEvent: { int_eventid: 42 } }),
+  useOptionalEvent: () => ({ selectedEvent: { int_eventid: 42 } }),
 }));
+vi.mock('../../utils/api', () => ({ apiGet: () => Promise.resolve({ build: { gitHash: 'test' } }) }));
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -39,6 +40,17 @@ function setup(conflict = false) {
       station.judges.push({ ...judge, id: 13 });
       return { ok: true };
     }
+    if (options?.method === 'PUT') {
+      if (conflict) return { ok: false, status: 409 };
+      const body = JSON.parse(String(options.body));
+      const id = Number(url.split('/').pop());
+      const existing = stations.flatMap(item => item.judges).find(item => item.id === id);
+      const target = stations.find(item => item.round === body.round && item.lane === body.lane && item.disciplineId === body.disciplineId);
+      if (!existing || !target) throw new Error('Assignment or station not found');
+      for (const station of stations) station.judges = station.judges.filter(item => item.id !== id);
+      target.judges.push(existing);
+      return { ok: true };
+    }
     if (options?.method === 'DELETE') {
       const id = Number(url.split('/').pop());
       for (const station of stations) station.judges = station.judges.filter(item => item.id !== id);
@@ -57,17 +69,33 @@ function setup(conflict = false) {
 }
 
 describe('judge assignments page', () => {
+  it('adds an assignment from the standard page action', async () => {
+    const fetchMock = setup();
+    fireEvent.click(await screen.findByRole('button', { name: 'judgeAssignments.addAssignment' }));
+    const dialog = screen.getByRole('dialog', { name: 'judgeAssignments.addAssignment' });
+    expect(within(dialog).getByRole('button', { name: 'common.save' })).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText('judgeAssignments.people'), { target: { value: '9' } });
+    fireEvent.change(within(dialog).getByLabelText('judgeAssignments.stations'), { target: { value: '1:2:1' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'common.save' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/judge-assignments/42', expect.objectContaining({
+      method: 'POST', body: JSON.stringify({ staffId: 9, disciplineId: 1, round: 1, lane: 2 }),
+    })));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
   it('allows the same person on another lane and removes an assignment', async () => {
     const fetchMock = setup();
     expect(await screen.findByRole('status')).toHaveTextContent('No lane');
     fireEvent.click(screen.getByRole('button', { name: /Floor.*judgeAssignments.lane 2/ }));
     fireEvent.click(screen.getByRole('button', { name: 'judgeAssignments.assignPerson' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/judge-assignments/42', expect.objectContaining({
       method: 'POST', body: JSON.stringify({ staffId: 9, disciplineId: 1, round: 1, lane: 2 }),
     })));
     const assigned = screen.getByRole('region', { name: 'judgeAssignments.assigned' });
     const remove = await within(assigned).findByRole('button', { name: 'judgeAssignments.removePerson' });
     fireEvent.click(remove);
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'judgeAssignments.remove' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/judge-assignments/42/13', { method: 'DELETE' }));
     await waitFor(() => expect(within(assigned).queryByRole('button', { name: 'judgeAssignments.removePerson' })).not.toBeInTheDocument());
   });
@@ -77,6 +105,7 @@ describe('judge assignments page', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Vault.*judgeAssignments.lane 3/ }));
     expect(screen.getByRole('alert')).toHaveTextContent('judgeAssignments.staleHelp');
     fireEvent.click(screen.getByRole('button', { name: 'judgeAssignments.removePerson' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'judgeAssignments.remove' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/judge-assignments/42/12', { method: 'DELETE' }));
     expect(await screen.findByRole('button', { name: 'judgeAssignments.assignPerson' })).toBeDisabled();
     fireEvent.change(screen.getByLabelText('judgeAssignments.round'), { target: { value: '2' } });
@@ -89,6 +118,7 @@ describe('judge assignments page', () => {
     setup(true);
     fireEvent.click(await screen.findByRole('button', { name: /Floor.*judgeAssignments.lane 2/ }));
     fireEvent.click(screen.getByRole('button', { name: 'judgeAssignments.assignPerson' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('judgeAssignments.conflict');
     expect(within(screen.getByRole('region', { name: 'judgeAssignments.assigned' }))
       .queryByRole('button', { name: 'judgeAssignments.removePerson' })).not.toBeInTheDocument();
@@ -100,7 +130,8 @@ describe('judge assignments page', () => {
     const create = vi.spyOn(pdf, 'createJudgeAssignmentsPdf').mockReturnValue(doc);
     setup();
     fireEvent.change(await screen.findByLabelText('judgeAssignments.round'), { target: { value: '2' } });
-    fireEvent.click(screen.getByRole('button', { name: 'judgeAssignments.pdf.export' }));
+    fireEvent.click(screen.getByTestId('action-export'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'common.exportPdf' }));
     expect(create).toHaveBeenCalledWith(expect.objectContaining({
       rounds: [1, 2], stations: expect.arrayContaining([expect.objectContaining({ round: 1 }), expect.objectContaining({ round: 2 })]),
     }), expect.objectContaining({ int_eventid: 42 }), t);
@@ -110,7 +141,35 @@ describe('judge assignments page', () => {
   it('reports PDF creation errors', async () => {
     vi.spyOn(pdf, 'createJudgeAssignmentsPdf').mockImplementation(() => { throw new Error('PDF failed'); });
     setup();
-    fireEvent.click(await screen.findByRole('button', { name: 'judgeAssignments.pdf.export' }));
+    fireEvent.click(await screen.findByTestId('action-export'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'common.exportPdf' }));
     expect(screen.getByRole('alert')).toHaveTextContent('judgeAssignments.pdf.error');
+  });
+
+  it('moves an existing assignment through the edit dialog', async () => {
+    const fetchMock = setup();
+    fireEvent.click(await screen.findByRole('button', { name: /Floor.*judgeAssignments.lane 1/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'judgeAssignments.editPerson' }));
+    const dialog = screen.getByRole('dialog', { name: 'judgeAssignments.editAssignment' });
+    fireEvent.change(within(dialog).getByLabelText('judgeAssignments.stations'), { target: { value: '2:1:2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/judge-assignments/42/11', expect.objectContaining({
+      method: 'PUT', body: JSON.stringify({ staffId: 9, disciplineId: 2, round: 2, lane: 1 }),
+    })));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByLabelText('judgeAssignments.round')).toHaveValue('2'));
+    expect(screen.getByRole('button', { name: 'judgeAssignments.removePerson' })).toBeInTheDocument();
+  });
+
+  it('keeps the edit dialog open when moving an assignment conflicts', async () => {
+    const fetchMock = setup(true);
+    fireEvent.click(await screen.findByRole('button', { name: /Floor.*judgeAssignments.lane 1/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'judgeAssignments.editPerson' }));
+    const dialog = screen.getByRole('dialog', { name: 'judgeAssignments.editAssignment' });
+    fireEvent.change(within(dialog).getByLabelText('judgeAssignments.stations'), { target: { value: '2:1:2' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'common.save' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('judgeAssignments.conflict');
+    expect(within(dialog).getByLabelText('judgeAssignments.stations')).toHaveValue('2:1:2');
+    expect(fetchMock).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ method: 'DELETE' }));
   });
 });

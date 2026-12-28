@@ -111,18 +111,20 @@ active database. Apply the Prisma migrations and generate the Prisma client
 before using profiles.
 
 In Database Management, open **Templates and other data → Manage labels** to
-create, update or delete profiles and edit the previous JSON defaults. The
-defaults are also available as "Previous defaults" in the print dialog and can
-be saved as a new profile; changing them does not overwrite existing profiles.
-Defaults remain in the server configuration file, while named profiles are
-stored in the active database.
-Choose a format first, then create or edit an independent label design below
-the format settings. Add and position participant fields or fixed text in the
+create, edit and delete printer profiles and designs, and select a default for
+each list. On first access for a database, the previous server configuration
+values are imported once as a profile, or an identical existing profile is
+reused. Existing profiles are not overwritten. If the previous values are
+invalid, correct the printing settings in the server configuration and retry.
+Choose a saved format first when creating or editing a label design. Add and
+position participant fields or fixed text in the
 single-label preview; field positions are relative to the label. Designs and
 their reference formats are stored in the database. The database migration
 creates a standard design matching the previous label output without changing
-existing printer profiles. If all designs are deleted, the standard design is
-recreated on the next access. Choose a design and a format in the print dialog;
+existing printer profiles. Deleting a default selects a remaining entry; if all
+designs are deleted, the standard design is recreated on the next access. If all
+profiles are deleted, create one before printing. The print dialog initially
+selects the database defaults, which can be changed for the current print job;
 when their sizes differ, check the resulting PDF carefully.
 Start row, start column and sorting are per print job and are not saved to the
 profile.
@@ -156,8 +158,9 @@ import fields do not erase existing values.
 
 ## Event staff and GymNet spreadsheets
 
-The event setup includes an event staff page for assigning existing persons,
-editing additional tasks and removing assignments without deleting the person.
+The event setup includes an event staff page for assigning existing persons
+and editing additional tasks in dialogs, and removing assignments without
+deleting the person.
 GymNet XLS/XLSX employee files can be imported there or selected in the event
 import wizard. The file is processed in memory and is not retained.
 
@@ -189,9 +192,11 @@ they are listed on the assignment page instead of being placed on lane 1.
 Any event staff member can be assigned to multiple apparatus or lanes, while
 duplicate assignments to the same station are prevented.
 
-Assignments remain saved if time planning changes. Stations no longer present
-in the schedule are marked as stale; their assignments can be removed, but no
-new judges can be added there. Removing an event staff member also removes their
+Assignments can be added or edited in a dialog. Editing moves an assignment in
+one update; conflicts leave the original assignment intact. Assignments remain
+saved if time planning changes. Stations no longer present in the schedule are
+marked as stale; their assignments can be removed or moved to a valid station,
+but no new judges can be added there. Removing an event staff member also removes their
 judge assignments, without deleting the person.
 The PDF export includes all rounds, with apparatus and lanes in a grid. It marks
 stale assignments and lists competitions without a lane; more than three lanes

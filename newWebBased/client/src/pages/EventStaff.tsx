@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams, Link } from 'react-router-dom';
 import { UserGroupIcon } from '@heroicons/react/24/outline';
 import { useEvent } from '@/contexts/EventContext';
-import { EventManagementTemplate } from '@/components/templates/EventManagementTemplate';
-import { UnifiedConfirmModal } from '@/components/UnifiedModal';
+import { EventManagementTemplate, UnifiedActionButtons } from '@/components/templates/EventManagementTemplate';
+import UnifiedModal, { UnifiedConfirmModal } from '@/components/UnifiedModal';
 import { uploadGymnetStaff } from '@/utils/gymnetStaffImport';
 
 interface Person {
@@ -44,7 +44,10 @@ export default function EventStaff() {
   const [task, setTask] = useState('');
   const [editTask, setEditTask] = useState('');
   const [editing, setEditing] = useState<number | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<number | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const editingStaff = staff.find(item => item.int_veranstaltungen_mitarbeiterid === editing);
 
   useEffect(() => { setMessage(''); }, [eventId]);
 
@@ -57,6 +60,7 @@ export default function EventStaff() {
     setTask('');
     setEditTask('');
     setEditing(null);
+    setFormOpen(false);
     setPendingDelete(null);
     if (!eventId) { setLoading(false); return; }
     setLoading(true);
@@ -105,6 +109,7 @@ export default function EventStaff() {
       }
       if (currentEventId.current === eventId) {
         setEditing(null);
+        setFormOpen(false);
         setVersion(value => value + 1);
       }
     } catch (mutationError) {
@@ -130,61 +135,42 @@ export default function EventStaff() {
   };
 
   return <EventManagementTemplate title={t('eventStaff.title')} description={t('eventStaff.description')}
-    icon={UserGroupIcon} showViewToggle={false} loading={loading} itemCount={staff.length}>
+    icon={UserGroupIcon} showViewToggle={false} loading={loading} itemCount={staff.length}
+    showAddButton={!!eventId && !loading && !busy && !error}
+    addButtonText={t('eventStaff.add')} onAdd={() => { setEditing(null); setPersonId(''); setTask(''); setFormOpen(true); }}
+    showImportButton={!!eventId && !loading && !busy} importLabel={t('eventStaff.import')}
+    onImport={() => fileInput.current?.click()}>
     <div className="space-y-4 p-4">
       {!eventId && <p role="alert">{t('eventStaff.selectEvent')}</p>}
-      {error && <p role="alert" className="text-red-700">{error} <button type="button" className="underline" onClick={() => setVersion(value => value + 1)}>{t('eventStaff.reload')}</button></p>}
+      {error && !formOpen && <p role="alert" className="text-red-700">{error} <button type="button" className="underline" onClick={() => setVersion(value => value + 1)}>{t('eventStaff.reload')}</button></p>}
       {message && <p role="status">{message}</p>}
       {eventId && <>
         <p className="text-sm text-gray-600">{t('eventStaff.importHelp')} <Link className="underline" to="/clubs">{t('eventStaff.clubs')}</Link> · <Link className="underline" to="/persons">{t('eventStaff.persons')}</Link></p>
-        <label className="inline-flex cursor-pointer rounded bg-blue-600 px-4 py-2 text-sm text-white">
-          {t('eventStaff.import')}
-          <input type="file" accept=".xlsx,.xls" disabled={busy || loading} className="sr-only" onChange={event => {
+        <input ref={fileInput} aria-label={t('eventStaff.import')} type="file" accept=".xlsx,.xls" disabled={busy || loading}
+          className="sr-only" onChange={event => {
             const file = event.target.files?.[0];
             if (file) void handleUpload(file);
             event.target.value = '';
           }} />
-        </label>
-        <form className="flex flex-wrap items-end gap-3" onSubmit={event => {
-          event.preventDefault();
-          void mutate(`/api/event-staff/${eventId}`, 'POST', { personId: Number(personId), task });
-        }}>
-          <label className="flex flex-col text-sm">{t('eventStaff.person')}
-            <select value={personId} required disabled={busy || loading || !!error} onChange={event => setPersonId(event.target.value)} className="rounded border p-2">
-              <option value="">{t('eventStaff.selectPerson')}</option>
-              {persons.filter(person => !staff.some(item => item.int_personenid === person.int_personenid)).map(person =>
-                <option key={person.int_personenid} value={person.int_personenid}>
-                  {person.var_nachname}, {person.var_vorname}{person.verein_name ? ` (${person.verein_name})` : ''}
-                </option>)}
-            </select>
-          </label>
-          <label className="flex flex-col text-sm">{t('eventStaff.task')}
-            <input maxLength={255} value={task} disabled={busy || loading} onChange={event => setTask(event.target.value)} className="rounded border p-2" />
-          </label>
-          <button type="submit" disabled={busy || loading || !!error || !personId} className="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-50">{t('eventStaff.add')}</button>
-        </form>
         {loading ? <p>{t('eventStaff.loading')}</p> : <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead><tr><th>{t('eventStaff.person')}</th><th>{t('eventStaff.club')}</th><th>{t('eventStaff.task')}</th><th>{t('eventStaff.actions')}</th></tr></thead>
-            <tbody>{staff.map(item => <tr key={item.int_veranstaltungen_mitarbeiterid} className="border-t">
-              <td className="p-2">{item.tfx_personen.var_nachname}, {item.tfx_personen.var_vorname}</td>
-              <td className="p-2">{item.tfx_personen.tfx_verein?.var_name || '—'}</td>
-              <td className="p-2">
-                {editing === item.int_veranstaltungen_mitarbeiterid
-                  ? <input aria-label={t('eventStaff.task')} maxLength={255} value={editTask} onChange={event => setEditTask(event.target.value)} className="rounded border p-2" />
-                  : item.var_aufgabe}
+          <table className="min-w-full divide-y divide-gray-200 text-left text-sm">
+            <thead className="bg-gray-50"><tr>{['person', 'club', 'task', 'actions'].map(key =>
+              <th key={key} className="px-6 py-3 text-xs font-medium uppercase tracking-wider text-gray-500">{t(`eventStaff.${key}`)}</th>)}</tr></thead>
+            <tbody className="divide-y divide-gray-200 bg-white">{staff.map(item => <tr key={item.int_veranstaltungen_mitarbeiterid} className="hover:bg-gray-50">
+              <td className="px-6 py-4">{item.tfx_personen.var_nachname}, {item.tfx_personen.var_vorname}</td>
+              <td className="px-6 py-4">{item.tfx_personen.tfx_verein?.var_name || '—'}</td>
+              <td className="px-6 py-4">
+                {item.var_aufgabe}
                 {item.tfx_aufgaben.map(entry => <div key={entry.int_veranstaltungen_mitarbeiter_aufgabenid}>
                   {entry.var_bezeichnung} ({t('eventStaff.importedTask')})
                   {entry.var_kategorie && <div>{entry.var_kategorie}</div>}
                   {entry.txt_lizenzen && <div>{t('eventStaff.licences')}: {entry.txt_lizenzen}</div>}
                 </div>)}
               </td>
-              <td className="space-x-2 p-2">
-                {editing === item.int_veranstaltungen_mitarbeiterid
-                  ? <><button type="button" disabled={busy} onClick={() => void mutate(`/api/event-staff/${eventId}/${editing}`, 'PUT', { task: editTask })}>{t('eventStaff.save')}</button>
-                    <button type="button" onClick={() => setEditing(null)}>{t('eventStaff.cancel')}</button></>
-                  : <button type="button" disabled={busy} onClick={() => { setEditing(item.int_veranstaltungen_mitarbeiterid); setEditTask(item.var_aufgabe || ''); }}>{t('eventStaff.edit')}</button>}
-                <button type="button" disabled={busy} onClick={() => setPendingDelete(item.int_veranstaltungen_mitarbeiterid)}>{t('eventStaff.remove')}</button>
+              <td className="px-6 py-4">
+                {!busy && <UnifiedActionButtons editTitle={t('eventStaff.edit')} deleteTitle={t('eventStaff.remove')}
+                  onEdit={() => { setError(''); setEditing(item.int_veranstaltungen_mitarbeiterid); setEditTask(item.var_aufgabe || ''); setFormOpen(true); }}
+                  onDelete={() => setPendingDelete(item.int_veranstaltungen_mitarbeiterid)} />}
               </td>
             </tr>)}</tbody>
           </table>
@@ -192,8 +178,34 @@ export default function EventStaff() {
         </div>}
       </>}
     </div>
+    <UnifiedModal isOpen={formOpen} onClose={() => { if (!busy) { setFormOpen(false); setError(''); } }}
+      closeDisabled={busy} title={t(editing === null ? 'eventStaff.add' : 'eventStaff.edit')}
+      saveLabel={t('eventStaff.save')} saveDisabled={busy || (editing === null && !personId)}
+      onSave={() => {
+        if (editing === null) void mutate(`/api/event-staff/${eventId}`, 'POST', { personId: Number(personId), task });
+        else void mutate(`/api/event-staff/${eventId}/${editing}`, 'PUT', { task: editTask });
+      }}>
+      {error && <p role="alert" className="mb-3 text-red-700">{error}</p>}
+      {editingStaff && <p className="mb-4 font-medium">
+        {editingStaff.tfx_personen.var_vorname} {editingStaff.tfx_personen.var_nachname}
+      </p>}
+      {editing === null && <label className="mb-4 block text-sm">{t('eventStaff.person')}
+        <select value={personId} disabled={busy} onChange={event => setPersonId(event.target.value)} className="mt-1 block w-full rounded border p-2">
+          <option value="">{t('eventStaff.selectPerson')}</option>
+          {persons.filter(person => !staff.some(item => item.int_personenid === person.int_personenid)).map(person =>
+            <option key={person.int_personenid} value={person.int_personenid}>
+              {person.var_nachname}, {person.var_vorname}{person.verein_name ? ` (${person.verein_name})` : ''}
+            </option>)}
+        </select>
+      </label>}
+      <label className="block text-sm">{t('eventStaff.task')}
+        <input maxLength={255} value={editing === null ? task : editTask} disabled={busy}
+          onChange={event => editing === null ? setTask(event.target.value) : setEditTask(event.target.value)}
+          className="mt-1 block w-full rounded border p-2" />
+      </label>
+    </UnifiedModal>
     <UnifiedConfirmModal isOpen={pendingDelete !== null} onClose={() => setPendingDelete(null)}
       onConfirm={() => { if (pendingDelete !== null) void mutate(`/api/event-staff/${eventId}/${pendingDelete}`, 'DELETE'); setPendingDelete(null); }}
-      title={t('eventStaff.remove')} message={t('eventStaff.confirmRemove')} />
+      title={t('eventStaff.remove')} message={t('eventStaff.confirmRemove')} confirmLabel={t('eventStaff.remove')} confirmStyle="danger" />
   </EventManagementTemplate>;
 }

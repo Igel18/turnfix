@@ -1,27 +1,171 @@
 import { PrinterIcon } from '@heroicons/react/24/outline'
+import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import UnifiedPageHeader from '@/components/UnifiedPageHeader'
-import { LabelConfigEditor } from '@/pages/EventParticipants/components/LabelConfigModal'
+import UnifiedModal, { UnifiedConfirmModal } from '@/components/UnifiedModal'
+import { UnifiedActionButtons } from '@/components/templates/EventManagementTemplate'
+import { LabelConfigEditor, type LabelTemplate } from '@/pages/EventParticipants/components/LabelConfigModal'
 import { useLabelPrinting } from '@/pages/EventParticipants/hooks/useLabelPrinting'
-import { useCallback, useState } from 'react'
+import type { LabelDesign } from '@/pages/EventParticipants/labelDesign'
+import { apiDelete, apiGet, apiPut, invalidateCache } from '@/utils/api'
 import LabelDesignManager from './LabelDesignManager'
+
+type Preferences = { templateId: number | null; designId: number | null }
+type Dialog = { kind: 'template' | 'design'; id: number | null }
 
 export default function LabelSettings() {
   const { t } = useTranslation()
   const { generateLabelTestPDF } = useLabelPrinting({ participants: [], competitions: [], eventId: 'settings' })
-  const [format, setFormat] = useState({ width: Number.NaN, height: Number.NaN })
-  const onFormatChange = useCallback((next: { width: number; height: number }) => setFormat(next), [])
+  const [templates, setTemplates] = useState<LabelTemplate[]>([])
+  const [designs, setDesigns] = useState<LabelDesign[]>([])
+  const [preferences, setPreferences] = useState<Preferences>({ templateId: null, designId: null })
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [dialog, setDialog] = useState<Dialog | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<Dialog | null>(null)
+  const [formatId, setFormatId] = useState('')
+  const [dirty, setDirty] = useState(false)
+  const [dialogSaving, setDialogSaving] = useState(false)
+  const markDirty = useCallback(() => setDirty(true), [])
 
-  return (
-    <div className="max-w-7xl mx-auto">
-      <UnifiedPageHeader title={t('labelSettings.title')} subtitle={t('labelSettings.subtitle')}
-        icon={PrinterIcon} showEventContext={false} />
-      <div className="p-6">
-        <div className="max-w-3xl bg-white rounded-lg shadow border p-6">
-          <LabelConfigEditor isOpen management onTestPrint={generateLabelTestPDF} onFormatChange={onFormatChange} />
-        </div>
-        <LabelDesignManager format={format} />
-      </div>
+  const load = async () => {
+    setLoading(true)
+    setError('')
+    try {
+      invalidateCache('/configuration/label-preferences')
+      invalidateCache('/configuration/label-templates')
+      invalidateCache('/configuration/label-designs')
+      const selected: Preferences = await apiGet('/configuration/label-preferences')
+      const [profiles, layouts]: [LabelTemplate[], LabelDesign[]] = await Promise.all([
+        apiGet('/configuration/label-templates'), apiGet('/configuration/label-designs'),
+      ])
+      if (!Array.isArray(profiles) || !Array.isArray(layouts) ||
+        (selected.templateId !== null && !profiles.some(item => item.id === selected.templateId)) ||
+        (selected.designId !== null && !layouts.some(item => item.id === selected.designId))) {
+        throw new Error('Invalid label settings response')
+      }
+      setTemplates(profiles)
+      setDesigns(layouts)
+      setPreferences(selected)
+    } catch (loadError) {
+      console.error('Failed to load label settings:', loadError)
+      setError(t(loadError instanceof Error && loadError.message === 'Invalid legacy label settings'
+        ? 'labelSettings.legacyError' : 'labelSettings.loadError'))
+    } finally { setLoading(false) }
+  }
+
+  useEffect(() => { void load() }, [])
+
+  const openDialog = (next: Dialog) => {
+    setError('')
+    setDirty(false)
+    if (next.kind === 'design') {
+      const design = designs.find(item => item.id === next.id)
+      const match = templates.find(item => item.config.width === design?.layout.format.width &&
+        item.config.height === design?.layout.format.height)
+      setFormatId(design && !match ? 'original' : String(match?.id ?? preferences.templateId ?? templates[0]?.id ?? ''))
+    }
+    setDialog(next)
+  }
+  const closeDialog = () => {
+    if (dialogSaving) return
+    if (dirty && !window.confirm(t('labelSettings.discardConfirm'))) return
+    setDialog(null)
+    setDirty(false)
+  }
+  const saved = () => {
+    setDialog(null)
+    setDirty(false)
+    setDialogSaving(false)
+    void load()
+  }
+  const setDefault = async (kind: 'template' | 'design', id: number) => {
+    setBusy(true)
+    setError('')
+    try {
+      const next: Preferences = await apiPut('/configuration/label-preferences', kind === 'template' ? { templateId: id } : { designId: id })
+      setPreferences(next)
+      invalidateCache('/configuration/label-preferences')
+    } catch (saveError) {
+      console.error('Failed to update label default:', saveError)
+      setError(t('labelSettings.defaultError'))
+    } finally { setBusy(false) }
+  }
+  const remove = async () => {
+    if (busy || !pendingDelete || pendingDelete.id === null) return
+    setBusy(true)
+    setError('')
+    try {
+      const endpoint = pendingDelete.kind === 'template' ? 'label-templates' : 'label-designs'
+      await apiDelete(`/configuration/${endpoint}/${pendingDelete.id}`)
+      setPendingDelete(null)
+      await load()
+    } catch (deleteError) {
+      console.error('Failed to delete label item:', deleteError)
+      setPendingDelete(null)
+      setError(t('labelSettings.deleteError'))
+    } finally { setBusy(false) }
+  }
+  const selectedFormat = templates.find(item => String(item.id) === formatId)
+  const originalFormat = designs.find(item => dialog?.kind === 'design' && item.id === dialog.id)?.layout.format
+  const format = formatId === 'original' && originalFormat ? originalFormat
+    : selectedFormat ? { width: selectedFormat.config.width, height: selectedFormat.config.height }
+      : { width: Number.NaN, height: Number.NaN }
+
+  return <div className="max-w-7xl mx-auto">
+    <UnifiedPageHeader title={t('labelSettings.title')} subtitle={t('labelSettings.subtitle')}
+      icon={PrinterIcon} showEventContext={false} />
+    <div className="space-y-6 p-6">
+      {error && <p role="alert" className="text-red-700">{error}{' '}
+        <button type="button" className="underline" onClick={() => void load()}>{t('labelDesign.retry')}</button></p>}
+      {loading ? <p>{t('common.loading')}</p> : (['template', 'design'] as const).map(kind => {
+        const entries = kind === 'template' ? templates : designs
+        const defaultId = kind === 'template' ? preferences.templateId : preferences.designId
+        return <section key={kind} className="rounded-lg border bg-white p-6 shadow">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 className="text-xl font-semibold">{t(kind === 'template' ? 'labelSettings.profiles' : 'labelDesign.title')}</h2>
+            <button type="button" disabled={busy || (kind === 'design' && !templates.length)}
+              className="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-50"
+              onClick={() => openDialog({ kind, id: null })}>
+              {t(kind === 'template' ? 'labelSettings.addProfile' : 'labelDesign.newDesign')}
+            </button>
+          </div>
+          {!entries.length ? <p>{t('labelSettings.empty')}</p> :
+            <table className="w-full text-left text-sm">
+              <thead><tr><th className="p-2">{t('labelSettings.name')}</th><th className="p-2">{t('labelSettings.default')}</th><th className="p-2">{t('labelSettings.actions')}</th></tr></thead>
+              <tbody>{entries.map(item => <tr key={item.id} className="border-t">
+                <td className="p-2">{item.name}</td>
+                <td className="p-2"><label><input type="radio" aria-label={t('labelSettings.setDefaultFor', { name: item.name })} name={`default-${kind}`} checked={item.id === defaultId} disabled={busy}
+                  onChange={() => void setDefault(kind, item.id)} /> {t('labelSettings.default')}</label></td>
+                <td className="p-2">{!busy && <UnifiedActionButtons
+                  editTitle={t('common.edit')} deleteTitle={t('common.delete')}
+                  onEdit={() => openDialog({ kind, id: item.id })} onDelete={() => setPendingDelete({ kind, id: item.id })} />}</td>
+              </tr>)}</tbody>
+            </table>}
+        </section>
+      })}
     </div>
-  )
+    <UnifiedModal isOpen={dialog !== null} onClose={closeDialog} closeDisabled={dialogSaving} size="3xl" fullHeight showFooter={false}
+      title={t(dialog?.kind === 'template'
+        ? dialog.id === null ? 'labelSettings.addProfile' : 'labelSettings.editProfile'
+        : dialog?.id === null ? 'labelDesign.newDesign' : 'labelSettings.editDesign')}>
+      {dialog?.kind === 'template' && <LabelConfigEditor isOpen management initialTemplateId={dialog.id}
+        onTestPrint={generateLabelTestPDF} onSaved={saved} onDirtyChange={markDirty} onSavingChange={setDialogSaving} />}
+      {dialog?.kind === 'design' && <>
+        <label className="block font-medium">{t('labelSettings.format')}
+          <select value={formatId} disabled={dialogSaving} onChange={event => { setFormatId(event.target.value); setDirty(true) }} className="mt-1 w-full rounded border p-2">
+            {originalFormat && !templates.some(item => item.config.width === originalFormat.width && item.config.height === originalFormat.height) && <option value="original">
+              {t('labelSettings.originalFormat')} ({originalFormat.width} × {originalFormat.height} mm)
+            </option>}
+            {templates.map(item => <option key={item.id} value={item.id}>{item.name} ({item.config.width} × {item.config.height} mm)</option>)}
+          </select>
+        </label>
+        <LabelDesignManager format={format} initialDesignId={dialog.id} onSaved={saved} onDirtyChange={setDirty} onSavingChange={setDialogSaving} />
+      </>}
+    </UnifiedModal>
+    <UnifiedConfirmModal isOpen={pendingDelete !== null} onClose={() => setPendingDelete(null)}
+      onConfirm={() => void remove()} title={t('common.confirmDeleteTitle')} message={t('labelSettings.deleteConfirm')}
+      confirmLabel={t('common.delete')} confirmStyle="danger" />
+  </div>
 }
