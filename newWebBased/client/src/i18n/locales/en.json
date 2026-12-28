@@ -3,6 +3,9 @@
     "name": "TurnFix",
     "title": "Gymnastics Competition Management"
   },
+  "assignment": {
+    "selectFirst": "Select an item first"
+  },
   "labelDesign": {
     "title": "Label designs",
     "description": "First choose the label format. Then add fields and move them on the preview. Format and design can be selected independently when printing.",

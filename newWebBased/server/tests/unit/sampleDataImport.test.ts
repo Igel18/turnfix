@@ -56,7 +56,8 @@ jest.mock('../../src/utils/debug', () => ({
 }));
 
 // Import AFTER mocks are set up
-import { importSampleData, loadSampleData, SampleDataStats } from '../../src/utils/sampleDataImport';
+import type { SampleDataStats } from '../../src/utils/sampleDataImport';
+const { importSampleData, loadSampleData } = require('../../src/utils/sampleDataImport') as typeof import('../../src/utils/sampleDataImport');
 
 describe('importSampleData', () => {
   beforeEach(() => {

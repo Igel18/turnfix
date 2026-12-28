@@ -44,10 +44,10 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v7
 
-    - name: Use Node.js 20.x
+    - name: Use Node.js 22.x
       uses: actions/setup-node@v7
       with:
-        node-version: 20.x
+        node-version: 22.x
 
     - name: Install dependencies
       run: |
@@ -124,7 +124,7 @@ jobs:
 
     - name: Upload backup artifact
       if: github.event.inputs.action == 'backup' || github.event.inputs.action == '' || github.event_name == 'schedule'
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: database-backup-${{ github.run_number }}
         path: ${{ env.backup_file }}
@@ -187,7 +187,7 @@ jobs:
 
     - name: Upload backup report
       if: github.event.inputs.action == 'backup' || github.event.inputs.action == '' || github.event_name == 'schedule'
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: backup-report-${{ github.run_number }}
         path: backup-report.md

@@ -13,7 +13,7 @@ This directory contains automated workflows for building, testing, and deploying
 - Manual dispatch with release options
 
 **Features:**
-- ✅ Multi-Node.js version testing (18.x, 20.x)
+- ✅ Multi-Node.js version testing (22.x, 24.x)
 - ✅ PostgreSQL database testing
 - ✅ Server, Client, and Jury Portal builds
 - ✅ Test execution with coverage

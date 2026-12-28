@@ -24,7 +24,7 @@ jest.mock('../../src/utils/backupRuntime', () => ({
   backupScheduler: { status: mockStatus },
 }));
 
-import configurationRouter from '../../src/routes/configuration';
+const configurationRouter = require('../../src/routes/configuration').default as typeof import('../../src/routes/configuration').default;
 
 const app = express();
 app.use(express.json());

@@ -6,6 +6,7 @@
 
 import { ArrowRight } from 'lucide-react';
 import { InformationCircleIcon } from '@heroicons/react/24/outline';
+import { useTranslation } from 'react-i18next';
 import { ParticipantCard, toParticipantCardData } from '@/components/cards';
 import type { BaseAvailableItem, AvailableListProps } from './UnifiedAssignmentModal.types';
 
@@ -31,6 +32,7 @@ export function AvailableList<TAvailable extends BaseAvailableItem>({
   entityName,
   getMetadata
 }: AvailableListProps<TAvailable>) {
+  const { t } = useTranslation();
 
   const hasVirtualItems = items.some(item => 
     'isVirtual' in item && (item as any).isVirtual
@@ -44,7 +46,7 @@ export function AvailableList<TAvailable extends BaseAvailableItem>({
         </h3>
         {!selectedMaster && items.length > 0 && (
           <div className="text-xs text-orange-600 bg-orange-50 px-2 py-1 rounded">
-            {selectFirstLabel || 'Select an item first'}
+            {selectFirstLabel || t('assignment.selectFirst')}
           </div>
         )}
       </div>

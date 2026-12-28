@@ -5,7 +5,7 @@
  * and seeds it with realistic test data.
  * 
  * This runs automatically via Jest globalSetup, but can also be invoked
- * directly:   npx ts-node tests/scripts/setup-test-db.ts
+ * directly:   npx ts-node --compiler typescript-legacy tests/scripts/setup-test-db.ts
  */
 
 import { execSync } from 'child_process';

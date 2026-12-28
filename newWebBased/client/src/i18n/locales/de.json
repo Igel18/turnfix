@@ -3,6 +3,9 @@
     "name": "TurnFix",
     "title": "Turnwettkampf-Verwaltung"
   },
+  "assignment": {
+    "selectFirst": "Bitte zuerst einen Eintrag auswählen"
+  },
   "labelDesign": {
     "title": "Etikettendesigns",
     "description": "Zuerst das Etikettenformat wählen. Anschließend Felder hinzufügen und auf der Vorschau verschieben. Format und Design können beim Drucken unabhängig gewählt werden.",

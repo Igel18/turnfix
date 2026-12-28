@@ -9,7 +9,7 @@ TurnFix v2.0 ist eine moderne Full-Stack-Webanwendung, die die Legacy Qt/C++-Des
 ### Technologie-Stack
 
 **Backend**:
-- Node.js 18+
+- Node.js 22.12+
 - Express.js
 - TypeScript 5+
 - Prisma ORM

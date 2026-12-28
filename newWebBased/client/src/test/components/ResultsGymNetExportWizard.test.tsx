@@ -9,7 +9,8 @@ vi.mock('react-i18next', () => ({
 
 const apiGetMock = vi.fn()
 vi.mock('@/utils/api', () => ({
-  apiGet: (...args: unknown[]) => apiGetMock(...args)
+  apiGet: (...args: unknown[]) => apiGetMock(...args),
+  invalidateCache: vi.fn(),
 }))
 
 const defaultPaperFormats = {
@@ -113,7 +114,7 @@ describe('ResultsGymNetExportWizard', () => {
     await waitFor(() => expect(onExportXml).toHaveBeenCalledTimes(1))
     expect(onExportXml).toHaveBeenCalledWith(templateFile, 'gymnet-results.xml')
     expect(await screen.findByText('results.matchReport.competitionsMatched')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'common.close' })).toBeInTheDocument()
+    expect(screen.getByText('common.close', { selector: 'button' })).toBeInTheDocument()
     expect(onClose).not.toHaveBeenCalled()
   })
 

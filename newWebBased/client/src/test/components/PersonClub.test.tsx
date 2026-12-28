@@ -32,6 +32,6 @@ describe('person club selection', () => {
   it('prevents saving when club choices failed to load', () => {
     render(<Form status="error" />);
     expect(screen.getByRole('alert')).toHaveTextContent('persons.club.loadError');
-    expect(screen.getByRole('button', { name: 'Create Person' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'persons.form.save' })).toBeDisabled();
   });
 });

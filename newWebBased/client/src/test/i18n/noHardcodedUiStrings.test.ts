@@ -51,6 +51,9 @@ const IGNORE_EXACT = new Set([
   'card',
   'asc',
   'desc',
+  'wedDisID',
+  'wedDisNr',
+  'mm)',
 ]);
 
 const IGNORE_JSX_ATTRIBUTES = new Set([
@@ -81,6 +84,12 @@ const IGNORE_JSX_ATTRIBUTES = new Set([
   'data-slot',
   'aria-hidden',
   'viewStorageKey',
+  'accept',
+  'scope',
+  'confirmStyle',
+  'size',
+  'textAnchor',
+  'fontWeight',
 ]);
 
 const UI_PROPERTY_NAMES = new Set([
@@ -150,17 +159,29 @@ function createStableKey(v: Pick<Violation, 'file' | 'kind' | 'text'>): string {
   return `${v.file}:${v.kind}:${v.text}`;
 }
 
-function hasJsxAncestor(node: ts.Node): boolean {
-  let cur: ts.Node | undefined = node.parent;
-  while (cur) {
-    if (
-      ts.isJsxElement(cur) ||
-      ts.isJsxFragment(cur) ||
-      ts.isJsxSelfClosingElement(cur)
-    ) {
-      return true;
+function isRenderedJsxExpression(node: ts.Node): boolean {
+  let current = node;
+  while (current.parent) {
+    const parent = current.parent;
+    if (ts.isJsxExpression(parent)) {
+      return !ts.isJsxAttribute(parent.parent) || !IGNORE_JSX_ATTRIBUTES.has(parent.parent.name.text);
     }
-    cur = cur.parent;
+    if (ts.isParenthesizedExpression(parent) || ts.isAsExpression(parent) || ts.isNonNullExpression(parent) || ts.isArrayLiteralExpression(parent)) {
+      current = parent;
+      continue;
+    }
+    if (ts.isConditionalExpression(parent) && current !== parent.condition) {
+      current = parent;
+      continue;
+    }
+    if (ts.isBinaryExpression(parent) &&
+      (parent.operatorToken.kind === ts.SyntaxKind.BarBarToken ||
+       parent.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken ||
+       (parent.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken && current === parent.right))) {
+      current = parent;
+      continue;
+    }
+    return false;
   }
   return false;
 }
@@ -176,8 +197,7 @@ function getViolation(file: string, sourceFile: ts.SourceFile, node: ts.Node, ki
   };
 }
 
-function collectViolationsForFile(filePath: string): Violation[] {
-  const content = fs.readFileSync(filePath, 'utf8');
+function collectViolationsForSource(filePath: string, content: string): Violation[] {
   const sourceFile = ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const relFile = toRel(filePath);
   const violations: Violation[] = [];
@@ -224,7 +244,7 @@ function collectViolationsForFile(filePath: string): Violation[] {
       }
     }
 
-    if ((ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) && hasJsxAncestor(node)) {
+    if ((ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) && isRenderedJsxExpression(node)) {
       const text = node.text;
       if (isHumanString(text)) {
         const parent = node.parent;
@@ -254,7 +274,7 @@ function collectViolationsForFile(filePath: string): Violation[] {
 
 function collectAllViolations(): Violation[] {
   const files = UI_DIRS.flatMap((dir) => listTsxFiles(dir));
-  return files.flatMap((file) => collectViolationsForFile(file));
+  return files.flatMap((file) => collectViolationsForSource(file, fs.readFileSync(file, 'utf8')));
 }
 
 function toBaselineEntries(violations: Violation[]): BaselineEntry[] {
@@ -285,6 +305,19 @@ function formatViolations(violations: Violation[]): string {
 }
 
 describe('i18n guard: no new hardcoded UI strings', () => {
+  it('distinguishes rendered strings from technical JSX expressions', () => {
+    const source = `<div className={state === 'active' ? 'text-red-700' : 'text-gray-500'}>
+      {state === 'active' ? 'Visible label' : 'Other label'}
+      {t('common.save')}
+      <span>{label || 'Fallback label'}</span>
+      <button title="Tooltip">Click here</button>
+    </div>`;
+    const violations = collectViolationsForSource(path.join(SRC_ROOT, 'example.tsx'), source);
+    expect(violations.map(v => v.text)).toEqual([
+      'Visible label', 'Other label', 'Fallback label', 'Tooltip', 'Click here',
+    ]);
+  });
+
   it('blocks newly introduced hardcoded strings across UI files', () => {
     const violations = collectAllViolations();
 

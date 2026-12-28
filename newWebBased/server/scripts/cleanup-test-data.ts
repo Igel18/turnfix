@@ -11,7 +11,7 @@
  * - Events named containing "Test Event"
  * - Venues named "Test Venue"
  * 
- * Usage: npx ts-node scripts/cleanup-test-data.ts [--dry-run]
+ * Usage: npx ts-node --compiler typescript-legacy scripts/cleanup-test-data.ts [--dry-run]
  * 
  * Use --dry-run to see what would be deleted without actually deleting.
  */

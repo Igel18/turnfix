@@ -45,7 +45,7 @@ jest.mock('../../src/utils/effectiveScoreLoader', () => ({
 }))
 
 // Import AFTER mocks are registered
-import {
+const {
   checkMissingStartNumbers,
   checkCompetitionsWithoutDisciplines,
   checkDisciplinesWithoutMaxScore,
@@ -60,10 +60,10 @@ import {
   checkParticipantsWithoutCompetition,
   checkCompetitionsWithoutParticipants,
   checkCompetitionsWithoutRound,
-} from '../../src/routes/analyzer'
+} = require('../../src/routes/analyzer') as typeof import('../../src/routes/analyzer')
 
 // Also import the router so we can test the HTTP layer
-import analyzerRouter from '../../src/routes/analyzer'
+const analyzerRouter = require('../../src/routes/analyzer').default as typeof import('../../src/routes/analyzer').default
 
 // ============================================================================
 // Helpers

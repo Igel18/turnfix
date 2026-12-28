@@ -34,7 +34,7 @@ jest.mock('../../src/lib/prisma', () => ({
   },
 }));
 
-import { ScoreSynchronizer } from '../../src/utils/scoreSynchronizer';
+const { ScoreSynchronizer } = require('../../src/utils/scoreSynchronizer') as typeof import('../../src/utils/scoreSynchronizer');
 
 // ═══════════════════════════════════════════════════════════════════════════
 

@@ -119,6 +119,13 @@ describe('Discipline Settings — Icons, Kürzel, Einheiten, Sportarten, Eingabe
     await TestUtils.cleanupCreatedRecords();
   });
 
+  it('requires a name when creating a discipline', async () => {
+    await request(disciplinesApp)
+      .post('/api/disciplines')
+      .send({ sportId: TEST_IDS.sport.turnen })
+      .expect(400);
+  });
+
   // ── Icon (var_icon) ────────────────────────────────────────────────────────
 
   describe('Icon (var_icon)', () => {

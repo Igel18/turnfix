@@ -14,7 +14,11 @@ app.use('/configuration', router);
 
 describe('label design storage', () => {
   beforeAll(() => {
-    if (!process.env.ISOLATED_LABEL_DATABASE_URL || process.env.DATABASE_URL !== process.env.ISOLATED_LABEL_DATABASE_URL) {
+    const url = new URL(process.env.DATABASE_URL || 'postgresql://invalid/invalid');
+    const testName = process.env.TURNFIX_TEST_DATABASE_NAME;
+    const managedTest = !!testName && /^turnfix_test_\d+_\d+$/.test(testName) && url.pathname === `/${testName}`;
+    const isolated = !!process.env.ISOLATED_LABEL_DATABASE_URL && process.env.DATABASE_URL === process.env.ISOLATED_LABEL_DATABASE_URL;
+    if (!managedTest && !isolated) {
       throw new Error('Label design integration tests require an isolated database');
     }
   });
