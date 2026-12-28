@@ -4,18 +4,19 @@ description: TurnFix v2.0 - Full-Stack Gymnastics Competition Management System 
 
 # TurnFix v2.0 Development Guidelines
 
-**Version**: 2.0 | **Last Updated**: 2025-10-31
+**Version**: 2.1 | **Last Updated**: 2026-12-28
 
 ## 🎯 Project Overview
 
 **TurnFix** is a modern full-stack web application for managing gymnastics competitions, replacing a legacy Qt/C++ desktop application while maintaining database compatibility.
 
 ### Technology Stack
-- **Backend**: Node.js 18+, Express, TypeScript, Prisma ORM
-- **Frontend**: React 18, TypeScript, Tailwind CSS, Vite
-- **Database**: PostgreSQL (legacy schema compatibility required)
+- **Backend**: Node.js, Express, TypeScript, Prisma ORM
+- **Frontend**: React, TypeScript, Tailwind CSS, Vite
+- **Database**: PostgreSQL, including migration support for existing installations
 - **Process Management**: PM2
 - **Platform**: Windows (primary), with cross-platform considerations
+- **Supported Node.js versions**: Check `newWebBased/package.json` and the CI matrix; the current minimum is 22.12 and CI tests Node 22 and 24.
 
 ### Architecture Principles
 - **Backend**: RESTful API with consistent field mapping (camelCase client ↔ snake_case database)
@@ -28,16 +29,15 @@ description: TurnFix v2.0 - Full-Stack Gymnastics Competition Management System 
 ## 📋 Core Development Rules
 
 ### Database & Legacy Compatibility
-- ✅ **NEVER** modify the database schema
-- ✅ **NEVER** change existing database table/column names
-- ✅ **KEEP** legacy naming conventions (`var_name`, `int_id`, `bol_flag`, etc.)
-- ✅ **MAINTAIN** compatibility with old Qt/C++ application
-Use the old cpp, h and ui files in the turnfix folder for reference only. Do not modify them. But understand how the old application works and use the same logic in the new webbased application. (bugs should be fixed in the new application even if they exist in the old application)
-- ✅ **USE** Prisma for all database operations
-- ⚠️ Old `.cpp`, `.h`, `.ui` files are for **reference only** - understand structure, don't modify
-- If create a database abfrage always check in prisma for the correct name of the table and the columns. Do not create new names
-- Attention: The Restart of PM2 can take up to 5 minutes because the database connection pool needs to be closed properly and the tcp port is blocked for a long time from windows. Do not reduce the kill_timeout in the ecosystem.config.js file. 
-and it should noch be necessary to add the DATABASE_URL to the ecosystem.config.js file because it is already defined in the .env file.
+- Schema changes are allowed when required. Preserve existing names and legacy compatibility wherever possible; assess and explicitly document any unavoidable incompatibility with the Qt/C++ application or existing installations.
+- Read `newWebBased/server/prisma/schema.prisma` and the relevant models **before** writing or changing any database query. Use the exact existing names; use legacy conventions (`var_name`, `int_id`, `bol_flag`, etc.) for intentional additions.
+- Keep Prisma schema and versioned migrations consistent. Do not rewrite an already applied migration; create a new migration. Prefer additive, data-preserving changes and include any required data migration.
+- Test upgrades from an appropriately baselined existing schema with representative data, and test a fresh installation where relevant. Check data preservation, constraints and application behavior. Use only a verified isolated test database.
+- Review backup, restoration and upgrade implications before changing an existing database. Follow `documentation/newWebbased/setup-datenbanksicherung.md` and `documentation/newWebbased/backup-restore.md`; verify the target, schema and backup before baselining an existing database. Obtain explicit approval before destructive operations.
+- Use `prisma migrate deploy` for the documented installation/upgrade workflow, not `prisma db push`: migrations can contain data changes and triggers that `db push` does not apply. Do not assume every migration has a safe rollback.
+- Prefer Prisma for database operations; use parameterized SQL when necessary for migrations or functionality Prisma cannot express. Account for database objects Prisma does not represent, including triggers and intentionally enforced foreign keys.
+- Treat legacy `.cpp`, `.h`, and `.ui` files as reference only. Understand existing behavior, but fix legacy bugs in the web application rather than copying them.
+- PM2 restarts can take several minutes on Windows. Do not shorten an existing `kill_timeout` without investigation, and do not add `DATABASE_URL` to the PM2 config: it belongs in the server `.env`.
 
 ### Field Mapping Convention
 **All routes must map database fields to client-friendly names:**
@@ -52,13 +52,13 @@ bol_w → femaleAllowed
 
 ### Autonomy & Workflow
 - ✅ **NO permission needed** to make code changes
-- ✅ **NO permission needed** to restart server/client
+- ✅ Restart server/client when needed, but first check whether doing so would disrupt another user or an existing service.
 - ✅ **NO permission needed** to run builds/tests
 - ✅ **AUTO-COMMIT** when user says "looks good", "approved", or similar
-- ✅ **REAL DATA** available - don't use dummy implementations
+- ✅ Implement real behavior, but use synthetic fixtures for tests and verify the database target before making changes.
 
-### Working Routes (Do Not Modify)
-**These Prisma-based routes are working correctly:**
+### Existing Routes
+Before changing these established routes, inspect their current behavior and preserve it unless the requested change requires otherwise:
 - http://localhost:5173/regions
 - http://localhost:5173/associations
 - http://localhost:5173/clubs
@@ -75,7 +75,7 @@ Shared code across server, client and jury-portal should be placed in the `turnf
 
 ### Unified Component Architecture
 #### Filter Sections
-EventParticipants nutzt die ParticipantFilters Komponente, die ein Grid-Layout hat und die Standard-Styles von UnifiedPageHeader verwendet. Die FilterSection soll ein gleiche Styling haben. 
+EventParticipants uses `ParticipantFilters` with a grid layout and the established header styling. Filter sections should follow the same visual conventions.
 
 #### Help 
 Help content should be provided via a separate section that follows the established design patterns in the application. This includes consistent header styles, and responsive layouts, colour, Icons, and so on. To open the Help section there must be a help button in the page header that toggles the visibility of the Help section.
@@ -84,24 +84,23 @@ http://localhost:3001/time-planning?eventId=59
 There should be a template available for all pages.
 
 #### Page views / Pagination
-Only a part of the available data should be loaded initially (if a lot of data sets exist). Use
+For large datasets, load a bounded page initially and return pagination information such as
       pagination: {
         total,
         limit: query.limit,
         offset: query.offset,
         hasMore: query.offset + query.limit < total
       }
-to provide pagination information to the template.
-Then Show pagination controls in the UI using this information.
+to the template. Show pagination controls and ensure search, filtering and sorting cover the full dataset, not just the current page. For small datasets already loaded in full, client-side pagination is also acceptable.
 
 #### Component Reusability
 Always look for existing patterns and components before creating new ones.
 eg Gander Badge component is used in multiple places.
 eg use UnifiedDialog for all dialogs.
-eg use UnifiedFilter for all filter sections.
 eg use UnifiedPageHeader for all page headers.
-eg use Table component for all tables.
-eg use BlueInfoBox, YellowInfoBox, PinkInfoBox, RedInfoBox for info boxes.
+eg use existing filter sections and the relevant page template for filters.
+eg use the existing table patterns and `SortableTableHeader` for sortable tables.
+eg use BlueInfoBox, YellowInfoBox, RosaInfoBox, RedInfoBox for info boxes.
 eg use Pagination component for pagination.
 eg use Card component for cards.
 eg use WizardModal component for wizard modals.
@@ -110,7 +109,7 @@ eg use WizardModal component for wizard modals.
 1. **EventManagementTemplate.tsx** - Base template for all event-related pages
    - UnifiedPageHeader (title, actions, breadcrumbs)
    - UnifiedDataView (table/card/grid views)
-   - UnifiedFilter (consistent filtering)
+   - Existing filter section (consistent styling and behavior)
    - Pagination component
 
 2. **Page Layout Pattern**
@@ -136,7 +135,7 @@ eg use WizardModal component for wizard modals.
 
 
 **Filtering**:
-- Use `UnifiedFilter.tsx` component
+- Reuse the relevant page template and existing filter components; keep search and filter controls consistent with comparable pages.
 - Always include "Reset" button
 - Filter section always defined (template controls visibility)
 
@@ -154,7 +153,7 @@ eg use WizardModal component for wizard modals.
 - 🔴 **RedInfoBox**: Errors/critical issues
 
 **Tables**:
-- Use `Table.tsx` component consistently
+- Reuse the established table styling and components, such as `SortableTableHeader` where sorting is supported.
 - Actions column **always last**
 - Show only needed action buttons (modify, delete)
 - Consistent field display (e.g., age only, not birthdate)
@@ -167,16 +166,15 @@ eg use WizardModal component for wizard modals.
 - Gender values: Use German backend values ('männlich', 'weiblich', 'gemischt')
 
 #### Performance Best Practices
-- Load all data, paginate in UI (better search/filter UX)
-- Use high API limits when needed
-- Smart pagination for large datasets
+- Select client-side or server-side pagination according to dataset size and the existing page pattern.
+- Avoid unbounded requests for large datasets; server-side search, filtering and sorting must operate across all matching records.
 
 #### Necessary vs Optional UI Fields #### 
 - Only show fields that are necessary for the user to see in the UI. Do not show all fields from the database if they are not needed. For example, only show the age of a participant, not their birthdate. Only show the name of a club, not its address or contact information. This keeps the UI clean and focused on what the user needs to know.
 
 #### Necessary database fields ####
-- If a field is necessary in the database (e.g. marked as not nullable) for examle the name of a club, then it should be shown in the UI and the field must be marked as required in the UI. If a field is optional in the database (e.g. nullable) then it should be shown as optional in the UI and it should be possible to leave it empty. This ensures consistency between the database and the UI and prevents confusion for the user.
-- required fields markt is a red star and optional fields don't have a mark.
+- Show fields users need to supply; fields populated automatically or with defaults need not be exposed solely because they are required in the database.
+- Mark required user inputs with a red star. Optional user inputs have no required mark and may be left empty; ensure validation matches the actual API and database rules.
 ---
 
 #### Unified Elements 
@@ -224,23 +222,11 @@ eg use WizardModal component for wizard modals.
 **Reference**: `FRONTEND_SERVING_IMPLEMENTATION.md`
 
 #### PM2 Process Management
-**Configuration**: `server/ecosystem.config.js`
-
-**Key Settings** (recently optimized):
-```javascript
-{
-  kill_timeout: 10000,      // 10s for graceful shutdown
-  restart_delay: 2000,      // 2s before restart
-  listen_timeout: 5000,     // 5s for server start
-  autorestart: true,        // Auto-restart on crash
-  max_restarts: 10          // Prevent restart loop
-}
-```
+**Configuration**: `newWebBased/ecosystem.config.js`. Inspect the current configuration rather than assuming timeout values.
 
 **Port Availability**:
-- Server auto-kills blocking processes in development mode
-- Force-kill enabled via `ensurePortAvailable(port, autoKill, force)`
-- See: `server/src/utils/portChecker.ts`, `server/src/index.ts`
+- Identify the process holding a port before taking action. Do not terminate an unrelated or shared process.
+- Inspect `server/src/utils/portChecker.ts` and `server/src/index.ts` for current behavior.
 
 ### Time Handling 🕐
 **CRITICAL**: Local timezone for TIME columns
@@ -331,7 +317,8 @@ if (process.env.DEBUG === 'true') {
 
 
 ## Integration tests ##
-- Use Vitest for integration testing of API routes and database interactions
+- Use Jest for server API and database integration tests, following `newWebBased/server/jest.config.js`; use Vitest for client integration tests.
+- Server Jest creates and removes a per-run database. Verify its configuration and privileges before running tests; never point destructive setup or teardown scripts at an unknown or shared database.
 
 ## End-to-end tests ##
 - Use Playwright for end-to-end testing of critical user flows (e.g., creating a competition, adding participants, generating PDFs, check score input validation, check score input jury-server, check placement of participants, etc.)
@@ -369,8 +356,9 @@ npm test
 **Rules**:
 - ✅ Run tests after changes
 - ✅ Create new tests for new functionality
+- ✅ CI must report failing tests, builds, lint and migrations as failures; do not mask them with success-shaped fallbacks.
 - ❌ **NEVER** commit real participant/athlete data
-- ❌ **DO NOT** commit test data files
+- ❌ **DO NOT** commit real or sensitive data. Synthetic, non-sensitive fixtures may be committed when needed for tests.
 
 ### Build Process
 ```powershell
@@ -387,8 +375,7 @@ npm run build:all
 ```
 
 ### Code Quality
-- **FOR NOW**: Do refactor or clean up existing code. Show in other files which parts of the codebase can be improved.
-- **EXCEPTION**: When implementing new features, follow new patterns
+- Keep changes focused on the task. Refactor code when needed for correctness or reuse; identify unrelated improvements separately rather than mixing them into the change.
 - **TEMPORARY FILES**: `*_simple`, `*_debug`, `*_temp` files:
   - Use consistent naming conventions
   - If simple version works better, consider replacing old one
@@ -488,7 +475,7 @@ server/
     middleware/     # Express middleware
     db/             # Prisma client & connection
   prisma/
-    schema.prisma   # Database schema (DO NOT MODIFY)
+    schema.prisma   # Prisma schema; keep in sync with versioned migrations
 
 client/
   src/
@@ -519,13 +506,10 @@ disabled={saving || (items.length > 0 && formData.items.length === 0)}
 ### Issue: Port Blocking on Restart
 **Problem**: PM2 restart leaves old process running, blocks port
 
-**Solution** (already implemented):
-- Increased `kill_timeout` to 10s
-- Force-kill blocking processes in development
-- Auto-detection and kill on server start
-
-**Test**
-Always use the TurnFix-Manager.bat to start the server to identify further issues.
+**Approach**:
+- Inspect the current PM2 configuration and allow sufficient time for a graceful shutdown.
+- Identify the specific blocking process and avoid terminating unrelated services.
+- Use the repository's current documented startup method when validating startup or restart behavior.
 
 **Reference**: Point 109 (commit 211334c5)
 
@@ -614,7 +598,7 @@ Files modified:
 - [file2]
 ```
 
-**Example** (from Point 109):
+**Example**:
 ```
 Fix Point 109: Time Planning UI improvements and timezone handling
 
@@ -624,10 +608,7 @@ Fix Point 109: Time Planning UI improvements and timezone handling
 - Fixed timezone handling: consistent local timezone for reading and writing
   * Changed from UTC (toISOString) to local time (getHours/getMinutes)
   * Times now save and display correctly without offset
-- Improved server restart reliability:
-  * Force-kill blocking processes on port 3001 in development
-  * Increased PM2 kill_timeout to 10s for graceful shutdown
-  * Reduced restart_delay to 2s for faster recovery
+- Improved server restart diagnostics without terminating unrelated processes
 
 Files modified:
 - client/src/pages/TimePlanning.tsx
@@ -670,13 +651,13 @@ Files modified:
 - Use the same patterns for similar user flows (e.g. creating a new competition, adding participants, generating PDFs, etc.)  
 
 ### DON'T ❌
-- Modify database schema
+- Change the database schema without a migration, upgrade validation, or a plan for existing data
 - Use hardcoded values
 - Mix age and birthdate displays
 - Use UTC for TIME columns
 - Commit real participant data
 - Use `&&` in PowerShell commands
-- Touch working routes without reason
+- Change established route behavior without a task-related reason
 - Modify legacy C++ files
 - Ignore TypeScript errors
 - Skip localization
@@ -685,7 +666,7 @@ Files modified:
 
 ## 🔍 Troubleshooting Quick Reference
 
-**Port blocked**: Server auto-kills in dev mode, or manually: `taskkill /PID <pid> /F`
+**Port blocked**: Identify the owning process and investigate before stopping it; do not terminate unrelated processes.
 
 **Timezone offset**: Check if using local time methods (`getHours`) not UTC (`toISOString`)
 
