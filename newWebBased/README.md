@@ -105,33 +105,33 @@ skipped entries and correct them in discipline management.
 
 Label sheets use their measured width, height, margins and horizontal and
 vertical gaps in millimetres. Select a format preset or adjust the measurements
-to match the actual sheet. Save a named profile for each sheet/printer
-combination; profiles and printer correction offsets are shared through the
+to match the actual sheet. Save a named label format for each sheet/printer
+combination; formats and printer correction offsets are shared through the
 active database. Apply the Prisma migrations and generate the Prisma client
-before using profiles.
+before using formats.
 
-In Database Management, open **Templates and other data → Manage labels** to
-create, edit and delete printer profiles and designs, and select a default for
-each list. On first access for a database, the previous server configuration
-values are imported once as a profile, or an identical existing profile is
-reused. Existing profiles are not overwritten. If the previous values are
+In Database Management, open **Templates and other data → Label formats** or
+**Label designs** to create, edit and delete entries, and select a default on
+each page. On first access for a database, the previous server configuration
+values are imported once as a format, or an identical existing format is
+reused. Existing formats are not overwritten. If the previous values are
 invalid, correct the printing settings in the server configuration and retry.
 Choose a saved format first when creating or editing a label design. Add and
 position participant fields or fixed text in the
 single-label preview; field positions are relative to the label. Designs and
 their reference formats are stored in the database. The database migration
 creates a standard design matching the previous label output without changing
-existing printer profiles. Deleting a default selects a remaining entry; if all
+existing label formats. Deleting a default selects a remaining entry; if all
 designs are deleted, the standard design is recreated on the next access. If all
-profiles are deleted, create one before printing. The print dialog initially
+formats are deleted, create one before printing. The print dialog initially
 selects the database defaults, which can be changed for the current print job;
 when their sizes differ, check the resulting PDF carefully.
 Start row, start column and sorting are per print job and are not saved to the
-profile.
+format.
 
 Print the test-page PDF on plain A4 paper at **100% / actual size**, without
 fit-to-page, and compare it with the label sheet. Adjust the horizontal and
-vertical printer correction if necessary, then save the profile. Check the
+vertical printer correction if necessary, then save the format. Check the
 PDF before printing, especially if a warning reports small or shortened text.
 Browser and printer settings and physical printer margins can affect alignment.
 

@@ -1,4 +1,4 @@
-import { Routes, Route } from 'react-router-dom'
+import { Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider } from '@/contexts/AuthContext'
 import { EventProvider } from '@/contexts/EventContext'
 import { CertificateLayoutProvider } from '@/contexts/CertificateLayoutContext'
@@ -118,7 +118,9 @@ function App() {
             <Route path="/locations-debug" element={<LocationsDebug />} />
             <Route path="/persons" element={<PersonsUnified />} />
             <Route path="/certificate-layouts" element={<CertificateLayouts />} />
-            <Route path="/label-settings" element={<LabelSettings />} />
+            <Route path="/label-settings" element={<Navigate to="/label-formats" replace />} />
+            <Route path="/label-formats" element={<LabelSettings key="template" kind="template" />} />
+            <Route path="/label-designs" element={<LabelSettings key="design" kind="design" />} />
             <Route path="/status-management" element={<StatusUnified />} />
             <Route path="/documents" element={<Documents />} />
             <Route path="/configuration" element={<Configuration />} />
