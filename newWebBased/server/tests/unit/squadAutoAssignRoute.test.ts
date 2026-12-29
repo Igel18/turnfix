@@ -9,7 +9,7 @@ const mockDb = {
 };
 
 jest.mock('../../src/lib/prisma', () => ({ __esModule: true, default: mockDb }));
-import router from '../../src/routes/squadAutoAssign';
+const router = (require('../../src/routes/squadAutoAssign') as typeof import('../../src/routes/squadAutoAssign')).default;
 
 const app = express();
 app.use(express.json());
