@@ -50,7 +50,75 @@ describe('ScheduleAssignmentTable grouped layout', () => {
     expect(screen.getByText('WK A')).toBeInTheDocument()
     expect(screen.getByText('WK B')).toBeInTheDocument()
     fireEvent.change(cells[0], { target: { value: '' } })
-    expect(onCellChange).toHaveBeenCalledWith(1, 1, '', 'Rot', 1, 1)
+    expect(onCellChange).toHaveBeenCalledWith(1, 1, '', ['Rot'], 1, 1,
+      { confirmedStartDeviceSquads: [], confirmedLinkedLanes: [] })
+  })
+
+  it('lets the user select either squad in an occupied lane', () => {
+    const column = { kind: 'discipline' as const, id: 1, name: 'Boden', shortName: 'BO' }
+    const onCellChange = vi.fn()
+    render(<ScheduleAssignmentTable
+      matrixData={{
+        ...matrixData,
+        assignments: [
+          { disciplineId: 1, round: 1, squadName: 'Rot', isFirstDevice: false },
+          { disciplineId: 1, round: 1, squadName: 'Blau', isFirstDevice: false },
+        ],
+        sessionLaneDisciplineIds: { '1': { '1': [1] } },
+        laneMemberships: [
+          { squadName: 'Rot', session: 1, lane: 1, disciplineId: 1, competitionId: 1, competitionName: 'WK A' },
+          { squadName: 'Blau', session: 1, lane: 1, disciplineId: 1, competitionId: 2, competitionName: 'WK B' },
+        ],
+      }}
+      localColumns={[column]} activeColumns={[column]}
+      roundRows={[{ round: 1, roundTime: '09:00', sessionInfo: { session: 1, startTime: '09:00' } }]}
+      selectedSession={1} dragColKey={null} dragOverColKey={null}
+      onColumnDragStart={vi.fn()} onColumnDragOver={vi.fn()} onColumnDrop={vi.fn()} onColumnDragEnd={vi.fn()}
+      isDisciplineRemovable={() => false} onRemoveDiscipline={vi.fn()} onRemovePause={vi.fn()}
+      savingCell={null} conflictCells={new Set()} onCellChange={onCellChange}
+    />)
+    const select = screen.getByRole('combobox')
+    expect(select).toBeEnabled()
+    expect(screen.getByText('Rot, Blau')).toBeInTheDocument()
+    fireEvent.change(select, { target: { value: 'Rot' } })
+    expect(onCellChange).toHaveBeenCalledWith(1, 1, 'Rot', ['Rot', 'Blau'], 1, 1,
+      { confirmedStartDeviceSquads: [], confirmedLinkedLanes: [] })
+  })
+
+  it('requires confirmation before removing a start device shared with another lane', () => {
+    const column = { kind: 'discipline' as const, id: 1, name: 'Boden', shortName: 'BO' }
+    const onCellChange = vi.fn()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+    render(<ScheduleAssignmentTable
+      matrixData={{
+        ...matrixData,
+        assignments: [
+          { disciplineId: 1, round: 1, squadName: 'Rot', isFirstDevice: false },
+          { disciplineId: 1, round: 1, squadName: 'Blau', isFirstDevice: true },
+        ],
+        sessionLaneDisciplineIds: { '1': { '1': [1], '2': [1] } },
+        laneMemberships: [
+          { squadName: 'Rot', session: 1, lane: 1, disciplineId: 1, competitionId: 1, competitionName: 'WK A' },
+          { squadName: 'Blau', session: 1, lane: 1, disciplineId: 1, competitionId: 2, competitionName: 'WK B' },
+          { squadName: 'Blau', session: 1, lane: 2, disciplineId: 1, competitionId: 3, competitionName: 'WK C' },
+        ],
+      }}
+      localColumns={[column]} activeColumns={[column]}
+      roundRows={[{ round: 1, roundTime: '09:00', sessionInfo: { session: 1, startTime: '09:00' } }]}
+      selectedSession={1} dragColKey={null} dragOverColKey={null}
+      onColumnDragStart={vi.fn()} onColumnDragOver={vi.fn()} onColumnDrop={vi.fn()} onColumnDragEnd={vi.fn()}
+      isDisciplineRemovable={() => false} onRemoveDiscipline={vi.fn()} onRemovePause={vi.fn()}
+      savingCell={null} conflictCells={new Set()} onCellChange={onCellChange}
+    />)
+    const select = screen.getAllByRole('combobox')[0]
+    fireEvent.change(select, { target: { value: 'Rot' } })
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('timePlanning.matrix.confirmLinkedLanes'))
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('timePlanning.matrix.confirmRemoveStartDevice'))
+    expect(onCellChange).not.toHaveBeenCalled()
+    fireEvent.change(select, { target: { value: 'Rot' } })
+    expect(onCellChange).toHaveBeenCalledWith(1, 1, 'Rot', ['Rot', 'Blau'], 1, 1,
+      { confirmedStartDeviceSquads: ['Blau'], confirmedLinkedLanes: [2] })
+    confirm.mockRestore()
   })
 
   it('shows squad colors without hiding conflict warnings', () => {

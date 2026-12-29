@@ -243,10 +243,15 @@ router.put('/matrix/lane-cell', authenticateToken, async (req: AuthRequest, res)
     session: z.number().int().positive(),
     lane: z.number().int().positive(),
     previousSquadName: z.string().max(100),
+    previousSquadNames: z.array(z.string().min(1).max(100)).optional(),
     squadName: z.string().max(100),
+    confirmedStartDeviceSquads: z.array(z.string().min(1).max(100)).optional(),
+    confirmedLinkedLanes: z.array(z.number().int().positive()).optional(),
   }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'Invalid matrix cell' });
-  const { eventId, disciplineId, round, session, lane, previousSquadName, squadName } = parsed.data;
+  const { eventId, disciplineId, round, session, lane, previousSquadName, squadName,
+    confirmedStartDeviceSquads = [], confirmedLinkedLanes } = parsed.data;
+  const previousSquadNames = parsed.data.previousSquadNames ?? (previousSquadName ? [previousSquadName] : []);
   try {
     await prisma.$transaction(async tx => {
       const allMemberships = await loadLaneMemberships(tx, eventId);
@@ -263,23 +268,37 @@ router.put('/matrix/lane-cell', authenticateToken, async (req: AuthRequest, res)
       const currentNames = new Set(rows.map(row => row.var_riege).filter((name): name is string => !!name));
       const occupants = Array.from(currentNames).filter(name =>
         memberships.some(item => item.squadName === name && item.lane === lane));
-      if (occupants.length > 1 || (occupants[0] ?? '') !== previousSquadName) {
-        throw new MatrixConflict('Matrix cell changed or contains multiple squads');
+      const expectedOccupants = new Set(previousSquadNames);
+      if (expectedOccupants.size !== previousSquadNames.length || occupants.length !== expectedOccupants.size ||
+          occupants.some(name => !expectedOccupants.has(name))) {
+        throw new MatrixConflict('Matrix cell changed');
       }
       if (squadName && !memberships.some(item => item.squadName === squadName && item.lane === lane)) {
         throw new MatrixConflict('Squad is not assigned to this lane and discipline');
       }
-      if (squadName === previousSquadName) return;
+      const removedNames = occupants.filter(name => name !== squadName);
+      const createSquad = !!squadName && !currentNames.has(squadName);
+      if (!removedNames.length && !createSquad) return;
+      if (confirmedLinkedLanes) {
+        const changedNames = [...removedNames, ...(createSquad ? [squadName] : [])];
+        const affectedLanes = new Set(memberships
+          .filter(item => item.lane !== lane && changedNames.includes(item.squadName))
+          .map(item => item.lane));
+        const confirmed = new Set(confirmedLinkedLanes);
+        if (affectedLanes.size !== confirmed.size || Array.from(affectedLanes).some(value => !confirmed.has(value))) {
+          throw new MatrixConflict('Affected lanes changed');
+        }
+      }
       if (squadName) {
         const targetLanes = new Set(memberships.filter(item => item.squadName === squadName).map(item => item.lane));
-        if (memberships.some(item => item.squadName !== previousSquadName &&
+        if (memberships.some(item => !removedNames.includes(item.squadName) &&
           item.squadName !== squadName && currentNames.has(item.squadName) && targetLanes.has(item.lane))) {
           throw new MatrixConflict('Another lane shared by this squad is occupied');
         }
       }
       const resultingRows = roundRows.filter(row =>
-        !(row.int_disziplinenid === disciplineId && row.var_riege === previousSquadName));
-      if (squadName) resultingRows.push({ var_riege: squadName, int_disziplinenid: disciplineId, int_statusid: 0, bol_erstes_geraet: false });
+        !(row.int_disziplinenid === disciplineId && row.var_riege && removedNames.includes(row.var_riege)));
+      if (createSquad) resultingRows.push({ var_riege: squadName, int_disziplinenid: disciplineId, int_statusid: 0, bol_erstes_geraet: false });
       let candidateSessions: Set<number> | null = null;
       for (const row of resultingRows) {
         const rowSessions = new Set<number>(allMemberships
@@ -291,24 +310,23 @@ router.put('/matrix/lane-cell', authenticateToken, async (req: AuthRequest, res)
       if (candidateSessions && (candidateSessions.size !== 1 || !candidateSessions.has(session))) {
         throw new MatrixConflict('Session cannot be inferred uniquely from the squad competitions', 'AMBIGUOUS_SESSION');
       }
-      const status = squadName || previousSquadName
+      const status = createSquad || removedNames.length
         ? await tx.tfx_status.findFirst({ orderBy: { int_statusid: 'asc' }, select: { int_statusid: true } })
         : null;
-      if ((squadName || previousSquadName) && !status) throw new Error('No status available in database');
-      if (previousSquadName && rows.some(row =>
-        row.var_riege === previousSquadName && row.int_statusid !== status?.int_statusid)) {
+      if ((createSquad || removedNames.length) && !status) throw new Error('No status available in database');
+      if (rows.some(row => row.var_riege && removedNames.includes(row.var_riege) && row.int_statusid !== status?.int_statusid)) {
         throw new MatrixConflict('An active squad status would be lost', 'STATUS_IN_USE');
       }
-      if (previousSquadName && rows.some(row =>
-        row.var_riege === previousSquadName && row.bol_erstes_geraet)) {
+      if (rows.some(row => row.var_riege && removedNames.includes(row.var_riege) &&
+        row.bol_erstes_geraet && !confirmedStartDeviceSquads.includes(row.var_riege))) {
         throw new MatrixConflict('A start device marker would be lost', 'START_DEVICE_IN_USE');
       }
-      if (previousSquadName) {
+      for (const removedName of removedNames) {
         await tx.tfx_riegen_x_disziplinen.deleteMany({
-          where: { ...buildMatrixCellDeleteWhere(eventId, disciplineId, round), var_riege: previousSquadName },
+          where: { ...buildMatrixCellDeleteWhere(eventId, disciplineId, round), var_riege: removedName },
         });
       }
-      if (squadName && status) {
+      if (createSquad && status) {
         await tx.tfx_riegen_x_disziplinen.create({
           data: {
             int_veranstaltungenid: eventId, int_disziplinenid: disciplineId,
