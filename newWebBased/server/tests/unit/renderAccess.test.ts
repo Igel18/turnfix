@@ -38,11 +38,38 @@ describe('Render demo access', () => {
     const io = new Server(server, {
       allowRequest: (req, callback) => callback(null, access.allowSocket(req)),
     });
+
     try {
       const path = '/socket.io/?EIO=4&transport=polling';
       await request(server).get(path).set('Origin', origin).expect(403);
       await request(server).get(path).set('Authorization', credentials).set('Origin', 'https://evil.example').expect(403);
       await request(server).get(path).set('Authorization', credentials).set('Origin', origin).expect(200);
+    } finally {
+      io.close();
+    }
+  });
+
+  it('limits the jury service token to jury endpoints and its configured origin', async () => {
+    const juryOrigin = 'https://jury.example.com';
+    const juryAccess = createRenderAccess('turnfix', 'long-password', origin, 'jury-secret', juryOrigin);
+    const juryApp = express();
+    juryApp.use(juryAccess.middleware);
+    juryApp.get('/api/events', (_req, res) => res.sendStatus(200));
+    juryApp.post('/api/scores/create-wertung', (_req, res) => res.sendStatus(200));
+    juryApp.post('/api/events', (_req, res) => res.sendStatus(200));
+    juryApp.put('/api/squad-disciplines/:squad/:device/status', (_req, res) => res.sendStatus(200));
+    const auth = { 'X-Turnfix-Jury-Token': 'jury-secret', Origin: juryOrigin };
+    await request(juryApp).get('/api/events').set(auth).expect(200);
+    await request(juryApp).post('/api/scores/create-wertung').set(auth).expect(200);
+    await request(juryApp).put('/api/squad-disciplines/Blau/1/status?eventId=7').set(auth).expect(200);
+    await request(juryApp).post('/api/events').set(auth).expect(403);
+    await request(juryApp).get('/api/events').set({ ...auth, Origin: 'https://evil.example' }).expect(403);
+    await request(juryApp).get('/api/events').set({ ...auth, 'X-Turnfix-Jury-Token': 'wrong' }).expect(401);
+    const server = createServer(juryApp);
+    const io = new Server(server, { allowRequest: (req, callback) => callback(null, juryAccess.allowSocket(req)) });
+    try {
+      await request(server).get('/socket.io/?EIO=4&transport=polling').set(auth).expect(200);
+      await request(server).get('/socket.io/?EIO=4&transport=polling').set({ ...auth, Origin: 'https://evil.example' }).expect(403);
     } finally {
       io.close();
     }

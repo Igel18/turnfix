@@ -2,7 +2,16 @@ import { createHash, timingSafeEqual } from 'crypto';
 import { RequestHandler } from 'express';
 import { IncomingMessage } from 'http';
 
-export function createRenderAccess(user: string | undefined, password: string | undefined, url: string | undefined) {
+const juryRoutes: Array<[string, RegExp]> = [
+  ['GET', /^\/api\/(events|statuses|participant-status|squad-management|squad-disciplines|competitions|scores|discipline-fields|jury-results|app-settings)$/],
+  ['GET', /^\/api\/competitions\/\d+\/disciplines$/],
+  ['GET', /^\/api\/formulas\/\d+$/],
+  ['GET', /^\/api\/time-planning\/(active-squads|durchgaenge|bahn-details|squad-rotation)$/],
+  ['POST', /^\/api\/(squad-management\/complete|scores\/save-value|scores\/create-wertung|jury-results)$/],
+  ['PUT', /^\/api\/squad-disciplines\/[^/]+\/\d+\/status$/],
+];
+
+export function createRenderAccess(user: string | undefined, password: string | undefined, url: string | undefined, juryToken?: string, juryUrl?: string) {
   if (!user || user.includes(':') || !password || !url) {
     throw new Error('Render requires TURNFIX_DEMO_USER, TURNFIX_DEMO_PASSWORD and RENDER_EXTERNAL_URL');
   }
@@ -11,6 +20,16 @@ export function createRenderAccess(user: string | undefined, password: string | 
     throw new Error('RENDER_EXTERNAL_URL must use HTTPS');
   }
   const expected = createHash('sha256').update(`${user}:${password}`).digest();
+  if (Boolean(juryToken) !== Boolean(juryUrl)) throw new Error('Jury token and URL must be configured together');
+  const juryOrigin = juryUrl ? new URL(juryUrl).origin : undefined;
+  if (juryOrigin && !juryOrigin.startsWith('https://')) throw new Error('Jury URL must use HTTPS');
+  const expectedJury = juryToken ? createHash('sha256').update(juryToken).digest() : undefined;
+
+  function juryAuthorized(req: IncomingMessage): boolean {
+    const token = req.headers['x-turnfix-jury-token'];
+    return typeof token === 'string' && !!expectedJury &&
+      timingSafeEqual(expectedJury, createHash('sha256').update(token).digest());
+  }
 
   function authorized(req: IncomingMessage): boolean {
     const header = req.headers.authorization;
@@ -27,6 +46,12 @@ export function createRenderAccess(user: string | undefined, password: string | 
 
   const middleware: RequestHandler = (req, res, next) => {
     if (req.method === 'GET' && req.path === '/health') return next();
+    if (juryAuthorized(req)) {
+      if (req.headers.origin !== juryOrigin || !juryRoutes.some(([method, path]) => method === req.method && path.test(req.path))) {
+        return res.status(403).send('Forbidden');
+      }
+      return next();
+    }
     if (!authorized(req)) {
       res.set('WWW-Authenticate', 'Basic realm="TurnFix Demo", charset="UTF-8"');
       return res.status(401).send('Authentication required');
@@ -39,6 +64,7 @@ export function createRenderAccess(user: string | undefined, password: string | 
 
   return {
     middleware,
-    allowSocket: (req: IncomingMessage) => authorized(req) && sameOrigin(req, true),
+    allowSocket: (req: IncomingMessage) =>
+      (authorized(req) && sameOrigin(req, true)) || (juryAuthorized(req) && req.headers.origin === juryOrigin),
   };
 }

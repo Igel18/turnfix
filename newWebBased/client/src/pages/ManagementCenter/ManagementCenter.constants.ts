@@ -24,6 +24,7 @@ import {
   RectangleGroupIcon,
   PaintBrushIcon,
 } from '@heroicons/react/24/outline'
+import { getJuryPortalUrl } from '@/utils/juryPortalUrl'
 
 export interface ActionItem {
   name: string
@@ -136,7 +137,7 @@ export const competitionDayActions: ActionItem[] = [
   { name: 'Individual Scoring (Jury View)', description: 'Jury-style split-view score capture: participant list left, score input right', href: '/score-capture-v2', icon: ClipboardDocumentCheckIcon, color: 'bg-orange-600' },
   { name: 'Group Scoring', description: 'Enter scores for TeamGym groups with component breakdown', href: '/group-scoring', icon: UserGroupIcon, color: 'bg-cyan-500', badge: 'Beta' },
   { name: 'Team Scoring', description: 'Enter scores for competition teams (Mannschaften)', href: '/team-scoring', icon: UserGroupIcon, color: 'bg-teal-500', badge: 'Beta' },
-  { name: 'Jury Portal', description: 'Simplified jury interface for competition day (opens in new window on port 3002)', href: `${window.location.protocol}//${window.location.hostname}:3002/jury`, icon: TrophyIcon, color: 'bg-blue-600', external: true },
+  { name: 'Jury Portal', description: 'Simplified jury interface for competition day', href: getJuryPortalUrl(), icon: TrophyIcon, color: 'bg-blue-600', external: true },
 ]
 
 export const resultsAwardsActions: ActionItem[] = [
