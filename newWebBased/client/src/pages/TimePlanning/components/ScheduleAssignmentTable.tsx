@@ -51,7 +51,8 @@ interface ScheduleAssignmentTableProps {
   onRemovePause: (pauseId: string) => void;
   savingCell: string | null;
   conflictCells: Set<string>;
-  onCellChange: (disciplineId: number, round: number, squadName: string, previousSquadName: string, session: number, lane: number) => void;
+  onCellChange: (disciplineId: number, round: number, squadName: string, previousSquadNames: string[], session: number, lane: number,
+    confirmation: { confirmedStartDeviceSquads: string[]; confirmedLinkedLanes: number[] }) => void;
 }
 
 export function ScheduleAssignmentTable({
@@ -235,10 +236,31 @@ export function ScheduleAssignmentTable({
                             return (
                             <td key={cellKey} className="px-4 py-4">
                               <select
-                                value={value}
-                                onChange={event => onCellChange(column.id, row.round, event.target.value, value, session, lane)}
-                                disabled={savingCell !== null || values.length > 1}
-                                title={isConflict ? t('timePlanning.matrix.conflictTooltip') : undefined}
+                                value={values.length > 1 ? '' : value}
+                                onChange={event => {
+                                  const next = event.target.value;
+                                  const removed = values.filter(name => name !== next);
+                                  const changed = [...removed, ...(next && !values.includes(next) ? [next] : [])];
+                                  const linkedLanes = Array.from(new Set((matrixData.laneMemberships ?? [])
+                                    .filter(item => item.session === session && item.disciplineId === column.id &&
+                                      item.lane !== lane && changed.includes(item.squadName))
+                                    .map(item => item.lane))).sort((a, b) => a - b);
+                                  const startDevices = matrixData.assignments.filter(item =>
+                                    item.disciplineId === column.id && item.round === row.round &&
+                                    removed.includes(item.squadName) && item.isFirstDevice).map(item => item.squadName);
+                                  const warnings = [
+                                    ...(linkedLanes.length ? [t('timePlanning.matrix.confirmLinkedLanes', { lanes: linkedLanes.join(', ') })] : []),
+                                    ...(startDevices.length ? [t('timePlanning.matrix.confirmRemoveStartDevice', { squads: startDevices.join(', ') })] : []),
+                                  ];
+                                  if (warnings.length && !window.confirm(warnings.join('\n\n'))) return;
+                                  onCellChange(column.id, row.round, next, values, session, lane, {
+                                    confirmedStartDeviceSquads: startDevices,
+                                    confirmedLinkedLanes: linkedLanes,
+                                  });
+                                }}
+                                disabled={savingCell !== null}
+                                title={values.length > 1 ? t('timePlanning.matrix.multipleSquadsTooltip')
+                                  : isConflict ? t('timePlanning.matrix.conflictTooltip') : undefined}
                                 style={!isConflict && !isSaving && squadStyle ? {
                                   backgroundColor: squadStyle.backgroundColor ?? undefined,
                                   color: squadStyle.textColor ?? undefined,
@@ -253,7 +275,9 @@ export function ScheduleAssignmentTable({
                                     : assignmentCellClasses.empty
                                 }`}
                               >
-                                <option value="">– {t('timePlanning.matrix.emptyCell')} –</option>
+                                <option value="" disabled={values.length > 1}>
+                                  – {t(values.length > 1 ? 'timePlanning.matrix.selectSquad' : 'timePlanning.matrix.emptyCell')} –
+                                </option>
                                 {options.map(squad => (
                                   <option key={squad} value={squad} style={getSquadStyle(matrixData.squadStyles?.find(item => item.name === squad))}>{squad}</option>
                                 ))}

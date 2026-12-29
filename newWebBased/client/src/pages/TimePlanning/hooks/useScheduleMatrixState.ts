@@ -63,7 +63,8 @@ export function useScheduleMatrixState(eventId: string) {
 
   const handleCellChange = async (
     disciplineId: number, round: number, squadName: string,
-    previousSquadName: string, session: number, lane: number,
+    previousSquadNames: string[], session: number, lane: number,
+    confirmation: { confirmedStartDeviceSquads: string[]; confirmedLinkedLanes: number[] },
   ) => {
     const cellKey = `${disciplineId}_${round}_${session}_${lane}`;
     setSavingCell(cellKey);
@@ -76,8 +77,10 @@ export function useScheduleMatrixState(eventId: string) {
         round,
         session,
         lane,
-        previousSquadName,
+        previousSquadName: previousSquadNames[0] ?? '',
+        previousSquadNames,
         squadName,
+        ...confirmation,
       });
       invalidateCache(`/time-planning/matrix?eventId=${eventId}`);
       await loadMatrix();

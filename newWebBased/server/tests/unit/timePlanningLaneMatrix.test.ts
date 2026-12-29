@@ -69,6 +69,85 @@ describe('lane-specific matrix changes', () => {
     expect(mockDb.tfx_riegen_x_disziplinen.deleteMany).not.toHaveBeenCalled();
   });
 
+  it('keeps the selected existing squad and removes the other occupant only', async () => {
+    mockDb.tfx_riegen_x_disziplinen.findMany.mockResolvedValue([
+      { ...row(1, 'Rot'), bol_erstes_geraet: true, int_statusid: 5 }, row(2, 'Gelb'), row(3, 'Blau'),
+    ]);
+    await request(app).put('/time-planning/matrix/lane-cell')
+      .send({ ...base, previousSquadName: 'Rot', previousSquadNames: ['Rot', 'Gelb'], squadName: 'Rot' })
+      .expect(200);
+    expect(mockDb.tfx_riegen_x_disziplinen.deleteMany).toHaveBeenCalledTimes(1);
+    expect(mockDb.tfx_riegen_x_disziplinen.deleteMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ var_riege: 'Gelb' }) }),
+    );
+    expect(mockDb.tfx_riegen_x_disziplinen.create).not.toHaveBeenCalled();
+  });
+
+  it('replaces all occupants when a different squad is selected', async () => {
+    mockDb.tfx_wertungen.findMany.mockResolvedValue([
+      competition(1, 1, 'Rot'), competition(2, 1, 'Gelb'), competition(3, 1, 'Gruen'), competition(4, 2, 'Blau'),
+    ]);
+    mockDb.tfx_riegen_x_disziplinen.findMany.mockResolvedValue([row(1, 'Rot'), row(2, 'Gelb'), row(3, 'Blau')]);
+    await request(app).put('/time-planning/matrix/lane-cell')
+      .send({ ...base, previousSquadName: 'Rot', previousSquadNames: ['Rot', 'Gelb'], squadName: 'Gruen', confirmedLinkedLanes: [] })
+      .expect(200);
+    expect(mockDb.tfx_riegen_x_disziplinen.deleteMany).toHaveBeenCalledTimes(2);
+    expect(mockDb.tfx_riegen_x_disziplinen.deleteMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ var_riege: 'Rot' }) }),
+    );
+    expect(mockDb.tfx_riegen_x_disziplinen.deleteMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ var_riege: 'Gelb' }) }),
+    );
+    expect(mockDb.tfx_riegen_x_disziplinen.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ var_riege: 'Gruen' }) }),
+    );
+  });
+
+  it('does not resolve a conflict using an outdated list of occupants', async () => {
+    mockDb.tfx_riegen_x_disziplinen.findMany.mockResolvedValue([row(1, 'Rot'), row(2, 'Gelb')]);
+    await request(app).put('/time-planning/matrix/lane-cell')
+      .send({ ...base, previousSquadName: 'Rot', previousSquadNames: ['Rot'], squadName: 'Rot' })
+      .expect(409);
+    expect(mockDb.tfx_riegen_x_disziplinen.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('protects the status of every removed occupant', async () => {
+    mockDb.tfx_riegen_x_disziplinen.findMany.mockResolvedValue([row(1, 'Rot'), { ...row(2, 'Gelb'), int_statusid: 5 }]);
+    await request(app).put('/time-planning/matrix/lane-cell')
+      .send({ ...base, previousSquadName: 'Rot', previousSquadNames: ['Rot', 'Gelb'], squadName: 'Rot' })
+      .expect(409).expect(({ body }) => expect(body.code).toBe('STATUS_IN_USE'));
+    expect(mockDb.tfx_riegen_x_disziplinen.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('removes a marked start device only after confirming that particular squad', async () => {
+    mockDb.tfx_riegen_x_disziplinen.findMany.mockResolvedValue([row(1, 'Rot'), { ...row(2, 'Gelb'), bol_erstes_geraet: true }]);
+    const body = { ...base, previousSquadName: 'Rot', previousSquadNames: ['Rot', 'Gelb'], squadName: 'Rot' };
+    await request(app).put('/time-planning/matrix/lane-cell')
+      .send({ ...body, confirmedStartDeviceSquads: ['Rot'] })
+      .expect(409).expect(({ body: result }) => expect(result.code).toBe('START_DEVICE_IN_USE'));
+    expect(mockDb.tfx_riegen_x_disziplinen.deleteMany).not.toHaveBeenCalled();
+    await request(app).put('/time-planning/matrix/lane-cell')
+      .send({ ...body, confirmedStartDeviceSquads: ['Gelb'] }).expect(200);
+    expect(mockDb.tfx_riegen_x_disziplinen.deleteMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ var_riege: 'Gelb' }) }),
+    );
+    expect(mockDb.tfx_riegen_x_disziplinen.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects a change when linked lanes differ from those confirmed', async () => {
+    mockDb.tfx_wertungen.findMany.mockResolvedValue([
+      competition(1, 1, 'Rot'), competition(2, 1, 'Gelb'), competition(3, 2, 'Gelb'),
+    ]);
+    mockDb.tfx_riegen_x_disziplinen.findMany.mockResolvedValue([row(1, 'Rot'), row(2, 'Gelb')]);
+    const body = { ...base, previousSquadName: 'Rot', previousSquadNames: ['Rot', 'Gelb'], squadName: 'Rot' };
+    await request(app).put('/time-planning/matrix/lane-cell')
+      .send({ ...body, confirmedLinkedLanes: [] }).expect(409);
+    expect(mockDb.tfx_riegen_x_disziplinen.deleteMany).not.toHaveBeenCalled();
+    await request(app).put('/time-planning/matrix/lane-cell')
+      .send({ ...body, confirmedLinkedLanes: [2] }).expect(200);
+    expect(mockDb.tfx_riegen_x_disziplinen.deleteMany).toHaveBeenCalledTimes(1);
+  });
+
   it('rejects a coupled assignment if its other lane is occupied', async () => {
     mockDb.tfx_wertungen.findMany.mockResolvedValue([
       competition(1, 1, 'Rot'), competition(2, 2, 'Blau'),
