@@ -73,8 +73,8 @@ export function DatabaseManagementSection({ statistics, isCollapsed, onToggle }:
                   <div className={`${action.color} p-3 rounded-lg text-white group-hover:scale-105 transition-transform relative`}>
                     <Icon className="h-6 w-6" />
                     {!statistics.loading && action.count !== undefined && (
-                      <div className="absolute -top-2 -right-2 bg-white text-gray-900 text-xs font-bold rounded-full h-6 w-6 flex items-center justify-center border-2 border-gray-100 shadow-sm">
-                        {action.count > 99 ? '99+' : action.count}
+                      <div className="absolute -top-2 -right-2 bg-white text-gray-900 text-xs font-bold rounded-full h-6 min-w-6 px-1 flex items-center justify-center border-2 border-gray-100 shadow-sm">
+                        {action.count}
                       </div>
                     )}
                   </div>
@@ -82,11 +82,6 @@ export function DatabaseManagementSection({ statistics, isCollapsed, onToggle }:
                     <h3 className="text-sm font-medium text-gray-900 group-hover:text-blue-600">
                       {translated.name}
                     </h3>
-                    {!statistics.loading && action.count !== undefined && (
-                      <p className="text-xs font-semibold text-blue-600 mt-1">
-                        {translated.countLabel}: {action.count}
-                      </p>
-                    )}
                     <p className="text-xs text-gray-600 mt-1">{translated.description}</p>
                   </div>
                 </div>

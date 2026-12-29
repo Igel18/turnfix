@@ -37,10 +37,42 @@ const blueCell = { content: 'Blau', styles: { fillColor: [0, 0, 255], textColor:
 beforeEach(() => vi.clearAllMocks());
 
 describe('squad colors in PDF exports', () => {
+  it('does not export a matrix with unresolved assignments', async () => {
+    const alert = vi.spyOn(window, 'alert').mockImplementation(() => {});
+    await printScheduleMatrixPdf({
+      eventId: '1', totalRounds: 1, baseStartTime: '09:00', columns: [],
+      matrixData: {
+        disciplines: [], availableDisciplines: [], squads: ['Rot'], maxRound: 1,
+        sessionDisciplineIds: { '1': [1], '2': [1] },
+        assignments: [{ disciplineId: 1, round: 1, squadName: 'Rot', isFirstDevice: false }],
+        laneMemberships: [
+          { squadName: 'Rot', session: 1, lane: 1, disciplineId: 1, competitionId: 1, competitionName: 'A' },
+          { squadName: 'Rot', session: 2, lane: 1, disciplineId: 1, competitionId: 2, competitionName: 'B' },
+        ],
+      },
+      sessionGroups: [
+        { session: 1, competitions: [], startTime: '09:00', startDate: null, squads: [] },
+        { session: 2, competitions: [], startTime: '10:00', startDate: null, squads: [] },
+      ],
+      timeSettings: { exerciseDurationMinutes: 3, rotationIntervalMinutes: 20, breakBetweenDevicesMinutes: 0, warmupDurationMinutes: 0 },
+      t,
+    });
+    expect(alert).toHaveBeenCalledWith('timePlanning.matrix.unassignedExportError');
+    expect(mocks.doc.save).not.toHaveBeenCalled();
+    alert.mockRestore();
+  });
+
   it('colors only the squad cells in the schedule matrix', async () => {
     const matrixData: MatrixData = {
       disciplines: [], availableDisciplines: [], squads: ['Rot', 'Ohne'], maxRound: 2,
       squadStyles: [red],
+      sessionDisciplineIds: { '1': [1] },
+      sessionLaneDisciplineIds: { '1': { '1': [1], '2': [1] } },
+      laneMemberships: [
+        { squadName: 'Rot', session: 1, lane: 1, disciplineId: 1, competitionId: 1, competitionName: 'WK A' },
+        { squadName: 'Ohne', session: 1, lane: 1, disciplineId: 1, competitionId: 1, competitionName: 'WK A' },
+        { squadName: 'Rot', session: 1, lane: 2, disciplineId: 1, competitionId: 2, competitionName: 'WK B' },
+      ],
       assignments: [
         { disciplineId: 1, round: 1, squadName: 'Rot', isFirstDevice: true },
         { disciplineId: 1, round: 2, squadName: 'Ohne', isFirstDevice: false },
@@ -53,8 +85,10 @@ describe('squad colors in PDF exports', () => {
       t,
     });
     const options = mocks.autoTable.mock.calls[0][1];
-    expect(options.body[0][1]).toEqual(redCell);
-    expect(options.body[1][1]).toBe('Ohne');
+    expect(options.body[0][1]).toEqual({ ...redCell, content: 'Rot\nWK A' });
+    expect(options.body[0][2]).toEqual({ ...redCell, content: 'Rot\nWK B' });
+    expect(options.body[1][1]).toBe('Ohne\nWK A');
+    expect(options.head[0][1].colSpan).toBe(2);
     expect(mocks.doc.save).toHaveBeenCalledWith('zeitplan-tabelle-1.pdf');
   });
 
@@ -63,6 +97,10 @@ describe('squad colors in PDF exports', () => {
         disciplines: [], availableDisciplines: [], squads: ['Rot', 'Blau'], maxRound: 4,
         squadStyles: [red, blue], sessionDisciplineIds: { '1': [1], '2': [2] },
         sessionLaneDisciplineIds: { '1': { '1': [1] }, '2': { '2': [2] } },
+        laneMemberships: [
+          { squadName: 'Rot', session: 1, lane: 1, disciplineId: 1, competitionId: 1, competitionName: 'WK A' },
+          { squadName: 'Blau', session: 2, lane: 2, disciplineId: 2, competitionId: 2, competitionName: 'WK B' },
+        ],
         assignments: [
           { disciplineId: 1, round: 1, squadName: 'Rot', isFirstDevice: true },
           { disciplineId: 2, round: 3, squadName: 'Blau', isFirstDevice: true },
@@ -84,18 +122,18 @@ describe('squad colors in PDF exports', () => {
       };
       await printScheduleMatrixPdf(options);
       expect(mocks.autoTable).toHaveBeenCalledTimes(2);
-      expect(mocks.autoTable.mock.calls[0][1].head).toEqual([['timePlanning.matrix.time', 'timePlanning.laneLabel 1\nBO\nBoden']]);
-      expect(mocks.autoTable.mock.calls[0][1].body).toEqual([['09:00', redCell], ['09:30', '']]);
-      expect(mocks.autoTable.mock.calls[1][1].head).toEqual([['timePlanning.matrix.time', 'timePlanning.laneLabel 2\nRE\nReck']]);
-      expect(mocks.autoTable.mock.calls[1][1].body).toEqual([['10:00', blueCell], ['10:30', '']]);
+      expect(mocks.autoTable.mock.calls[0][1].head).toEqual([[{ content: 'timePlanning.matrix.time', rowSpan: 2 }, { content: 'BO', colSpan: 1 }], ['timePlanning.laneLabel 1']]);
+      expect(mocks.autoTable.mock.calls[0][1].body).toEqual([['09:00', { ...redCell, content: 'Rot\nWK A' }], ['09:30', '']]);
+      expect(mocks.autoTable.mock.calls[1][1].head).toEqual([[{ content: 'timePlanning.matrix.time', rowSpan: 2 }, { content: 'RE', colSpan: 1 }], ['timePlanning.laneLabel 2']]);
+      expect(mocks.autoTable.mock.calls[1][1].body).toEqual([['10:00', { ...blueCell, content: 'Blau\nWK B' }], ['10:30', '']]);
       expect(mocks.autoTable.mock.calls[1][1].horizontalPageBreak).toBe(true);
       expect(mocks.setup).toHaveBeenCalledTimes(1);
       expect(mocks.setup.mock.invocationCallOrder[0]).toBeGreaterThan(mocks.autoTable.mock.invocationCallOrder[1]);
       vi.clearAllMocks();
       await printScheduleMatrixPdf({ ...options, selectedSession: '2' });
       expect(mocks.autoTable).toHaveBeenCalledTimes(1);
-      expect(mocks.autoTable.mock.calls[0][1].head).toEqual([['timePlanning.matrix.time', 'timePlanning.laneLabel 2\nRE\nReck']]);
-      expect(mocks.autoTable.mock.calls[0][1].body).toEqual([['10:00', blueCell], ['10:30', '']]);
+      expect(mocks.autoTable.mock.calls[0][1].head).toEqual([[{ content: 'timePlanning.matrix.time', rowSpan: 2 }, { content: 'RE', colSpan: 1 }], ['timePlanning.laneLabel 2']]);
+      expect(mocks.autoTable.mock.calls[0][1].body).toEqual([['10:00', { ...blueCell, content: 'Blau\nWK B' }], ['10:30', '']]);
   });
 
   it('preserves every squad and competition count in the time plan', async () => {

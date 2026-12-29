@@ -89,6 +89,15 @@ export interface MatrixSquadRoundAssignment {
   disciplineId: number
 }
 
+export interface MatrixLaneMembership {
+  squadName: string
+  session: number
+  lane: number
+  disciplineId: number
+  competitionId: number
+  competitionName: string
+}
+
 export interface MatrixData {
   disciplines: MatrixDiscipline[]
   /** All disciplines not yet shown as columns — used for the column picker. */
@@ -99,5 +108,6 @@ export interface MatrixData {
   squadStyles?: { name: string; backgroundColor: string | null; textColor: string | null }[]
   sessionDisciplineIds?: Record<string, number[]>
   sessionLaneDisciplineIds?: Record<string, Record<string, number[]>>
+  laneMemberships?: MatrixLaneMembership[]
   maxRound: number
 }

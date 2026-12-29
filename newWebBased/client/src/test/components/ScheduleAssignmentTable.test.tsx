@@ -17,16 +17,16 @@ describe('ScheduleAssignmentTable', () => {
         matrixData={{ disciplines: [], availableDisciplines: [], squads: [], maxRound: 1, assignments: [] }}
         localColumns={columns} activeColumns={columns}
         roundRows={[{ round: 1, roundTime: '09:00', sessionInfo: { session: 1, startTime: '09:00' } }]}
-        selectedSession={null} squadNames={[]}
+        selectedSession={null}
         dragColKey={null} dragOverColKey={null}
         onColumnDragStart={vi.fn()} onColumnDragOver={vi.fn()} onColumnDrop={vi.fn()} onColumnDragEnd={vi.fn()}
-        getLaneLabel={() => null} isDisciplineRemovable={() => false}
+        isDisciplineRemovable={() => false}
         onRemoveDiscipline={vi.fn()} onRemovePause={vi.fn()}
-        savingCell={null} conflictCells={new Set()} getCellValue={() => ''} onCellChange={vi.fn()}
+        savingCell={null} conflictCells={new Set()} onCellChange={vi.fn()}
       />,
     );
     const table = screen.getByRole('table');
-    expect(within(table).getAllByRole('columnheader')).toHaveLength(3);
-    expect(within(table).getAllByRole('row')[1].querySelectorAll('td')).toHaveLength(3);
+    expect(within(table).getAllByRole('columnheader')).toHaveLength(5);
+    expect(table.querySelectorAll('tbody tr td')).toHaveLength(3);
   });
 });

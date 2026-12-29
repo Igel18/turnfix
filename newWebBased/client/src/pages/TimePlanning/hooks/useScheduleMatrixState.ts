@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { apiGet, apiPut } from '@/utils/api';
+import { apiGet, apiPut, invalidateCache } from '@/utils/api';
 import type { MatrixData } from '../TimePlanning.types';
 import {
   addDisciplineColumn,
@@ -19,6 +19,7 @@ const columnStorageKey = (eventId: string) => `schedule-matrix-cols-${eventId}`;
 export function useScheduleMatrixState(eventId: string) {
   const { t } = useTranslation();
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [matrixData, setMatrixData] = useState<MatrixData | null>(null);
   const [localMaxRound, setLocalMaxRound] = useState(1);
   const [storedColumns, setStoredColumns] = useState<StoredColumn[]>([]);
@@ -34,7 +35,9 @@ export function useScheduleMatrixState(eventId: string) {
 
   const loadMatrix = useCallback(async () => {
     setLoading(true);
+    setLoadError(false);
     try {
+      invalidateCache(`/time-planning/matrix?eventId=${eventId}`);
       const data: MatrixData = await apiGet(`/time-planning/matrix?eventId=${eventId}`);
       setMatrixData(data);
       setLocalMaxRound(Math.max(data.maxRound, 1));
@@ -48,6 +51,7 @@ export function useScheduleMatrixState(eventId: string) {
       setStoredColumns(stored);
     } catch (error) {
       console.error('[ScheduleMatrixView] Failed to load matrix data', error);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -57,36 +61,36 @@ export function useScheduleMatrixState(eventId: string) {
     if (eventId) void loadMatrix();
   }, [eventId, loadMatrix]);
 
-  const getCellValue = (disciplineId: number, round: number): string => {
-    return matrixData?.assignments.find(assignment =>
-      assignment.disciplineId === disciplineId && assignment.round === round,
-    )?.squadName ?? '';
-  };
-
-  const handleCellChange = async (disciplineId: number, round: number, squadName: string) => {
-    const cellKey = `${disciplineId}_${round}`;
+  const handleCellChange = async (
+    disciplineId: number, round: number, squadName: string,
+    previousSquadName: string, session: number, lane: number,
+  ) => {
+    const cellKey = `${disciplineId}_${round}_${session}_${lane}`;
     setSavingCell(cellKey);
     setSaveError(null);
-    setMatrixData(previous => {
-      if (!previous) return previous;
-      const assignments = previous.assignments.filter(
-        assignment => !(assignment.disciplineId === disciplineId && assignment.round === round),
-      );
-      if (squadName) assignments.push({ disciplineId, round, squadName, isFirstDevice: false });
-      return { ...previous, assignments };
-    });
 
     try {
-      await apiPut('/time-planning/matrix/cell', {
+      await apiPut('/time-planning/matrix/lane-cell', {
         eventId: parseInt(eventId),
         disciplineId,
         round,
+        session,
+        lane,
+        previousSquadName,
         squadName,
       });
+      invalidateCache(`/time-planning/matrix?eventId=${eventId}`);
+      await loadMatrix();
     } catch (error) {
       console.error('[ScheduleMatrixView] Failed to save cell', error);
-      setSaveError(t('timePlanning.matrix.saveError'));
-      void loadMatrix();
+      const response = (error as { response?: { status?: number; data?: { code?: string } } }).response;
+      const key = response?.data?.code === 'STATUS_IN_USE' ? 'timePlanning.matrix.statusInUse'
+        : response?.data?.code === 'START_DEVICE_IN_USE' ? 'timePlanning.matrix.startDeviceInUse'
+        : response?.data?.code === 'AMBIGUOUS_SESSION' ? 'timePlanning.matrix.ambiguousSession'
+        : response?.status === 409 ? 'timePlanning.matrix.laneConflict' : 'timePlanning.matrix.saveError';
+      setSaveError(t(key));
+      invalidateCache(`/time-planning/matrix?eventId=${eventId}`);
+      await loadMatrix();
     } finally {
       setSavingCell(null);
     }
@@ -190,6 +194,7 @@ export function useScheduleMatrixState(eventId: string) {
 
   return {
     loading,
+    loadError,
     matrixData,
     localMaxRound,
     setLocalMaxRound,
@@ -200,7 +205,6 @@ export function useScheduleMatrixState(eventId: string) {
     dragColKey,
     dragOverColKey,
     handleCellChange,
-    getCellValue,
     handleColDragStart,
     handleColDragOver,
     handleColDrop,

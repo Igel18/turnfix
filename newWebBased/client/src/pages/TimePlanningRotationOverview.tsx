@@ -1,8 +1,10 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { buildBahnenForRound, generateRoundRobinSchedule } from "./useTimePlanningRotationModel";
+import { buildBahnenForRound } from "./useTimePlanningRotationModel";
 import type { TimePlanningRotationProps } from "./TimePlanningRotation.types";
 import type { Bahn, Device } from "./TimePlanningRotation.types";
+import { DEFAULT_TIME_SETTINGS, type MatrixData, type SessionGroup, type TimeSettings } from "./TimePlanning/TimePlanning.types";
+import { buildMatrixRoundRows, getAvailableSessions, getUnresolvedMatrixAssignments } from "./TimePlanning/scheduleMatrixUtils";
 
 const ROTATION_ROW_EVEN_CLASS = "bg-white";
 const ROTATION_ROW_ODD_CLASS = "bg-gray-50";
@@ -14,14 +16,20 @@ type TimePlanningRotationOverviewProps = Pick<
   selectedRound?: number | null;
   onSelectedRoundChange?: (round: number) => void;
   devicesByCompetition?: Record<number, Device[]>;
+  matrixData?: MatrixData | null;
+  sessionGroups?: SessionGroup[];
+  timeSettings?: TimeSettings;
+  baseStartTime?: string | null;
 };
 
 export default function TimePlanningRotationOverview({
   competitions,
-  devices,
-  devicesByCompetition,
   selectedRound,
   squads,
+  matrixData,
+  sessionGroups = [],
+  timeSettings = DEFAULT_TIME_SETTINGS,
+  baseStartTime = null,
 }: TimePlanningRotationOverviewProps) {
   const { t } = useTranslation();
   const rounds = selectedRound == null
@@ -31,14 +39,16 @@ export default function TimePlanningRotationOverview({
   if (rounds.length === 0) return <p className="text-center text-gray-400 italic py-8">{t("timePlanning.noLanesYet")}</p>;
 
   return <div className="space-y-6">{rounds.map(round => (
-    <RotationRoundOverview key={round} activeRound={round} devices={devices} devicesByCompetition={devicesByCompetition} squads={squads}
+    <RotationRoundOverview key={round} activeRound={round} squads={squads}
+      matrixData={matrixData} sessionGroups={sessionGroups} timeSettings={timeSettings} baseStartTime={baseStartTime}
       competitions={selectedRound == null ? competitions.filter(comp => (comp.round || 1) === round) : competitions} />
   ))}</div>;
 }
 
-function RotationRoundOverview({ competitions, devices, devicesByCompetition, squads, activeRound }: Pick<
-  TimePlanningRotationProps, "competitions" | "devices" | "squads"
-> & { activeRound: number; devicesByCompetition?: Record<number, Device[]> }) {
+function RotationRoundOverview({ competitions, squads, activeRound, matrixData, sessionGroups, timeSettings, baseStartTime }: Pick<
+  TimePlanningRotationProps, "competitions" | "squads"
+> & { activeRound: number; matrixData?: MatrixData | null; sessionGroups: SessionGroup[];
+  timeSettings: TimeSettings; baseStartTime: string | null }) {
   const { t } = useTranslation();
 
   const bahnenInRound = useMemo(
@@ -63,8 +73,22 @@ function RotationRoundOverview({ competitions, devices, devicesByCompetition, sq
     return allEventLaneNumbers.map((bahnNumber) => byNumber.get(bahnNumber) || { bahnNumber, round: activeRound, competitions: [] });
   }, [allEventLaneNumbers, bahnenInRound, activeRound]);
 
+  const allRows = matrixData ? buildMatrixRoundRows(matrixData.maxRound, sessionGroups, timeSettings, baseStartTime,
+    matrixData.assignments, matrixData.laneMemberships) : [];
+  const unresolved = matrixData ? getUnresolvedMatrixAssignments(matrixData, allRows,
+    getAvailableSessions(sessionGroups, matrixData.sessionDisciplineIds)) : [];
+  const rows = matrixData ? allRows
+    .filter(row => row.sessionInfo?.session === activeRound ||
+      (!row.ambiguous && !row.sessionInfo && sessionGroups.length <= 1 &&
+        new Set(competitions.map(comp => comp.round || 1)).size === 1)) : [];
+
   return (
     <div className="space-y-4">
+      {unresolved.length > 0 && (
+        <p role="alert" className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          {t("timePlanning.matrix.unassignedWarning")}
+        </p>
+      )}
       <div className="flex items-center justify-between">
         <h3 className="text-xl font-semibold text-gray-900">
           {t("timePlanning.rotationMatrix")}
@@ -81,7 +105,9 @@ function RotationRoundOverview({ competitions, devices, devicesByCompetition, sq
       ) : (
         <div className="space-y-6">
           {bahnen.map((bahn) => {
-            const allSquadsOnBahn = bahn.competitions.flatMap((compWithSquads) => compWithSquads.squads);
+            const allSquadsOnBahn = Array.from(new Map(
+              bahn.competitions.flatMap(comp => comp.squads).map(squad => [squad.name, squad])
+            ).values());
 
             if (allSquadsOnBahn.length === 0) {
               return (
@@ -98,16 +124,6 @@ function RotationRoundOverview({ competitions, devices, devicesByCompetition, sq
                 </div>
               );
             }
-
-            const laneDevices = devicesByCompetition
-              ? Array.from(new Map(bahn.competitions.flatMap(({ competition }) =>
-                  devicesByCompetition[competition.id] ?? []
-                ).map(device => [device.name, device])).values())
-              : devices;
-            const schedule =
-              !laneDevices || !Array.isArray(laneDevices) || laneDevices.length === 0
-                ? []
-                : generateRoundRobinSchedule(allSquadsOnBahn, laneDevices);
 
             return (
               <div
@@ -141,7 +157,7 @@ function RotationRoundOverview({ competitions, devices, devicesByCompetition, sq
                       </tr>
                     </thead>
                     <tbody>
-                      {schedule.length === 0 ? (
+                      {rows.length === 0 ? (
                         <tr>
                           <td
                             colSpan={allSquadsOnBahn.length + 1}
@@ -151,22 +167,35 @@ function RotationRoundOverview({ competitions, devices, devicesByCompetition, sq
                           </td>
                         </tr>
                       ) : (
-                        schedule.map((round, idx) => (
+                        rows.map((row, idx) => (
                           <tr
-                            key={idx}
+                            key={row.round}
                             className={idx % 2 === 0 ? ROTATION_ROW_EVEN_CLASS : ROTATION_ROW_ODD_CLASS}
                           >
                             <td className="border border-gray-300 px-4 py-3 font-semibold text-blue-700">
-                              {t("timePlanning.rotationNumber")} {round[0]?.rotation}
+                              {t("timePlanning.rotationNumber")} {idx + 1}
+                              <div className="text-xs font-normal text-gray-500">{row.roundTime}</div>
                             </td>
-                            {round.map((entry, index) => (
+                            {allSquadsOnBahn.map((squad) => {
+                              const competitionIds = new Set(bahn.competitions.map(item => item.competition.id));
+                              const assignments = matrixData?.assignments.filter(assignment =>
+                                assignment.round === row.round && assignment.squadName === squad.name &&
+                                matrixData.laneMemberships?.some(member =>
+                                  member.session === activeRound && member.lane === bahn.bahnNumber &&
+                                  member.disciplineId === assignment.disciplineId && member.squadName === squad.name &&
+                                  competitionIds.has(member.competitionId))) ?? [];
+                              const names = assignments.map(assignment =>
+                                matrixData?.disciplines.find(device => device.id === assignment.disciplineId)?.name
+                                  || String(assignment.disciplineId));
+                              return (
                               <td
-                                key={`${entry.squad}-${index}`}
+                                key={squad.name}
                                 className="border border-gray-300 px-4 py-3 text-gray-900"
                               >
-                                {entry.device}
+                                {names.length ? names.join(", ") : "–"}
                               </td>
-                            ))}
+                              );
+                            })}
                           </tr>
                         ))
                       )}
