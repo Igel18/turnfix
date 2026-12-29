@@ -4,6 +4,10 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   base: '/jury/', // Set base path for assets when served under /jury route
+  resolve: {
+    // Shared is linked locally and must use the portal's React instance.
+    dedupe: ['react', 'react-dom'],
+  },
   // Pre-bundle @turnfix/shared so Vite converts CJS → ESM properly
   optimizeDeps: {
     include: ['@turnfix/shared', '@turnfix/shared/dist/scoreFormatter'],
