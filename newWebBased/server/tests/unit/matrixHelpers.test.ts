@@ -120,23 +120,21 @@ describe('deduplicateAssignments', () => {
     expect(result[0].round).toBe(1);
   });
 
-  it('deduplicates: legacy NULL row + explicit round-1 row → keeps explicit row', () => {
-    // Legacy Qt row (NULL) + web-app row (1) for same disc — must produce ONE entry
+  it('retains different squads on the same discipline and rotation', () => {
     const result = deduplicateAssignments([
       row(10, null, 'vAlt'),   // legacy
       row(10, 1,    'vNeu'),   // explicit (written by web app after first save)
     ]);
-    expect(result).toHaveLength(1);
-    expect(result[0].squadName).toBe('vNeu'); // explicit wins
+    expect(result.map(item => item.squadName)).toEqual(['vAlt', 'vNeu']);
   });
 
-  it('deduplicates: explicit row first, then legacy NULL — explicit still wins', () => {
+  it('deduplicates the same squad in explicit and legacy round 1', () => {
     const result = deduplicateAssignments([
-      row(10, 1,    'vNeu'),
-      row(10, null, 'vAlt'),
+      row(10, 1, 'vNeu', true),
+      row(10, null, 'vNeu'),
     ]);
     expect(result).toHaveLength(1);
-    expect(result[0].squadName).toBe('vNeu');
+    expect(result[0].isFirstDevice).toBe(true);
   });
 
   it('does NOT deduplicate rows with different discipline IDs', () => {

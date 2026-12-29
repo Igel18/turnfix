@@ -16,7 +16,118 @@ import {
   getAvailableSessions,
   buildDisciplineLaneMap,
   buildSquadDisciplineOptions,
+  getLaneCellSquads,
+  buildCompetitionConflictCells,
+  buildMatrixRoundRows,
 } from '../../pages/TimePlanning/scheduleMatrixUtils';
+
+describe('lane-specific matrix assignments', () => {
+  const memberships = [
+    { squadName: 'Rot', session: 1, lane: 1, disciplineId: 10, competitionId: 1, competitionName: 'WK A' },
+    { squadName: 'Rot', session: 1, lane: 2, disciplineId: 10, competitionId: 2, competitionName: 'WK B' },
+    { squadName: 'Blau', session: 1, lane: 2, disciplineId: 10, competitionId: 2, competitionName: 'WK B' },
+  ];
+
+  it('projects coupled squads to every applicable lane and retains collisions', () => {
+    const assignments = [
+      { squadName: 'Rot', round: 1, disciplineId: 10 },
+      { squadName: 'Blau', round: 1, disciplineId: 10 },
+    ];
+    expect(getLaneCellSquads(assignments, memberships, 1, 1, 10, 1)).toEqual(['Rot']);
+    expect(getLaneCellSquads(assignments, memberships, 1, 2, 10, 1)).toEqual(['Rot', 'Blau']);
+    expect(getLaneCellSquads(assignments, memberships, 1, 2, 10, 2)).toEqual([]);
+  });
+
+  it('only treats concurrent disciplines as conflicts for the same competition', () => {
+    const assignments = [
+      { squadName: 'Rot', round: 1, disciplineId: 10 },
+      { squadName: 'Rot', round: 1, disciplineId: 20 },
+    ];
+    const separate = [
+      memberships[0],
+      { ...memberships[1], disciplineId: 20 },
+    ];
+    expect(buildCompetitionConflictCells(assignments, separate, () => 1).size).toBe(0);
+    const sameCompetition = [...separate, { ...memberships[0], disciplineId: 20 }];
+    expect(buildCompetitionConflictCells(assignments, sameCompetition, () => 1))
+      .toEqual(new Set(['10_1_1_1', '20_1_1_1']));
+  });
+
+  it('derives sessions from squad competitions when wizard slot offsets differ from clock gaps', () => {
+    const groups = [
+      { session: 1, competitions: [], startTime: '08:00', startDate: null, squads: [{ name: 'Rot', participantCount: 5, competitions: [] }] },
+      { session: 2, competitions: [], startTime: '12:00', startDate: null, squads: [{ name: 'Blau', participantCount: 5, competitions: [] }] },
+    ];
+    const assignments = [
+      { squadName: 'Rot', round: 1, disciplineId: 10 },
+      { squadName: 'Rot', round: 2, disciplineId: 10 },
+      { squadName: 'Blau', round: 3, disciplineId: 10 },
+      { squadName: 'Blau', round: 4, disciplineId: 10 },
+    ];
+    const links = [
+      { ...memberships[0], squadName: 'Rot' },
+      { ...memberships[1], session: 2, squadName: 'Blau' },
+    ];
+    const rows = buildMatrixRoundRows(4, groups,
+      { exerciseDurationMinutes: 3, rotationIntervalMinutes: 20, breakBetweenDevicesMinutes: 0, warmupDurationMinutes: 0 },
+      '08:00', assignments, links);
+    expect(rows.map(row => row.sessionInfo?.session)).toEqual([1, 1, 2, 2]);
+    expect(rows.map(row => row.roundTime)).toEqual(['08:00', '08:15', '12:00', '12:15']);
+  });
+
+  it('does not guess the session of a squad eligible for the same apparatus in two sessions', () => {
+    const groups = [
+      { session: 1, competitions: [], startTime: '08:00', startDate: null, squads: [] },
+      { session: 2, competitions: [], startTime: '12:00', startDate: null, squads: [] },
+    ];
+    const rows = buildMatrixRoundRows(1, groups,
+      { exerciseDurationMinutes: 3, rotationIntervalMinutes: 20, breakBetweenDevicesMinutes: 0, warmupDurationMinutes: 0 },
+      '08:00', [{ squadName: 'Rot', round: 1, disciplineId: 10 }],
+      [memberships[0], { ...memberships[1], session: 2 }]);
+    expect(rows[0].sessionInfo).toBeNull();
+  });
+
+  it('resolves an ambiguous squad when another assignment anchors the same slot', () => {
+    const groups = [
+      { session: 1, competitions: [], startTime: '08:00', startDate: null, squads: [] },
+      { session: 2, competitions: [], startTime: '12:00', startDate: null, squads: [] },
+    ];
+    const rows = buildMatrixRoundRows(1, groups,
+      { exerciseDurationMinutes: 3, rotationIntervalMinutes: 20, breakBetweenDevicesMinutes: 0, warmupDurationMinutes: 0 },
+      '08:00', [
+        { squadName: 'Rot', round: 1, disciplineId: 10 },
+        { squadName: 'Blau', round: 1, disciplineId: 20 },
+      ], [
+        memberships[0], { ...memberships[0], session: 2 },
+        { ...memberships[2], disciplineId: 20 },
+      ]);
+    expect(rows[0].sessionInfo?.session).toBe(1);
+  });
+
+  it('keeps contradictory assignments unassigned rather than choosing a session', () => {
+    const groups = [
+      { session: 1, competitions: [], startTime: '08:00', startDate: null, squads: [] },
+      { session: 2, competitions: [], startTime: '12:00', startDate: null, squads: [] },
+    ];
+    const rows = buildMatrixRoundRows(1, groups,
+      { exerciseDurationMinutes: 3, rotationIntervalMinutes: 20, breakBetweenDevicesMinutes: 0, warmupDurationMinutes: 0 },
+      '08:00', [
+        { squadName: 'Rot', round: 1, disciplineId: 10 },
+        { squadName: 'Blau', round: 1, disciplineId: 20 },
+      ], [
+        memberships[0], { ...memberships[2], session: 2, disciplineId: 20 },
+      ]);
+    expect(rows[0]).toMatchObject({ sessionInfo: null, ambiguous: true });
+  });
+
+  it('retains rows when filtering a single session without a start time', () => {
+    const rows = buildMatrixRoundRows(2,
+      [{ session: 1, competitions: [], startTime: null, startDate: null, squads: [] }],
+      { exerciseDurationMinutes: 3, rotationIntervalMinutes: 20, breakBetweenDevicesMinutes: 0, warmupDurationMinutes: 0 },
+      null);
+    expect(filterRoundRowsBySession(rows, '1')).toHaveLength(2);
+  });
+});
 
 // ── addMinutesToTime ──────────────────────────────────────────────────────────
 

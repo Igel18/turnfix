@@ -27,11 +27,58 @@ vi.mock('react-i18next', () => ({
 describe('TimePlanningRotationOverview', () => {
   const devices = [{ name: 'Boden' }, { name: 'Sprung' }]
 
+  it('renders each squad once and follows the saved matrix instead of generating rotations', () => {
+    const props = {
+      selectedRound: 1,
+      devices,
+      competitions: [
+        { id: 11, name: 'WK A', round: 1, participantCount: 1, int_bahn: 1 },
+        { id: 12, name: 'WK B', round: 1, participantCount: 1, int_bahn: 1 },
+      ],
+      squads: [{ name: 'Rot', participantCount: 2, competitionIds: [11, 12] }],
+      matrixData: {
+        disciplines: [{ id: 1, name: 'Boden', shortName: '' }, { id: 2, name: 'Sprung', shortName: '' }],
+        availableDisciplines: [], squads: ['Rot'], maxRound: 1,
+        assignments: [{ disciplineId: 2, round: 1, squadName: 'Rot', isFirstDevice: false }],
+        laneMemberships: [
+          { session: 1, lane: 1, disciplineId: 2, squadName: 'Rot', competitionId: 11, competitionName: 'WK A' },
+          { session: 1, lane: 1, disciplineId: 2, squadName: 'Rot', competitionId: 12, competitionName: 'WK B' },
+        ],
+      },
+    }
+    const { rerender } = render(<TimePlanningRotationOverview {...props} />)
+    expect(screen.getAllByRole('columnheader', { name: 'Rot' })).toHaveLength(1)
+    expect(screen.getByRole('table')).toHaveTextContent('Sprung')
+    expect(screen.getByRole('table')).not.toHaveTextContent('Boden')
+    rerender(<TimePlanningRotationOverview {...props} matrixData={{
+      ...props.matrixData,
+      assignments: [{ disciplineId: 1, round: 1, squadName: 'Rot', isFirstDevice: false }],
+      laneMemberships: [{ ...props.matrixData.laneMemberships[0], disciplineId: 1 }],
+    }} />)
+    expect(screen.getByRole('table')).toHaveTextContent('Boden')
+    expect(screen.getByRole('table')).not.toHaveTextContent('Sprung')
+  })
+
   it('uses the disciplines of each lane rather than the first session', () => {
     render(
       <TimePlanningRotationOverview
         devices={devices}
-        devicesByCompetition={{ 11: [{ name: 'Boden' }], 22: [{ name: 'Reck' }] }}
+        matrixData={{
+          disciplines: [{ id: 1, name: 'Boden', shortName: '' }, { id: 2, name: 'Reck', shortName: '' }],
+          availableDisciplines: [], squads: ['Riege A', 'Riege B'], maxRound: 2,
+          assignments: [
+            { disciplineId: 1, round: 1, squadName: 'Riege A', isFirstDevice: false },
+            { disciplineId: 2, round: 2, squadName: 'Riege B', isFirstDevice: false },
+          ],
+          laneMemberships: [
+            { session: 1, lane: 1, disciplineId: 1, squadName: 'Riege A', competitionId: 11, competitionName: 'WK R1' },
+            { session: 2, lane: 1, disciplineId: 2, squadName: 'Riege B', competitionId: 22, competitionName: 'WK R2' },
+          ],
+        }}
+        sessionGroups={[
+          { session: 1, competitions: [], startTime: '09:00', startDate: null, squads: [{ name: 'Riege A', participantCount: 1, competitions: [] }] },
+          { session: 2, competitions: [], startTime: '09:03', startDate: null, squads: [{ name: 'Riege B', participantCount: 1, competitions: [] }] },
+        ]}
         competitions={[
           { id: 11, name: 'WK R1', round: 1, participantCount: 1, int_bahn: 1 },
           { id: 22, name: 'WK R2', round: 2, participantCount: 1, int_bahn: 1 },

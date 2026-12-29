@@ -34,6 +34,7 @@ import {
   saveTimeSettingsToStorage,
 } from '@/pages/TimePlanning/timePlanningSettingsStorage'
 import { getRotationRoundFromSessionFilter } from '@/pages/TimePlanning/rotationUtils'
+import { useScheduleMatrixState } from '@/pages/TimePlanning/hooks/useScheduleMatrixState'
 
 const HELP_BUTTON_ACTIVE_CLASS = 'bg-blue-600 text-white border-blue-600'
 const HELP_BUTTON_DEFAULT_CLASS = 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
@@ -59,10 +60,10 @@ export default function TimePlanningRotationOverviewPage() {
     competitions,
     squads,
     sessionGroups,
-    squadDisciplines,
-    disciplineCache,
     refetch,
   } = useTimePlanningData({ eventId })
+  const { matrixData, loading: matrixLoading, loadError: matrixLoadError, loadMatrix } =
+    useScheduleMatrixState(eventId || '')
 
   const { exportTimeplan } = useExportTimeplan({
     selectedEvent,
@@ -133,22 +134,6 @@ export default function TimePlanningRotationOverviewPage() {
     }
   })
 
-  const devicesByCompetition = Object.fromEntries(
-    timePlanningFilters.filteredCompetitions.map(comp => {
-      const filtered = squadDisciplines.filter(sd => sd.tfx_disziplinen && sd.tfx_wettkaempfeid === comp.id)
-      if (filtered.length > 0) return [comp.id, filtered.map(sd => ({ name: sd.tfx_disziplinen.var_name }))]
-      if (disciplineCache.current[comp.id]?.length > 0) {
-        return [comp.id, disciplineCache.current[comp.id].map((d: any, idx: number) => ({
-          name: d.var_name || d.var_disziplinname || d.name || `Device ${idx + 1}`,
-        }))]
-      }
-      if (comp.disciplineCount && comp.disciplineCount > 0) {
-        return [comp.id, Array.from({ length: comp.disciplineCount }, (_, i) => ({ name: `Device ${i + 1}` }))]
-      }
-      return [comp.id, []]
-    }),
-  )
-
   return (
     <EventManagementTemplate
       title={t('timePlanning.pages.rotationOverview.title')}
@@ -217,19 +202,24 @@ export default function TimePlanningRotationOverviewPage() {
       {showHelp && <HelpPanels />}
       {!loading && competitions.length > 0 && squads.length === 0 && <SquadAssignmentNotice />}
 
-      {loading ? (
+      {loading || matrixLoading ? (
         <div className="text-center py-8">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto" />
           <p className="mt-2 text-sm text-gray-600">{t('timePlanning.loading')}</p>
         </div>
+      ) : matrixLoadError || !matrixData ? (
+        <p role="alert" className="text-red-700">{t('timePlanning.matrix.loadError')}</p>
       ) : (
         <div className="bg-white border rounded-lg p-6">
           <TimePlanningRotationOverview
             selectedRound={selectedRotationRound}
             squads={mappedSquads}
             devices={[]}
-            devicesByCompetition={devicesByCompetition}
             competitions={timePlanningFilters.filteredCompetitions}
+            matrixData={matrixData}
+            sessionGroups={sessionGroups}
+            timeSettings={timeSettings}
+            baseStartTime={timePlanningFilters.filteredSessionGroups[0]?.startTime ?? null}
           />
         </div>
       )}
@@ -252,7 +242,7 @@ export default function TimePlanningRotationOverviewPage() {
       {showWizard && eventId && (
         <TimePlanningWizard
           isOpen={showWizard}
-          onClose={() => { setShowWizard(false); refetch() }}
+          onClose={() => { setShowWizard(false); refetch(); void loadMatrix() }}
           eventId={eventId}
           competitions={competitions}
           timeSettings={timeSettings}
@@ -260,7 +250,7 @@ export default function TimePlanningRotationOverviewPage() {
             setTimeSettings(s)
             saveTimeSettingsToStorage(eventId, s)
           }}
-          onRefetch={refetch}
+          onRefetch={() => { refetch(); void loadMatrix() }}
           onViewMatrix={() => {
             navigate(`/time-planning/matrix?eventId=${eventId}`)
             setShowWizard(false)

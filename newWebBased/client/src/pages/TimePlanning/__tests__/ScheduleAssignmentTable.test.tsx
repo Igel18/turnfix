@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { ScheduleAssignmentTable } from '../components/ScheduleAssignmentTable'
 import type { MatrixData } from '../TimePlanning.types'
@@ -19,37 +19,71 @@ const matrixData = {
 } as unknown as MatrixData
 
 describe('ScheduleAssignmentTable grouped layout', () => {
+  it('shows separate lane cells and the competitions of each assigned squad', () => {
+    const column = { kind: 'discipline' as const, id: 1, name: 'Boden', shortName: 'BO' }
+    const onCellChange = vi.fn()
+    render(<ScheduleAssignmentTable
+      matrixData={{
+        ...matrixData,
+        assignments: [
+          { disciplineId: 1, round: 1, squadName: 'Rot', isFirstDevice: false },
+          { disciplineId: 1, round: 1, squadName: 'Blau', isFirstDevice: false },
+        ],
+        sessionLaneDisciplineIds: { '1': { '1': [1], '2': [1] } },
+        laneMemberships: [
+          { squadName: 'Rot', session: 1, lane: 1, disciplineId: 1, competitionId: 1, competitionName: 'WK A' },
+          { squadName: 'Blau', session: 1, lane: 2, disciplineId: 1, competitionId: 2, competitionName: 'WK B' },
+        ],
+      }}
+      localColumns={[column]} activeColumns={[column]}
+      roundRows={[{ round: 1, roundTime: '09:00', sessionInfo: { session: 1, startTime: '09:00' } }]}
+      selectedSession={1} dragColKey={null} dragOverColKey={null}
+      onColumnDragStart={vi.fn()} onColumnDragOver={vi.fn()} onColumnDrop={vi.fn()} onColumnDragEnd={vi.fn()}
+      isDisciplineRemovable={() => false} onRemoveDiscipline={vi.fn()} onRemovePause={vi.fn()}
+      savingCell={null} conflictCells={new Set()} onCellChange={onCellChange}
+    />)
+    expect(screen.getByText('timePlanning.laneLabel 1')).toBeInTheDocument()
+    expect(screen.getByText('timePlanning.laneLabel 2')).toBeInTheDocument()
+    const cells = screen.getAllByRole('combobox')
+    expect(cells[0]).toHaveValue('Rot')
+    expect(cells[1]).toHaveValue('Blau')
+    expect(screen.getByText('WK A')).toBeInTheDocument()
+    expect(screen.getByText('WK B')).toBeInTheDocument()
+    fireEvent.change(cells[0], { target: { value: '' } })
+    expect(onCellChange).toHaveBeenCalledWith(1, 1, '', 'Rot', 1, 1)
+  })
+
   it('shows squad colors without hiding conflict warnings', () => {
     const column = { kind: 'discipline' as const, id: 1, name: 'Boden', shortName: 'BO' }
     const props = {
       matrixData: {
         ...matrixData,
+        assignments: [{ disciplineId: 1, round: 1, squadName: 'Riege A', isFirstDevice: false }],
+        sessionLaneDisciplineIds: { '1': { '1': [1] } },
+        laneMemberships: [{ squadName: 'Riege A', session: 1, lane: 1, disciplineId: 1, competitionId: 1, competitionName: 'WK' }],
         squadStyles: [{ name: 'Riege A', backgroundColor: '#123456', textColor: '#ffffff' }],
       },
       localColumns: [column],
       activeColumns: [column],
       roundRows: [{ round: 1, roundTime: '09:00', sessionInfo: null }],
-      selectedSession: null,
-      squadNames: ['Riege A'],
+      selectedSession: 1,
       dragColKey: null,
       dragOverColKey: null,
       onColumnDragStart: vi.fn(),
       onColumnDragOver: vi.fn(),
       onColumnDrop: vi.fn(),
       onColumnDragEnd: vi.fn(),
-      getLaneLabel: () => null,
       isDisciplineRemovable: () => false,
       onRemoveDiscipline: vi.fn(),
       onRemovePause: vi.fn(),
       savingCell: null,
-      getCellValue: () => 'Riege A',
       onCellChange: vi.fn(),
     }
     const { rerender } = render(<ScheduleAssignmentTable {...props} conflictCells={new Set()} />)
     expect(screen.getByRole('combobox')).toHaveStyle({ backgroundColor: '#123456', color: '#ffffff' })
     expect(screen.getByRole('option', { name: 'Riege A' })).toHaveStyle({ backgroundColor: '#123456', color: '#ffffff' })
 
-    rerender(<ScheduleAssignmentTable {...props} conflictCells={new Set(['1_1'])} />)
+    rerender(<ScheduleAssignmentTable {...props} conflictCells={new Set(['1_1_1_1'])} />)
     expect(screen.getByRole('combobox')).not.toHaveStyle({ backgroundColor: '#123456' })
     expect(screen.getByRole('combobox')).toHaveAttribute('title', 'timePlanning.matrix.conflictTooltip')
   })
@@ -70,20 +104,17 @@ describe('ScheduleAssignmentTable grouped layout', () => {
           { session: 1, competitions: [], startTime: '09:00', startDate: null, squads: [{ name: 'Riege A' } as any] },
           { session: 2, competitions: [], startTime: '10:00', startDate: null, squads: [{ name: 'Riege B' } as any] },
         ]}
-        squadNames={['Riege A', 'Riege B']}
         dragColKey={null}
         dragOverColKey={null}
         onColumnDragStart={vi.fn()}
         onColumnDragOver={vi.fn()}
         onColumnDrop={vi.fn()}
         onColumnDragEnd={vi.fn()}
-        getLaneLabel={() => null}
         isDisciplineRemovable={() => false}
         onRemoveDiscipline={vi.fn()}
         onRemovePause={vi.fn()}
         savingCell={null}
         conflictCells={new Set()}
-        getCellValue={() => ''}
         onCellChange={vi.fn()}
       />,
     )

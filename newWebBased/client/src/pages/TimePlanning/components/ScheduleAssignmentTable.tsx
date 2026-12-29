@@ -4,7 +4,7 @@ import { GripVertical } from 'lucide-react';
 import GroupedTableSection from '@/components/ui/GroupedTableSection'
 import type { MatrixData, SessionGroup } from '../TimePlanning.types';
 import { colKey, type AnyColumn, type DisciplineColumn } from '../matrixColumnHelpers';
-import { getSessionSquads, getSessionVisibleColumns } from '../scheduleMatrixUtils';
+import { getAvailableSessions, getDisciplineLanes, getLaneCellSquads, getSessionVisibleColumns } from '../scheduleMatrixUtils';
 import { getSquadStyle } from '@/components/SquadLabel';
 
 const PAUSE_COLUMN_KIND = 'pause';
@@ -40,21 +40,18 @@ interface ScheduleAssignmentTableProps {
   roundRows: ScheduleRoundRow[];
   selectedSession: number | null;
   sessionGroups?: SessionGroup[];
-  squadNames: string[];
   dragColKey: string | null;
   dragOverColKey: string | null;
   onColumnDragStart: (event: React.DragEvent, key: string) => void;
   onColumnDragOver: (event: React.DragEvent, key: string) => void;
   onColumnDrop: (event: React.DragEvent, key: string) => void;
   onColumnDragEnd: () => void;
-  getLaneLabel: (disciplineId: number) => string | null;
   isDisciplineRemovable: (column: DisciplineColumn) => boolean;
   onRemoveDiscipline: (disciplineId: number) => void;
   onRemovePause: (pauseId: string) => void;
   savingCell: string | null;
   conflictCells: Set<string>;
-  getCellValue: (disciplineId: number, round: number) => string;
-  onCellChange: (disciplineId: number, round: number, squadName: string) => void;
+  onCellChange: (disciplineId: number, round: number, squadName: string, previousSquadName: string, session: number, lane: number) => void;
 }
 
 export function ScheduleAssignmentTable({
@@ -64,20 +61,17 @@ export function ScheduleAssignmentTable({
   roundRows,
   selectedSession,
   sessionGroups,
-  squadNames,
   dragColKey,
   dragOverColKey,
   onColumnDragStart,
   onColumnDragOver,
   onColumnDrop,
   onColumnDragEnd,
-  getLaneLabel,
   isDisciplineRemovable,
   onRemoveDiscipline,
   onRemovePause,
   savingCell,
   conflictCells,
-  getCellValue,
   onCellChange,
 }: ScheduleAssignmentTableProps) {
   const { t } = useTranslation();
@@ -95,7 +89,7 @@ export function ScheduleAssignmentTable({
     return groups;
   }, []);
 
-  const renderColumn = (column: AnyColumn, hidePause: boolean) => {
+  const renderColumn = (column: AnyColumn, hidePause: boolean, laneCount: number) => {
     const key = colKey(column);
     if (column.kind === PAUSE_COLUMN_KIND) {
       if (hidePause) return null;
@@ -104,6 +98,7 @@ export function ScheduleAssignmentTable({
       return (
         <th
           key={key}
+          rowSpan={2}
           draggable
           onDragStart={event => onColumnDragStart(event, key)}
           onDragOver={event => onColumnDragOver(event, key)}
@@ -133,6 +128,7 @@ export function ScheduleAssignmentTable({
     return (
       <th
         key={key}
+        colSpan={Math.max(laneCount, 1)}
         draggable
         onDragStart={event => onColumnDragStart(event, key)}
         onDragOver={event => onColumnDragOver(event, key)}
@@ -145,11 +141,6 @@ export function ScheduleAssignmentTable({
         <div className="flex items-center gap-1">
           <GripVertical className="w-3 h-3 text-gray-300 flex-shrink-0" />
           <div className="flex-1 min-w-0">
-            {getLaneLabel(column.id) && (
-              <div className="text-[10px] uppercase tracking-wide text-blue-600 font-semibold normal-case">
-                {getLaneLabel(column.id)}
-              </div>
-            )}
             <div className="font-semibold text-gray-800">{column.shortName || column.name}</div>
             {column.shortName && column.name !== column.shortName && (
               <div className="text-gray-400 font-normal normal-case text-xs mt-0.5">{column.name}</div>
@@ -172,9 +163,13 @@ export function ScheduleAssignmentTable({
   return (
     <div className="space-y-6 p-6">
       {sessionGroupsForRows.map((group, groupIndex) => {
+        const sessions = getAvailableSessions(sessionGroups, matrixData.sessionDisciplineIds);
+        const session = selectedSession ?? group.sessionInfo?.session ?? (sessions.length === 1 ? sessions[0] : null);
         const visibleColumns = selectedSession === null
-          ? getSessionVisibleColumns(localColumns, matrixData.sessionDisciplineIds, group.sessionInfo?.session ?? null)
+          ? getSessionVisibleColumns(localColumns, matrixData.sessionDisciplineIds, session)
           : activeColumns;
+        const lanesFor = (disciplineId: number) =>
+          getDisciplineLanes(matrixData.sessionLaneDisciplineIds, session, disciplineId);
 
         return (
           <GroupedTableSection
@@ -190,40 +185,59 @@ export function ScheduleAssignmentTable({
               <table className="w-full divide-y divide-gray-200">
                 <thead className="bg-gray-50">
                   <tr>
-                    <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-24">
+                    <th rowSpan={2} className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-24">
                       {t('timePlanning.matrix.time')}
                     </th>
-                    {visibleColumns.map(column => renderColumn(column, group.sessionInfo !== null))}
+                    {visibleColumns.map(column => renderColumn(column, group.sessionInfo !== null,
+                      column.kind === 'discipline' ? lanesFor(column.id).length : 0))}
+                  </tr>
+                  <tr>
+                    {visibleColumns.flatMap(column => {
+                      if (column.kind === PAUSE_COLUMN_KIND) return [];
+                      const lanes = lanesFor(column.id);
+                      return (lanes.length ? lanes : [null]).map(lane => (
+                        <th key={`${colKey(column)}_${lane ?? 'none'}`} scope="col"
+                          className="px-4 py-2 text-center text-xs text-blue-600 border-t">
+                          {lane === null ? t('timePlanning.matrix.noLane') : `${t('timePlanning.laneLabel')} ${lane}`}
+                        </th>
+                      ));
+                    })}
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
                   {group.rows.map(row => {
-                    const sessionSquads = getSessionSquads(
-                      selectedSession ?? row.sessionInfo?.session ?? null,
-                      sessionGroups,
-                      squadNames,
-                    );
                     return (
                       <tr key={row.round} className="hover:bg-gray-50 transition-colors">
                         <td className="px-4 py-4 whitespace-nowrap text-sm font-mono font-medium text-gray-900 bg-gray-50 text-center">
                           {row.roundTime}
                         </td>
-                        {visibleColumns.map(column => {
+                        {visibleColumns.flatMap(column => {
                           if (column.kind === PAUSE_COLUMN_KIND) {
-                            if (group.sessionInfo !== null) return null;
-                            return <td key={colKey(column)} className="px-4 py-4 bg-gray-50 border-x border-gray-100" />;
+                            if (group.sessionInfo !== null) return [];
+                            return [<td key={colKey(column)} className="px-4 py-4 bg-gray-50 border-x border-gray-100" />];
                           }
-                          const cellKey = `${column.id}_${row.round}`;
-                          const isSaving = savingCell === cellKey;
-                          const value = getCellValue(column.id, row.round);
-                          const isConflict = conflictCells.has(cellKey);
-                          const squadStyle = matrixData.squadStyles?.find(squad => squad.name === value);
-                          return (
-                            <td key={colKey(column)} className="px-4 py-4">
+                          const lanes = lanesFor(column.id);
+                          if (!lanes.length || session === null) {
+                            return [<td key={colKey(column)} className="px-4 py-4 text-gray-400">–</td>];
+                          }
+                          return lanes.map(lane => {
+                            const cellKey = `${column.id}_${row.round}_${session}_${lane}`;
+                            const isSaving = savingCell === cellKey;
+                            const memberships = (matrixData.laneMemberships ?? []).filter(item =>
+                              item.session === session && item.lane === lane && item.disciplineId === column.id);
+                            const values = getLaneCellSquads(matrixData.assignments, memberships, session, lane, column.id, row.round);
+                            const value = values[0] ?? '';
+                            const isConflict = conflictCells.has(cellKey) || values.length > 1;
+                            const squadStyle = matrixData.squadStyles?.find(squad => squad.name === value);
+                            const options = Array.from(new Set(memberships.map(item => item.squadName))).sort();
+                            const competitions = Array.from(new Set(memberships.filter(item => values.includes(item.squadName))
+                              .map(item => item.competitionName)));
+                            return (
+                            <td key={cellKey} className="px-4 py-4">
                               <select
                                 value={value}
-                                onChange={event => onCellChange(column.id, row.round, event.target.value)}
-                                disabled={isSaving}
+                                onChange={event => onCellChange(column.id, row.round, event.target.value, value, session, lane)}
+                                disabled={savingCell !== null || values.length > 1}
                                 title={isConflict ? t('timePlanning.matrix.conflictTooltip') : undefined}
                                 style={!isConflict && !isSaving && squadStyle ? {
                                   backgroundColor: squadStyle.backgroundColor ?? undefined,
@@ -240,12 +254,15 @@ export function ScheduleAssignmentTable({
                                 }`}
                               >
                                 <option value="">– {t('timePlanning.matrix.emptyCell')} –</option>
-                                {sessionSquads.map(squad => (
+                                {options.map(squad => (
                                   <option key={squad} value={squad} style={getSquadStyle(matrixData.squadStyles?.find(item => item.name === squad))}>{squad}</option>
                                 ))}
                               </select>
+                              {values.length > 1 && <div className="text-xs text-red-700">{values.join(', ')}</div>}
+                              {competitions.length > 0 && <div className="text-xs text-gray-600 mt-1">{competitions.join(', ')}</div>}
                             </td>
-                          );
+                            );
+                          });
                         })}
                       </tr>
                     );

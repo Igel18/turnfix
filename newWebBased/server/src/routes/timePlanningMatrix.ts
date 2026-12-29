@@ -3,8 +3,47 @@ import prisma from '../lib/prisma';
 import { authenticateToken, AuthRequest } from '../middleware/authBypass';
 import { buildMatrixCellDeleteWhere, deduplicateAssignments } from '../utils/matrixHelpers';
 import { z } from 'zod';
+import type { Prisma } from '@prisma/client';
 
 const router = Router();
+
+async function loadLaneMemberships(client: Prisma.TransactionClient, eventId: number) {
+  const registrations = await client.tfx_wertungen.findMany({
+    where: { tfx_wettkaempfe: { int_veranstaltungenid: eventId }, var_riege: { not: null } },
+    distinct: ['int_wettkaempfeid', 'var_riege'],
+    select: {
+      var_riege: true,
+      tfx_wettkaempfe: {
+        select: {
+          int_wettkaempfeid: true, int_durchgang: true, int_bahn: true,
+          var_name: true, var_nummer: true,
+          tfx_wettkaempfe_x_disziplinen: { select: { int_disziplinenid: true } },
+        },
+      },
+    },
+  });
+  return registrations.flatMap(({ var_riege, tfx_wettkaempfe: competition }) => {
+    if (!var_riege || !competition.int_bahn || competition.int_bahn < 1) return [];
+    return competition.tfx_wettkaempfe_x_disziplinen.map(discipline => ({
+      squadName: var_riege,
+      session: competition.int_durchgang ?? 1,
+      lane: competition.int_bahn!,
+      disciplineId: discipline.int_disziplinenid,
+      competitionId: competition.int_wettkaempfeid,
+      competitionName: competition.var_name || competition.var_nummer || String(competition.int_wettkaempfeid),
+    }));
+  });
+}
+
+class MatrixConflict extends Error {
+  constructor(message: string, public readonly code = 'CONFLICT') {
+    super(message);
+  }
+}
+
+function intersectSessions(current: Set<number> | null, incoming: Set<number>): Set<number> {
+  return current === null ? incoming : new Set(Array.from(current).filter(value => incoming.has(value)));
+}
 
 // GET /time-planning/matrix?eventId=X
 // Returns disciplines (columns), existing cell assignments, and available squads for the matrix view.
@@ -160,11 +199,11 @@ router.get('/matrix', authenticateToken, async (req: AuthRequest, res) => {
       .map(d => ({ id: d.int_disziplinenid, name: d.var_name || '', shortName: d.var_kurz1 || '' }));
 
     // Available squads for dropdowns
-    const squadRows = await prisma.tfx_riegen.findMany({
+    const [squadRows, laneMemberships] = await Promise.all([prisma.tfx_riegen.findMany({
       where: { int_veranstaltungenid: eventIdNum },
       select: { var_name: true, var_hintergrundfarbe: true, var_schriftfarbe: true },
       orderBy: { var_name: 'asc' },
-    });
+    }), loadLaneMemberships(prisma, eventIdNum)]);
     const squads = squadRows.map(s => s.var_name);
 
     // Always show at least as many rows as there are squads, so the table
@@ -187,11 +226,103 @@ router.get('/matrix', authenticateToken, async (req: AuthRequest, res) => {
       })),
       sessionDisciplineIds,
       sessionLaneDisciplineIds,
+      laneMemberships,
       maxRound,
     });
   } catch (error) {
     console.error('Error fetching matrix data:', error);
     res.status(500).json({ error: 'Failed to fetch matrix data' });
+  }
+});
+
+router.put('/matrix/lane-cell', authenticateToken, async (req: AuthRequest, res) => {
+  const parsed = z.object({
+    eventId: z.number().int().positive(),
+    disciplineId: z.number().int().positive(),
+    round: z.number().int().min(1).max(32767),
+    session: z.number().int().positive(),
+    lane: z.number().int().positive(),
+    previousSquadName: z.string().max(100),
+    squadName: z.string().max(100),
+  }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid matrix cell' });
+  const { eventId, disciplineId, round, session, lane, previousSquadName, squadName } = parsed.data;
+  try {
+    await prisma.$transaction(async tx => {
+      const allMemberships = await loadLaneMemberships(tx, eventId);
+      const memberships = allMemberships
+        .filter(item => item.session === session && item.disciplineId === disciplineId);
+      const roundRows = await tx.tfx_riegen_x_disziplinen.findMany({
+        where: {
+          int_veranstaltungenid: eventId,
+          ...(round === 1 ? { OR: [{ int_runde: 1 }, { int_runde: null }] } : { int_runde: round }),
+        },
+        select: { var_riege: true, int_disziplinenid: true, int_statusid: true, bol_erstes_geraet: true },
+      });
+      const rows = roundRows.filter(row => row.int_disziplinenid === disciplineId);
+      const currentNames = new Set(rows.map(row => row.var_riege).filter((name): name is string => !!name));
+      const occupants = Array.from(currentNames).filter(name =>
+        memberships.some(item => item.squadName === name && item.lane === lane));
+      if (occupants.length > 1 || (occupants[0] ?? '') !== previousSquadName) {
+        throw new MatrixConflict('Matrix cell changed or contains multiple squads');
+      }
+      if (squadName && !memberships.some(item => item.squadName === squadName && item.lane === lane)) {
+        throw new MatrixConflict('Squad is not assigned to this lane and discipline');
+      }
+      if (squadName === previousSquadName) return;
+      if (squadName) {
+        const targetLanes = new Set(memberships.filter(item => item.squadName === squadName).map(item => item.lane));
+        if (memberships.some(item => item.squadName !== previousSquadName &&
+          item.squadName !== squadName && currentNames.has(item.squadName) && targetLanes.has(item.lane))) {
+          throw new MatrixConflict('Another lane shared by this squad is occupied');
+        }
+      }
+      const resultingRows = roundRows.filter(row =>
+        !(row.int_disziplinenid === disciplineId && row.var_riege === previousSquadName));
+      if (squadName) resultingRows.push({ var_riege: squadName, int_disziplinenid: disciplineId, int_statusid: 0, bol_erstes_geraet: false });
+      let candidateSessions: Set<number> | null = null;
+      for (const row of resultingRows) {
+        const rowSessions = new Set<number>(allMemberships
+          .filter(item => item.squadName === row.var_riege && item.disciplineId === row.int_disziplinenid)
+          .map(item => item.session));
+        if (!rowSessions.size) continue;
+        candidateSessions = intersectSessions(candidateSessions, rowSessions);
+      }
+      if (candidateSessions && (candidateSessions.size !== 1 || !candidateSessions.has(session))) {
+        throw new MatrixConflict('Session cannot be inferred uniquely from the squad competitions', 'AMBIGUOUS_SESSION');
+      }
+      const status = squadName || previousSquadName
+        ? await tx.tfx_status.findFirst({ orderBy: { int_statusid: 'asc' }, select: { int_statusid: true } })
+        : null;
+      if ((squadName || previousSquadName) && !status) throw new Error('No status available in database');
+      if (previousSquadName && rows.some(row =>
+        row.var_riege === previousSquadName && row.int_statusid !== status?.int_statusid)) {
+        throw new MatrixConflict('An active squad status would be lost', 'STATUS_IN_USE');
+      }
+      if (previousSquadName && rows.some(row =>
+        row.var_riege === previousSquadName && row.bol_erstes_geraet)) {
+        throw new MatrixConflict('A start device marker would be lost', 'START_DEVICE_IN_USE');
+      }
+      if (previousSquadName) {
+        await tx.tfx_riegen_x_disziplinen.deleteMany({
+          where: { ...buildMatrixCellDeleteWhere(eventId, disciplineId, round), var_riege: previousSquadName },
+        });
+      }
+      if (squadName && status) {
+        await tx.tfx_riegen_x_disziplinen.create({
+          data: {
+            int_veranstaltungenid: eventId, int_disziplinenid: disciplineId,
+            int_statusid: status.int_statusid, var_riege: squadName,
+            int_runde: round, bol_erstes_geraet: false,
+          },
+        });
+      }
+    }, { isolationLevel: 'Serializable' });
+    return res.json({ success: true });
+  } catch (error) {
+    if (error instanceof MatrixConflict) return res.status(409).json({ error: error.message, code: error.code });
+    console.error('Error updating lane matrix cell:', error);
+    return res.status(500).json({ error: 'Failed to update lane matrix cell' });
   }
 });
 

@@ -30,7 +30,10 @@ describe('database management groups', () => {
   })
 
   it('loads the label counts and shows them on their respective tiles', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ pagination: { total: 0 } }) })))
+    vi.stubGlobal('fetch', vi.fn(async (path: string) => ({
+      ok: true,
+      json: async () => path === '/api/event-staff/task-types' ? { types: [] } : { pagination: { total: 0 } },
+    })))
     vi.mocked(apiGet).mockImplementation(async path => {
       if (path === '/configuration/label-templates') return [{ id: 1 }, { id: 2 }]
       if (path === '/configuration/label-designs') return [{ id: 3 }]
@@ -41,6 +44,48 @@ describe('database management groups', () => {
     const actions = getDatabaseManagementActions(result.current)
     expect(actions.find(action => action.href === '/label-formats')?.count).toBe(2)
     expect(actions.find(action => action.href === '/label-designs')?.count).toBe(1)
+    vi.unstubAllGlobals()
+  })
+
+  it('shows each count only in the icon badge, including staff task types', () => {
+    const statistics = { ...INITIAL_STATISTICS, loading: false, totalStaffTaskTypes: 129, totalStatuses: 10 }
+    render(<MemoryRouter><DatabaseManagementSection statistics={statistics} isCollapsed={false} onToggle={vi.fn()} /></MemoryRouter>)
+    fireEvent.click(screen.getByText('managementCenter.databaseManagement.groups.people.title'))
+    fireEvent.click(screen.getByText('managementCenter.databaseManagement.groups.resources.title'))
+
+    const taskTypes = screen.getByRole('link', { name: /managementCenter.databaseManagement.staffTaskTypes.title/ })
+    const statuses = screen.getByRole('link', { name: /managementCenter.databaseManagement.statusManagement.title/ })
+    expect(within(taskTypes).getByText('129')).toHaveClass('rounded-full')
+    expect(within(statuses).getByText('10')).toHaveClass('rounded-full')
+    expect(within(statuses).queryByText('Statuses: 10')).not.toBeInTheDocument()
+  })
+
+  it('loads the staff task type count and does not report zero on errors', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (path: string) => ({
+      ok: true,
+      json: async () => path === '/api/event-staff/task-types'
+        ? { types: [{ id: 1 }, { id: 2 }, { id: 3 }] }
+        : { pagination: { total: 0 } },
+    })))
+    vi.mocked(apiGet).mockImplementation(async path => {
+      if (path.startsWith('/configuration/label-')) return []
+      return { count: 0 }
+    })
+    const { result, unmount } = renderHook(() => useManagementStatistics())
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current.totalStaffTaskTypes).toBe(3)
+    unmount()
+
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+      if (path === '/api/event-staff/task-types') throw new Error('Unavailable')
+      return { ok: true, json: async () => ({ pagination: { total: 0 } }) }
+    }))
+    const failed = renderHook(() => useManagementStatistics())
+    await waitFor(() => expect(failed.result.current.loading).toBe(false))
+    expect(failed.result.current.totalStaffTaskTypes).toBeUndefined()
+    expect(consoleError).toHaveBeenCalled()
+    consoleError.mockRestore()
     vi.unstubAllGlobals()
   })
 })

@@ -18,6 +18,21 @@ async function loadLabelCount(url: string): Promise<number | undefined> {
   }
 }
 
+async function loadStaffTaskTypeCount(): Promise<number | undefined> {
+  try {
+    const response = await fetch('/api/event-staff/task-types')
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const data: unknown = await response.json()
+    if (!data || typeof data !== 'object' || !('types' in data) || !Array.isArray(data.types)) {
+      throw new Error('Invalid staff task type list response')
+    }
+    return data.types.length
+  } catch (error) {
+    console.error('Error fetching staff task types:', error)
+    return undefined
+  }
+}
+
 export function useManagementStatistics(): Statistics {
   const [statistics, setStatistics] = useState<Statistics>(INITIAL_STATISTICS)
 
@@ -55,10 +70,11 @@ export function useManagementStatistics(): Statistics {
           '/documents/count',
         ]
 
-        const [additionalResults, totalLabelFormats, totalLabelDesigns] = await Promise.all([
+        const [additionalResults, totalLabelFormats, totalLabelDesigns, totalStaffTaskTypes] = await Promise.all([
           Promise.all(additionalApis.map(url => apiGet(url).catch(() => ({ pagination: { total: 0 }, count: 0 })))),
           loadLabelCount('/configuration/label-templates'),
           loadLabelCount('/configuration/label-designs'),
+          loadStaffTaskTypeCount(),
         ])
 
         const [
@@ -78,6 +94,7 @@ export function useManagementStatistics(): Statistics {
           totalDisciplines:       disciplinesData?.count          || 0,
           totalLocations:         venuesData?.count               || 0,
           totalPersons:           personsData?.count              || 0,
+          totalStaffTaskTypes,
           totalSports:            sportsData?.count               || 0,
           totalFormulas:          formulasData?.count             || 0,
           totalDisciplineGroups:  disciplineGroupsData?.count     || 0,

@@ -91,15 +91,14 @@ export interface MatrixAssignment {
  * different "disc" pair doesn't apply — but two rows for the SAME disc+round
  * cause a false squad-appears-twice trigger after the squad name check).
  *
- * Strategy: for each (disciplineId, round) keep the row that has an explicit
- * `int_runde` value (written by the web app).  Fall back to a NULL row only if
- * no explicit row exists.
+ * Keep different squads at the same discipline and rotation: they can belong
+ * to different lanes. Only collapse legacy and explicit rows for the same squad.
  */
 export function deduplicateAssignments(rows: RawAssignmentRow[]): MatrixAssignment[] {
   const map = new Map<string, MatrixAssignment>();
   for (const a of rows) {
     const round = a.int_runde ?? 1;
-    const key = `${a.int_disziplinenid}_${round}`;
+    const key = JSON.stringify([a.int_disziplinenid, round, a.var_riege ?? '']);
     const current = map.get(key);
     // Prefer explicit int_runde over legacy NULL
     if (!current || a.int_runde !== null) {

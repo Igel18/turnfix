@@ -2,11 +2,8 @@
  * ScheduleMatrixView — Zeitplan-Tabelle (Schedule Matrix)
  * Point 85: Time Planning tabular view
  *
- * Columns = disciplines (devices), Rows = rotation slots, Cells = squad dropdowns.
- * Assignments are persisted in tfx_riegen_x_disziplinen (no schema change needed):
- *   int_runde      → row (rotation slot 1, 2, …)
- *   int_disziplinenid → column (discipline)
- *   var_riege      → cell value (squad name)
+ * Columns = disciplines and lanes, Rows = rotation slots, Cells = squad dropdowns.
+ * Lane membership is derived from each squad's competition assignments.
  *
  * Column order is persisted in localStorage per eventId (no schema change needed).
  */
@@ -16,13 +13,12 @@ import { useTranslation } from 'react-i18next';
 import { GripVertical } from 'lucide-react';
 import type { SessionGroup, TimeSettings } from '../TimePlanning.types';
 import {
-  buildConflictCells,
-  buildRoundTimeMap,
-  calculateRoundTime,
+  buildCompetitionConflictCells,
+  buildMatrixRoundRows,
+  getUnresolvedMatrixAssignments,
   filterRoundRowsBySession,
-  getSessionForTime,
   getSessionVisibleColumns,
-  buildDisciplineLaneMap,
+  getAvailableSessions,
 } from '../scheduleMatrixUtils';
 import { printScheduleMatrixPdf } from '../scheduleMatrixPdf';
 import { ScheduleAssignmentTable } from './ScheduleAssignmentTable';
@@ -66,6 +62,7 @@ export function ScheduleMatrixView({
   const { t } = useTranslation();
   const {
     loading,
+    loadError,
     matrixData,
     localMaxRound,
     setLocalMaxRound,
@@ -76,7 +73,6 @@ export function ScheduleMatrixView({
     dragColKey,
     dragOverColKey,
     handleCellChange,
-    getCellValue,
     handleColDragStart,
     handleColDragOver,
     handleColDrop,
@@ -120,33 +116,15 @@ export function ScheduleMatrixView({
     );
   }
 
-  if (!matrixData) return null;
+  if (loadError || !matrixData) return <p role="alert" className="text-red-700">{t('timePlanning.matrix.loadError')}</p>;
 
-  const { squads: squadNames } = matrixData;
-  const startTime = baseStartTime || '09:00';
   const intervalMinutes = timeSettings.rotationIntervalMinutes;
   const effectiveSelectedSession = selectedSession ? Number(selectedSession) : null;
 
   // Per-session rotation intervals based on max squad size × exercise duration.
   // Falls back to the fixed rotationIntervalMinutes when no sessionGroups are available.
-  const roundTimeMap = buildRoundTimeMap(
-    localMaxRound,
-    sessionGroups ?? [],
-    timeSettings.exerciseDurationMinutes,
-    intervalMinutes
-  );
-  const getRoundTime = (round: number): string =>
-    roundTimeMap.get(round) ?? calculateRoundTime(startTime, round, intervalMinutes);
-
-  // Determine which session (Durchgang) a given round time belongs to.
-  // Returns the session with the latest startTime that is <= roundTime.
-  // Only active when there are 2+ sessions (single-session events need no header).
-  const allRoundRows = Array.from({ length: localMaxRound }, (_, idx) => {
-    const round = idx + 1;
-    const roundTime = getRoundTime(round);
-    const sessionInfo = getSessionForTime(roundTime, sessionGroups ?? []);
-    return { round, roundTime, sessionInfo };
-  });
+  const allRoundRows = buildMatrixRoundRows(localMaxRound, sessionGroups ?? [], timeSettings, baseStartTime,
+    matrixData.assignments, matrixData.laneMemberships);
 
   const filteredRoundRows = filterRoundRowsBySession(allRoundRows, selectedSession);
 
@@ -156,20 +134,13 @@ export function ScheduleMatrixView({
     matrixData.sessionDisciplineIds,
     activeSessionForColumns,
   );
-  const disciplineLaneMap = buildDisciplineLaneMap(matrixData.sessionLaneDisciplineIds, effectiveSelectedSession);
-
-  const getLaneLabel = (disciplineId: number): string | null => {
-    const lanes = disciplineLaneMap.get(disciplineId);
-    if (!lanes || lanes.length === 0) {
-      return null;
-    }
-    const laneText = lanes.join('/');
-    return `${t('timePlanning.laneLabel')} ${laneText}`;
-  };
-
-  // Build a Set of "disciplineId_round" keys for every cell where the same
-  // squad appears in more than one discipline in the same round (conflict).
-  const conflictCells = buildConflictCells(matrixData?.assignments ?? []);
+  const sessions = getAvailableSessions(sessionGroups, matrixData.sessionDisciplineIds);
+  const sessionForRound = (round: number) =>
+    allRoundRows.find(row => row.round === round)?.sessionInfo?.session ??
+      (sessions.length === 1 ? sessions[0] : null);
+  const memberships = matrixData.laneMemberships ?? [];
+  const conflictCells = buildCompetitionConflictCells(matrixData.assignments, memberships, sessionForRound);
+  const unassigned = getUnresolvedMatrixAssignments(matrixData, allRoundRows, sessions);
 
   if (discColumnsCount === 0 && availableForPicker.length === 0) {
     return (
@@ -189,12 +160,26 @@ export function ScheduleMatrixView({
           {t('timePlanning.matrix.dragHint')}
         </span>
       </div>
+      <p className="px-4 py-2 text-xs text-gray-600">{t('timePlanning.matrix.coupledLanes')}</p>
 
       {/* Save error */}
       {saveError && (
         <div className="px-4 py-2 bg-red-50 border-b border-red-200 text-sm text-red-700 flex items-center justify-between">
           <span>{saveError}</span>
           <button onClick={() => setSaveError(null)} className="ml-3 text-red-400 hover:text-red-600">✕</button>
+        </div>
+      )}
+      {unassigned.length > 0 && (
+        <div role="alert" className="px-4 py-2 bg-amber-50 border-b border-amber-200 text-sm text-amber-900">
+          <p>{t('timePlanning.matrix.unassignedWarning')}</p>
+          <ul className="list-disc ml-5">
+            {unassigned.map(assignment => (
+              <li key={`${assignment.disciplineId}_${assignment.round}_${assignment.squadName}`}>
+                {assignment.squadName} – {matrixData.disciplines.find(item => item.id === assignment.disciplineId)?.name}
+                {' '}({t('timePlanning.rotationNumber')} {assignment.round})
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
@@ -205,20 +190,17 @@ export function ScheduleMatrixView({
         roundRows={filteredRoundRows}
         selectedSession={effectiveSelectedSession}
         sessionGroups={visibleSessionGroups ?? sessionGroups}
-        squadNames={squadNames}
         dragColKey={dragColKey}
         dragOverColKey={dragOverColKey}
         onColumnDragStart={handleColDragStart}
         onColumnDragOver={handleColDragOver}
         onColumnDrop={handleColDrop}
         onColumnDragEnd={handleColDragEnd}
-        getLaneLabel={getLaneLabel}
         isDisciplineRemovable={isDisciplineRemovable}
         onRemoveDiscipline={handleRemoveUnlinkedColumn}
         onRemovePause={removePauseFromStored}
         savingCell={savingCell}
         conflictCells={conflictCells}
-        getCellValue={getCellValue}
         onCellChange={handleCellChange}
       />
 
