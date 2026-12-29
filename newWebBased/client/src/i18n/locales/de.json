@@ -397,6 +397,9 @@
       "completeDetail": "Ihre Datenbank ist nun einsatzbereit. Klicken Sie auf \"Neue DB verwenden & Speichern\" um die Konfiguration zu übernehmen und den Server neu zu verbinden.",
       "reset": "Zurücksetzen",
       "next": "Weiter",
+      "addStaffFile": "Mitarbeiterdatei auswählen oder hier ablegen",
+      "invalidStaffFile": "Bitte genau eine XLS- oder XLSX-Datei auswählen.",
+      "invalidXmlFile": "Bitte nur XML-Dateien auswählen.",
       "back": "Zurück",
       "finish": "Abschließen",
       "importIntroTitle": "Optionale Daten importieren",
@@ -1103,12 +1106,13 @@
         "fileDetails": "Datei & Details",
         "eventDetails": "Veranstaltungsdetails",
         "fileSelection": "XML auswählen",
+        "staffSelection": "Mitarbeiterdatei",
         "importing": "Importieren",
         "results": "Ergebnis"
       },
       "fileSelection": {
         "multiHint": "Einzelwettkämpfe und Mannschaftswettkämpfe können in separaten GymNet-XML-Dateien vorliegen. Wähle alle relevanten Dateien aus \u2013 sie werden gemeinsam in eine Veranstaltung importiert.",
-        "addFiles": "XML-Datei(en) hinzufügen"
+        "addFiles": "XML-Datei(en) auswählen oder hier ablegen"
       },
       "results": {
         "perFileSummary": "Extrahiert pro Datei"
@@ -1765,6 +1769,7 @@
     "statisticsError": "Die Statistik konnte nicht geladen werden.",
     "unclassified": "Nicht zugeordnet",
     "resolveTasks": "Aufgaben zuordnen",
+    "resolveLater": "Später klären",
     "resolveTasksHelp": "Für diese Aufgaben ist die Zuordnung nicht eindeutig. Bitte einen Aufgabentyp auswählen. Fehlende Typen können vor dem erneuten Import unter Datenverwaltung → Personen und Organisationen → Aufgabentypen angelegt werden.",
     "continueImport": "Import fortsetzen",
     "selectTaskType": "Aufgabentyp auswählen",
@@ -2864,6 +2869,7 @@
       "info": "Jede Zeile ist ein Rotationsslot (Interval: {{interval}} Min.). Die Zeit berechnet sich aus der Startzeit des ersten Durchgangs plus dem Rotationsintervall aus den Einstellungen.",
       "dragHint": "Spalten per Drag & Drop verschieben",
       "saveError": "Fehler beim Speichern. Bitte erneut versuchen.",
+      "exportError": "Fehler beim Erstellen der PDF-Datei. Bitte erneut versuchen.",
       "print": "Drucken",
       "printTitle": "Zeitplan-Tabelle",
       "squadRoundPlan": {
@@ -2934,6 +2940,16 @@
     "noSessionSelected": "Bitte einen Durchgang auswählen.",
     "editSessionTimes": "Durchgangszeiten bearbeiten",
     "applySessionStartToAllCompetitions": "Startzeit für alle Wettkämpfe in Durchgang {{session}} setzen.",
+    "sessionNeedsCompetition": "Fügen Sie diesem Durchgang zuerst einen Wettkampf hinzu, bevor Sie eine Startzeit speichern.",
+    "squadAssignmentRequired": "Für die Zeitplanung müssen zuerst Teilnehmer Riegen zugeordnet werden.",
+    "selectSessionToAddLane": "Wählen Sie einen Durchgang im Filter, um eine Bahn hinzuzufügen.",
+    "crossSessionLaneError": "Ein Wettkampf kann nur auf eine Bahn seines eigenen Durchgangs verschoben werden.",
+    "columnSearch": {
+      "sessions": "Durchgang, Wettkampf, Riege...",
+      "unassigned": "Wettkampf, Nummer...",
+      "assigned": "Wettkampf, Nummer, Riege...",
+      "noResults": "Keine passenden Einträge gefunden."
+    },
     "lanesAssigned": "Bahnen belegt",
     "lanesTitle": "Bahnen",
     "laneLabel": "Bahn",

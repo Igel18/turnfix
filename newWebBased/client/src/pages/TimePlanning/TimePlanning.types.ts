@@ -24,6 +24,8 @@ export interface Competition {
   warmupDate: string | null // YYYY-MM-DD format
   disciplineCount: number
   participantCount: number
+  participantIds?: number[]
+  participantIdsBySquad?: Record<string, number[]>
 }
 
 export interface Squad {

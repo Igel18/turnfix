@@ -26,6 +26,7 @@ import {
   TimePlanningFilters,
 } from '@/pages/TimePlanning/components'
 import SquadStartDeviceEditor from '@/pages/TimePlanning/components/SquadStartDeviceEditor'
+import { SquadAssignmentNotice } from '@/pages/TimePlanning/components/SquadAssignmentNotice'
 import {
   useDragDrop,
   useTimeCalculation,
@@ -130,6 +131,9 @@ export default function TimePlanningRounds() {
   const addRoundLabel = t('timePlanning.addRound')
   const saveLabel = t('common.save')
   const cancelLabel = t('common.cancel')
+  const editingSessionHasCompetitions = sessionGroups.some(
+    group => group.session === editingSession && group.competitions.length > 0
+  )
 
   const generateAutomaticSchedule = () => {
     sessionGroups.forEach(group => {
@@ -296,6 +300,7 @@ export default function TimePlanningRounds() {
     >
       {squadsError && <SquadLoadError onRetry={retrySquads} />}
       {showHelp && <HelpPanels />}
+      {!loading && competitions.length > 0 && squads.length === 0 && <SquadAssignmentNotice />}
 
       {loading ? (
         <div className="text-center py-8">
@@ -344,20 +349,22 @@ export default function TimePlanningRounds() {
         showFooter={true}
         onSave={handleSaveSessionTimes}
         saveLabel={saveLabel}
+        saveDisabled={!editingSessionHasCompetitions || !sessionStartTime}
         showCancel={true}
         cancelLabel={cancelLabel}
       >
         <div className="space-y-4">
-          <p className="text-sm text-gray-700">
-            {t('timePlanning.applySessionStartToAllCompetitions', {
+          <p className={editingSessionHasCompetitions ? 'text-sm text-gray-700' : 'text-sm text-amber-700'}>
+            {editingSessionHasCompetitions ? t('timePlanning.applySessionStartToAllCompetitions', {
               session: editingSession ?? '-',
-            })}
+            }) : t('timePlanning.sessionNeedsCompetition')}
           </p>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="session-start-time" className="block text-sm font-medium text-gray-700 mb-1">
               {t('timePlanning.startTime')}
             </label>
             <input
+              id="session-start-time"
               type="time"
               value={sessionStartTime}
               onChange={e => setSessionStartTime(e.target.value)}

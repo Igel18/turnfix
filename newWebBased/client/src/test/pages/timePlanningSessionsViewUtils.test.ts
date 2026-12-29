@@ -8,6 +8,7 @@ import {
   getSessionDeviceCount,
   getSessionParticipantCount,
 } from '@/pages/TimePlanning/sessionsViewUtils'
+import { filterTimePlanningData } from '@/pages/TimePlanning/hooks/useTimePlanningPageFilters'
 
 const sessionGroup: SessionGroup = {
   session: 2,
@@ -25,6 +26,11 @@ const sessionGroup: SessionGroup = {
       warmupDate: '2026-08-22',
       disciplineCount: 4,
       participantCount: 0,
+      participantIds: Array.from({ length: 18 }, (_, index) => index + 1),
+      participantIdsBySquad: {
+        'Riege A': Array.from({ length: 10 }, (_, index) => index + 1),
+        'Riege B': Array.from({ length: 8 }, (_, index) => index + 11),
+      },
       int_bahn: 1,
     },
     {
@@ -38,6 +44,11 @@ const sessionGroup: SessionGroup = {
       warmupDate: '2026-08-22',
       disciplineCount: 3,
       participantCount: 0,
+      participantIds: Array.from({ length: 14 }, (_, index) => index + 11),
+      participantIdsBySquad: {
+        'Riege B': Array.from({ length: 8 }, (_, index) => index + 11),
+        'Riege C': Array.from({ length: 6 }, (_, index) => index + 19),
+      },
       int_bahn: 2,
     },
   ],
@@ -72,6 +83,25 @@ describe('timePlanning sessionsViewUtils', () => {
   it('computes aggregate session totals', () => {
     expect(getSessionParticipantCount(sessionGroup)).toBe(24)
     expect(getSessionDeviceCount(sessionGroup)).toBe(7)
+  })
+
+  it('counts unique registered participants even without squads and respects competition filtering', () => {
+    const withoutSquads = { ...sessionGroup, squads: [] }
+    expect(getSessionParticipantCount(withoutSquads)).toBe(24)
+    expect(getSessionParticipantCount({ ...withoutSquads, competitions: [withoutSquads.competitions[1]] })).toBe(14)
+  })
+
+  it('does not present an invented count when participant identities are unavailable', () => {
+    const { participantIds, ...competitionWithoutIds } = sessionGroup.competitions[0]
+    expect(participantIds).toBeDefined()
+    expect(getSessionParticipantCount({ ...sessionGroup, competitions: [competitionWithoutIds] })).toBeNull()
+  })
+
+  it('limits the participant total to the selected squad', () => {
+    const filtered = filterTimePlanningData(sessionGroup.competitions, sessionGroup.squads, [sessionGroup], {
+      searchTerm: '', sessionFilter: '', laneFilter: '', competitionFilter: '', squadFilter: 'Riege B',
+    })
+    expect(getSessionParticipantCount(filtered.filteredSessionGroups[0])).toBe(8)
   })
 
   it('computes estimated duration based on disciplines and participants', () => {

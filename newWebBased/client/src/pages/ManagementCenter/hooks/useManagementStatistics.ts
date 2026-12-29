@@ -7,6 +7,17 @@ import { useState, useEffect } from 'react'
 import { apiGet } from '@/utils/api'
 import { INITIAL_STATISTICS, type Statistics } from '../ManagementCenter.constants'
 
+async function loadLabelCount(url: string): Promise<number | undefined> {
+  try {
+    const data: unknown = await apiGet(url)
+    if (!Array.isArray(data)) throw new Error('Invalid label list response')
+    return data.length
+  } catch (error) {
+    console.error(`Error fetching ${url}:`, error)
+    return undefined
+  }
+}
+
 export function useManagementStatistics(): Statistics {
   const [statistics, setStatistics] = useState<Statistics>(INITIAL_STATISTICS)
 
@@ -44,9 +55,11 @@ export function useManagementStatistics(): Statistics {
           '/documents/count',
         ]
 
-        const additionalResults = await Promise.all(
-          additionalApis.map(url => apiGet(url).catch(() => ({ pagination: { total: 0 }, count: 0 })))
-        )
+        const [additionalResults, totalLabelFormats, totalLabelDesigns] = await Promise.all([
+          Promise.all(additionalApis.map(url => apiGet(url).catch(() => ({ pagination: { total: 0 }, count: 0 })))),
+          loadLabelCount('/configuration/label-templates'),
+          loadLabelCount('/configuration/label-designs'),
+        ])
 
         const [
           countriesData, regionsData, associationsData, disciplinesData, venuesData,
@@ -70,6 +83,8 @@ export function useManagementStatistics(): Statistics {
           totalDisciplineGroups:  disciplineGroupsData?.count     || 0,
           totalDisciplineFields:  disciplineFieldsData?.count     || 0,
           totalCertificateLayouts: layoutsData?.count             || 0,
+          totalLabelFormats,
+          totalLabelDesigns,
           totalStatuses:          statusesData?.pagination?.total || 0,
           totalDocuments:         documentsCountData?.count       || 0,
           loading: false,

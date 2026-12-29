@@ -16,12 +16,13 @@ function validLayout(layout: LabelDesignLayout) {
     field.fontSize >= 4 && field.fontSize <= 40 && field.text.length <= 200)
 }
 
-export default function LabelDesignManager({ format, initialDesignId, onSaved, onDirtyChange, onSavingChange }: {
+export default function LabelDesignManager({ format, initialDesignId, onSaved, onDirtyChange, onSavingChange, onClose }: {
   format: { width: number; height: number }
   initialDesignId?: number | null
   onSaved?: () => void
   onDirtyChange?: (dirty: boolean) => void
   onSavingChange?: (saving: boolean) => void
+  onClose?: () => void
 }) {
   const { t } = useTranslation()
   const [designs, setDesigns] = useState<LabelDesign[]>([])
@@ -182,9 +183,9 @@ export default function LabelDesignManager({ format, initialDesignId, onSaved, o
               setSelectedId(null); setName(''); setSelectedFieldId(null)
               setLayout({ format, mode: 'free', fields: [] }); setDirty(false); setMessage('')
             }}>{t('labelDesign.newDesign')}</button>}
-            {(initialDesignId === undefined || initialDesignId === null) && <button type="button" disabled={saving || !name.trim() || !validFormat || !validLayout(layout)}
+            {initialDesignId === undefined && <button type="button" disabled={saving || !name.trim() || !validFormat || !validLayout(layout)}
               className="rounded border px-3 py-1 disabled:opacity-50" onClick={() => void save(true)}>{t('labelDesign.saveNew')}</button>}
-            {initialDesignId !== null && <button type="button" disabled={saving || !selectedId || !name.trim() || !validFormat || !validLayout(layout)}
+            {initialDesignId === undefined && <button type="button" disabled={saving || !selectedId || !name.trim() || !validFormat || !validLayout(layout)}
               className="rounded border px-3 py-1 disabled:opacity-50" onClick={() => void save(false)}>{t('labelDesign.save')}</button>}
             {initialDesignId === undefined && <button type="button" disabled={saving || !selectedId} className="rounded border px-3 py-1 disabled:opacity-50"
               onClick={() => void remove()}>{t('labelDesign.delete')}</button>}
@@ -244,6 +245,12 @@ export default function LabelDesignManager({ format, initialDesignId, onSaved, o
               })}
             </svg>
           )}
+          {initialDesignId !== undefined && <div className="mt-6 flex justify-end gap-3">
+            <button type="button" onClick={onClose} disabled={saving} className="rounded-lg bg-gray-200 px-4 py-2 text-gray-700 hover:bg-gray-300">{t('common.cancel')}</button>
+            <button type="button" onClick={() => void save(initialDesignId === null)}
+              disabled={loading || saving || !designs.length || !name.trim() || !validFormat || !validLayout(layout) || (initialDesignId !== null && !selectedId)}
+              className="rounded-lg bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 disabled:opacity-50">{t('common.save')}</button>
+          </div>}
           <div className="flex flex-wrap gap-2">
             {LABEL_FIELD_TYPES.map(type => <button key={type} type="button" disabled={saving || layout.fields.length >= 64}
               className="rounded border px-2 py-1 text-sm disabled:opacity-50" onClick={() => addField(type)}>

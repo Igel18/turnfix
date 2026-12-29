@@ -176,7 +176,7 @@ export default function LabelSettings({ kind }: { kind: 'template' | 'design' })
         ? dialog.id === null ? 'labelSettings.addProfile' : 'labelSettings.editProfile'
         : dialog?.id === null ? 'labelDesign.newDesign' : 'labelSettings.editDesign')}>
       {dialog?.kind === 'template' && <LabelConfigEditor isOpen management initialTemplateId={dialog.id}
-        onTestPrint={generateLabelTestPDF} onSaved={saved} onDirtyChange={markDirty} onSavingChange={setDialogSaving} />}
+        onClose={closeDialog} onTestPrint={generateLabelTestPDF} onSaved={saved} onDirtyChange={markDirty} onSavingChange={setDialogSaving} />}
       {dialog?.kind === 'design' && <>
         <label className="block font-medium">{t('labelSettings.format')}
           <select value={formatId} disabled={dialogSaving} onChange={event => { setFormatId(event.target.value); setDirty(true) }} className="mt-1 w-full rounded border p-2">
@@ -186,7 +186,7 @@ export default function LabelSettings({ kind }: { kind: 'template' | 'design' })
             {templates.map(item => <option key={item.id} value={item.id}>{item.name} ({item.config.width} × {item.config.height} mm)</option>)}
           </select>
         </label>
-        <LabelDesignManager format={format} initialDesignId={dialog.id} onSaved={saved} onDirtyChange={setDirty} onSavingChange={setDialogSaving} />
+        <LabelDesignManager format={format} initialDesignId={dialog.id} onSaved={saved} onDirtyChange={setDirty} onSavingChange={setDialogSaving} onClose={closeDialog} />
       </>}
     </UnifiedModal>
     <UnifiedConfirmModal isOpen={pendingDelete !== null} onClose={() => setPendingDelete(null)}

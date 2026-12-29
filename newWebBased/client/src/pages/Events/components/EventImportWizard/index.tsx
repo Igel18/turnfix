@@ -1,10 +1,8 @@
 /**
  * EventImportWizard
  *
- * 3-step wizard for importing GymNet XML files:
- *   Step 1 (fileDetails)  – file selection + event metadata
- *   Step 2 (importing)    – progress indicator (auto-advanced)
- *   Step 3 (results)      – success/error summary + discipline hints
+ * Wizard for event metadata, XML and optional staff files, import,
+ * conflict review and results.
  */
 
 import React from 'react'
@@ -13,6 +11,7 @@ import WizardModal from '../../../../components/WizardModal'
 import { useEventImportWizard } from './useEventImportWizard'
 import type { Venue, DisciplineHint } from '../../Events.types'
 import { isDatabaseUnavailableImportError } from '../../utils/importErrorHints'
+import { StaffTaskMappingFields } from '../../../../components/StaffTaskMappingFields'
 
 // StepProps type for all step and navbar components
 type StepProps = { wizard: ReturnType<typeof useEventImportWizard> }
@@ -42,7 +41,8 @@ const EventImportWizard: React.FC<EventImportWizardProps> = ({
   return (
     <WizardModal
       isOpen={isOpen}
-      onClose={wizard.importState === 'uploading' ? () => {} : wizard.resetAndClose}
+      onClose={wizard.importState === 'uploading' || wizard.loadingStaffTypes ? () => {} : wizard.resetAndClose}
+      closeDisabled={wizard.importState === 'uploading' || wizard.loadingStaffTypes}
       title={wizard.title}
       steps={wizard.wizardSteps}
       currentStep={wizard.step}
@@ -60,6 +60,7 @@ const EventImportWizard: React.FC<EventImportWizardProps> = ({
           <NavBarFileSelection wizard={wizard} />
         </>
       )}
+      {wizard.step === 'staffSelection' && <StepStaffSelection wizard={wizard} />}
       {wizard.step === 'importing' && <StepImporting wizard={wizard} />}
       {wizard.step === 'review' && (
         <div className="space-y-4">
@@ -86,6 +87,28 @@ const EventImportWizard: React.FC<EventImportWizardProps> = ({
             </button>
             <button type="button" className="rounded bg-blue-600 px-4 py-2 text-white" onClick={wizard.confirmIdentityChanges}>
               {tReview('events.import.identityReview.confirm')}
+            </button>
+          </div>
+        </div>
+      )}
+      {wizard.step === 'staffReview' && (
+        <div>
+          <StaffTaskMappingFields tasks={wizard.unresolvedStaffTasks} types={wizard.staffTaskTypes}
+            mappingIds={wizard.staffMappingIds} disabled={wizard.importState === 'uploading' || wizard.loadingStaffTypes}
+            onChange={(index, typeId) => wizard.setStaffMappingIds(previous => ({ ...previous, [index]: typeId }))} />
+          {wizard.staffMappingError && <p role="alert" className="mb-3 text-sm text-red-700">{wizard.staffMappingError}</p>}
+          {wizard.staffMappingError && <button type="button" className="text-sm text-blue-700 underline"
+            onClick={() => void wizard.loadStaffTaskTypes()}>{tReview('eventStaff.reload')}</button>}
+          <div className="mt-6 flex justify-between border-t pt-4">
+            <button type="button" disabled={wizard.importState === 'uploading' || wizard.loadingStaffTypes}
+              onClick={wizard.skipStaffMappings} className="rounded-lg border px-4 py-2 text-sm disabled:opacity-50">
+              {tReview('eventStaff.resolveLater')}
+            </button>
+            <button type="button" onClick={() => void wizard.confirmStaffMappings()}
+              disabled={wizard.importState === 'uploading' || wizard.loadingStaffTypes || !!wizard.staffMappingError ||
+                wizard.unresolvedStaffTasks.some((_, index) => !wizard.staffMappingIds[index])}
+              className="rounded-lg bg-blue-600 px-4 py-2 text-sm text-white disabled:opacity-50">
+              {tReview('eventStaff.continueImport')}
             </button>
           </div>
         </div>
@@ -244,7 +267,7 @@ const StepEventDetails: React.FC<StepProps & { venues: Venue[] }> = ({ wizard, v
         </div>
       </div>
       {errorMessage && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-3">
+        <div role="alert" className="bg-red-50 border border-red-200 rounded-lg p-3">
           <p className="text-sm text-red-700">❌ {errorMessage}</p>
           {databaseSetupHint && (
             <div className="mt-3 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
@@ -267,10 +290,13 @@ const StepEventDetails: React.FC<StepProps & { venues: Venue[] }> = ({ wizard, v
 // ── Step 2: File Selection ─────────────────────────────────────────────
 const StepFileSelection: React.FC<StepProps> = ({ wizard }) => {
   const { t } = useTranslation()
-  const { importFiles, setImportFiles, staffFile, setStaffFile, errorMessage, setErrorMessage } = wizard
+  const { importFiles, setImportFiles, errorMessage, setErrorMessage } = wizard
 
-  const handleFilesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const newFiles = e.target.files ? Array.from(e.target.files) : []
+  const addFiles = (newFiles: File[]) => {
+    if (newFiles.some(file => !/\.xml$/i.test(file.name))) {
+      setErrorMessage(t('events.importWizard.invalidXmlFile'))
+      return
+    }
     // Merge with existing, avoid duplicates by name
     const existing = importFiles
     const merged = [...existing]
@@ -279,7 +305,6 @@ const StepFileSelection: React.FC<StepProps> = ({ wizard }) => {
     }
     setImportFiles(merged)
     setErrorMessage(null)
-    e.target.value = ''
   }
 
   const removeFile = (name: string) => {
@@ -297,7 +322,11 @@ const StepFileSelection: React.FC<StepProps> = ({ wizard }) => {
         <label className="block text-sm font-medium text-gray-700 mb-2">
           {t('events.import.selectFile')} <span className="text-red-500">*</span>
         </label>
-        <label className="flex items-center gap-2 px-4 py-2 border-2 border-dashed border-blue-300 rounded-lg cursor-pointer hover:border-blue-400 hover:bg-blue-50 transition-colors w-full">
+        <label className="flex items-center gap-2 px-4 py-2 border-2 border-dashed border-blue-300 rounded-lg cursor-pointer hover:border-blue-400 hover:bg-blue-50 transition-colors w-full"
+          onDragOver={event => event.preventDefault()} onDrop={event => {
+            event.preventDefault()
+            addFiles(Array.from(event.dataTransfer.files))
+          }}>
           <svg className="w-5 h-5 text-blue-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
           </svg>
@@ -306,7 +335,10 @@ const StepFileSelection: React.FC<StepProps> = ({ wizard }) => {
             type="file"
             accept=".xml"
             multiple
-            onChange={handleFilesChange}
+            onChange={event => {
+              addFiles(Array.from(event.target.files ?? []))
+              event.target.value = ''
+            }}
             className="sr-only"
           />
         </label>
@@ -333,22 +365,56 @@ const StepFileSelection: React.FC<StepProps> = ({ wizard }) => {
           ))}
         </ul>
       )}
-      <div>
-        <label htmlFor="gymnet-staff-file" className="block text-sm font-medium text-gray-700 mb-2">
-          {t('eventStaff.optionalFile')}
-        </label>
-        <input id="gymnet-staff-file" type="file" accept=".xlsx,.xls"
-          onChange={event => setStaffFile(event.target.files?.[0] ?? null)} className="block w-full text-sm" />
-        {staffFile && <p className="text-xs text-gray-600">{staffFile.name}</p>}
-        <p className="text-xs text-gray-600">{t('eventStaff.wizardHelp')}</p>
-      </div>
       {errorMessage && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-3">
+        <div role="alert" className="bg-red-50 border border-red-200 rounded-lg p-3">
           <p className="text-sm text-red-700">❌ {errorMessage}</p>
         </div>
       )}
     </div>
   )
+}
+
+const StepStaffSelection: React.FC<StepProps> = ({ wizard }) => {
+  const { t } = useTranslation()
+  const chooseFiles = (files: File[]) => {
+    if (files.length !== 1 || !/\.(xlsx|xls)$/i.test(files[0].name)) {
+      wizard.setErrorMessage(t('events.importWizard.invalidStaffFile'))
+      return
+    }
+    wizard.setStaffFile(files[0])
+    wizard.setErrorMessage(null)
+  }
+  return <div className="space-y-4">
+    <p className="text-sm text-gray-600">{t('eventStaff.wizardHelp')}</p>
+    <p className="block text-sm font-medium text-gray-700">{t('eventStaff.optionalFile')}</p>
+    <label className="flex w-full cursor-pointer items-center gap-2 rounded-lg border-2 border-dashed border-blue-300 px-4 py-2 transition-colors hover:border-blue-400 hover:bg-blue-50"
+      onDragOver={event => event.preventDefault()} onDrop={event => {
+        event.preventDefault()
+        chooseFiles(Array.from(event.dataTransfer.files))
+      }}>
+      <svg className="h-5 w-5 flex-shrink-0 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+      </svg>
+      <span className="text-sm text-blue-700">{t('events.importWizard.addStaffFile')}</span>
+      <input type="file" accept=".xlsx,.xls" className="sr-only" onChange={event => {
+        if (event.target.files?.length) chooseFiles(Array.from(event.target.files))
+        event.target.value = ''
+      }} />
+    </label>
+    {wizard.staffFile && <div className="flex items-center justify-between rounded border border-green-200 bg-green-50 px-3 py-1.5 text-xs text-green-700">
+      <span>{wizard.staffFile.name}</span>
+      <button type="button" aria-label={t('common.remove')} onClick={() => { wizard.setStaffFile(null); wizard.setErrorMessage(null) }}>×</button>
+    </div>}
+    {wizard.errorMessage && <p role="alert" className="text-sm text-red-700">{wizard.errorMessage}</p>}
+    <div className="flex justify-between border-t pt-4">
+      <button type="button" onClick={() => { wizard.setErrorMessage(null); wizard.setStep('fileSelection') }}
+        className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700">{t('common.back')}</button>
+      <button type="button" onClick={wizard.goNextFromStaffSelection} disabled={!!wizard.errorMessage}
+        className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
+        {t('events.importWizard.next')}
+      </button>
+    </div>
+  </div>
 }
 
 // ── Navigation bars for new steps ─────────────────────────────────────
@@ -380,7 +446,7 @@ const NavBarFileSelection: React.FC<StepProps> = ({ wizard }) => {
       <button
         onClick={wizard.goNextFromFileSelection}
         className="px-4 py-2 text-sm font-medium text-white bg-blue-600 border border-blue-600 rounded-lg hover:bg-blue-700"
-        disabled={!wizard.canGoNextFileSelection}
+        disabled={!wizard.canGoNextFileSelection || !!wizard.errorMessage}
       >
         {t('events.importWizard.next', 'Weiter')}
       </button>

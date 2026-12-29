@@ -109,6 +109,8 @@ export const useAutoAssign = (): UseAutoAssignReturn => {
       const squads = proposal.squads.map(s => ({
         name: s.name,
         participantIds: s.participants.map(p => p.id),
+        backgroundColor: s.backgroundColor,
+        textColor: s.textColor,
       }));
 
       await apiPost('/squad-management/auto-assign/apply', {

@@ -107,6 +107,30 @@ const sessionGroups: SessionGroup[] = [
 ]
 
 describe('SessionsView three-column layout', () => {
+  it('filters each column independently without changing the selected session summary', () => {
+    renderWithProviders(
+      <SessionsView sessionGroups={sessionGroups} selectedSession={2} setSelectedSession={vi.fn()}
+        timeSettings={timeSettings} handleEditCompetition={vi.fn()} handleEditStartDevices={vi.fn()}
+        handleDragStart={vi.fn()} handleDragOver={vi.fn()} handleDrop={vi.fn()}
+        calculateDeviceSchedule={vi.fn(() => [])} setDeviceSchedule={vi.fn()}
+        onOpenMatrix={vi.fn()} onEditSessionTimes={vi.fn()} />
+    )
+    fireEvent.change(screen.getByPlaceholderText('timePlanning.columnSearch.assigned'), { target: { value: 'reck' } })
+    expect(screen.queryByText('WK Boden/Sprung')).not.toBeInTheDocument()
+    expect(screen.getByText('WK Reck/Barren')).toBeInTheDocument()
+    expect(screen.getByText('WK Unassigned')).toBeInTheDocument()
+    expect(screen.getByText('2 timePlanning.competitions')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByPlaceholderText('timePlanning.columnSearch.unassigned'), { target: { value: 'missing' } })
+    expect(screen.queryByText('WK Unassigned')).not.toBeInTheDocument()
+    expect(screen.getByText('WK Reck/Barren')).toBeInTheDocument()
+    expect(screen.getByText('timePlanning.columnSearch.noResults')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByPlaceholderText('timePlanning.columnSearch.sessions'), { target: { value: '999' } })
+    expect(screen.queryByText('timePlanning.session 2')).not.toBeInTheDocument()
+    expect(screen.getByText('WK Reck/Barren')).toBeInTheDocument()
+  })
+
   it('renders sessions column, middle unassigned column and selected-session competitions column', () => {
     const onEditSessionTimes = vi.fn()
     renderWithProviders(

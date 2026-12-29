@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { buildBahnenForRound, generateRoundRobinSchedule } from "./useTimePlanningRotationModel";
 import type { TimePlanningRotationProps } from "./TimePlanningRotation.types";
-import type { Bahn } from "./TimePlanningRotation.types";
+import type { Bahn, Device } from "./TimePlanningRotation.types";
 
 const ROTATION_ROW_EVEN_CLASS = "bg-white";
 const ROTATION_ROW_ODD_CLASS = "bg-gray-50";
@@ -11,63 +11,35 @@ type TimePlanningRotationOverviewProps = Pick<
   TimePlanningRotationProps,
   "competitions" | "devices" | "squads"
 > & {
-  selectedRound?: number;
+  selectedRound?: number | null;
   onSelectedRoundChange?: (round: number) => void;
+  devicesByCompetition?: Record<number, Device[]>;
 };
 
 export default function TimePlanningRotationOverview({
   competitions,
   devices,
-  onSelectedRoundChange,
+  devicesByCompetition,
   selectedRound,
   squads,
 }: TimePlanningRotationOverviewProps) {
   const { t } = useTranslation();
-  const [internalSelectedRound, setInternalSelectedRound] = useState<number>(selectedRound ?? 1);
+  const rounds = selectedRound == null
+    ? Array.from(new Set(competitions.map(comp => comp.round || 1))).sort((a, b) => a - b)
+    : [selectedRound];
 
-  useEffect(() => {
-    if (selectedRound !== undefined) {
-      setInternalSelectedRound(selectedRound);
-    }
-  }, [selectedRound]);
+  if (rounds.length === 0) return <p className="text-center text-gray-400 italic py-8">{t("timePlanning.noLanesYet")}</p>;
 
-  const activeRound = selectedRound ?? internalSelectedRound;
+  return <div className="space-y-6">{rounds.map(round => (
+    <RotationRoundOverview key={round} activeRound={round} devices={devices} devicesByCompetition={devicesByCompetition} squads={squads}
+      competitions={selectedRound == null ? competitions.filter(comp => (comp.round || 1) === round) : competitions} />
+  ))}</div>;
+}
 
-  const setActiveRound = (round: number) => {
-    if (onSelectedRoundChange) {
-      onSelectedRoundChange(round);
-      return;
-    }
-    setInternalSelectedRound(round);
-  };
-
-  const competitionsByRound = useMemo(() => {
-    const grouped = new Map<number, TimePlanningRotationProps["competitions"]>();
-    competitions.forEach((comp) => {
-      const round = comp.round || 1;
-      if (!grouped.has(round)) {
-        grouped.set(round, []);
-      }
-      grouped.get(round)!.push(comp);
-    });
-
-    return Array.from(grouped.entries())
-      .sort(([a], [b]) => a - b)
-      .map(([round, comps]) => ({ round, competitions: comps }));
-  }, [competitions]);
-
-  useEffect(() => {
-    if (competitionsByRound.length === 0) {
-      return;
-    }
-
-    const hasActiveRound = competitionsByRound.some(({ round }) => round === activeRound);
-    if (hasActiveRound) {
-      return;
-    }
-
-    setActiveRound(competitionsByRound[0].round);
-  }, [competitionsByRound, activeRound]);
+function RotationRoundOverview({ competitions, devices, devicesByCompetition, squads, activeRound }: Pick<
+  TimePlanningRotationProps, "competitions" | "devices" | "squads"
+> & { activeRound: number; devicesByCompetition?: Record<number, Device[]> }) {
+  const { t } = useTranslation();
 
   const bahnenInRound = useMemo(
     () => buildBahnenForRound(competitions, squads, activeRound),
@@ -88,8 +60,8 @@ export default function TimePlanningRotationOverview({
 
   const bahnen = useMemo(() => {
     const byNumber = new Map<number, Bahn>(bahnenInRound.map((bahn) => [bahn.bahnNumber, bahn]));
-    return allEventLaneNumbers.map((bahnNumber) => byNumber.get(bahnNumber) || { bahnNumber, competitions: [] });
-  }, [allEventLaneNumbers, bahnenInRound]);
+    return allEventLaneNumbers.map((bahnNumber) => byNumber.get(bahnNumber) || { bahnNumber, round: activeRound, competitions: [] });
+  }, [allEventLaneNumbers, bahnenInRound, activeRound]);
 
   return (
     <div className="space-y-4">
@@ -127,10 +99,15 @@ export default function TimePlanningRotationOverview({
               );
             }
 
+            const laneDevices = devicesByCompetition
+              ? Array.from(new Map(bahn.competitions.flatMap(({ competition }) =>
+                  devicesByCompetition[competition.id] ?? []
+                ).map(device => [device.name, device])).values())
+              : devices;
             const schedule =
-              !devices || !Array.isArray(devices) || devices.length === 0
+              !laneDevices || !Array.isArray(laneDevices) || laneDevices.length === 0
                 ? []
-                : generateRoundRobinSchedule(allSquadsOnBahn, devices);
+                : generateRoundRobinSchedule(allSquadsOnBahn, laneDevices);
 
             return (
               <div

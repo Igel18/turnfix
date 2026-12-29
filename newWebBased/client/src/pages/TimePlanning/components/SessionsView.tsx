@@ -8,7 +8,9 @@
  * - Device schedule calculations
  */
 
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ColumnSearchBar } from '@/components/assignment/ColumnSearchBar';
 import type { EventSquad } from '@/hooks/useEventSquads';
 import { getSquadStyle } from '@/components/SquadLabel';
 import {
@@ -67,6 +69,9 @@ export function SessionsView({
   onEditSessionTimes,
 }: SessionsViewProps) {
   const { t } = useTranslation();
+  const [sessionSearch, setSessionSearch] = useState('');
+  const [unassignedSearch, setUnassignedSearch] = useState('');
+  const [assignedSearch, setAssignedSearch] = useState('');
   const flattenedCompetitions = sessionGroups.flatMap(group => group.competitions);
   const selectedGroup = sessionGroups.find(group => group.session === selectedSession) ?? sessionGroups[0] ?? null;
   const competitionsById = new Map(flattenedCompetitions.map(comp => [comp.id, comp]));
@@ -98,15 +103,31 @@ export function SessionsView({
       };
 
   const selectedCompetitions = selectedGroup?.competitions ?? [];
+  const matchesCompetition = (comp: Competition, search: string) =>
+    `${comp.number} ${comp.name}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase());
+  const visibleSessions = sessionGroups.filter(group => {
+    const search = sessionSearch.trim().toLocaleLowerCase();
+    return !search || String(group.session).includes(search)
+      || group.competitions.some(comp => matchesCompetition(comp, search))
+      || group.squads.some(squad => squad.name.toLocaleLowerCase().includes(search));
+  });
+  const visibleUnassigned = unassignedCompetitions.filter(comp => matchesCompetition(comp, unassignedSearch));
+  const visibleAssigned = selectedCompetitions.filter(comp =>
+    matchesCompetition(comp, assignedSearch)
+    || (selectedGroup && getCompetitionSquadNames(selectedGroup, comp).some(name =>
+      name.toLocaleLowerCase().includes(assignedSearch.trim().toLocaleLowerCase()))
+    )
+  );
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 min-h-[72vh] items-stretch">
       <div className="xl:col-span-1 flex flex-col min-h-[72vh]">
+        <ColumnSearchBar value={sessionSearch} onChange={setSessionSearch} placeholder={t('timePlanning.columnSearch.sessions')} className="mb-4" />
         <h4 className="text-md font-semibold text-gray-900 mb-3">
           {t('timePlanning.sessions')} ({sessionGroups.length})
         </h4>
         <div className="space-y-3 flex-1 overflow-y-auto pr-1">
-          {sessionGroups.map(group => (
+          {visibleSessions.map(group => (
             <div
               key={group.session}
               className={`w-full text-left border rounded-lg p-4 transition-colors ${
@@ -181,7 +202,7 @@ export function SessionsView({
                 </div>
                 <div className="bg-gray-50 rounded px-2 py-2 text-gray-700">
                   <div className="text-[11px] text-gray-500">{t('timePlanning.participants')}</div>
-                  <div className="font-semibold text-gray-900">{getSessionParticipantCount(group)}</div>
+                  <div className="font-semibold text-gray-900">{getSessionParticipantCount(group) ?? '–'}</div>
                 </div>
                 <div className="bg-gray-50 rounded px-2 py-2 text-gray-700">
                   <div className="text-[11px] text-gray-500">{t('timePlanning.estimatedDurationShort')}</div>
@@ -192,10 +213,12 @@ export function SessionsView({
               </div>
             </div>
           ))}
+          {sessionSearch.trim() && visibleSessions.length === 0 && <p className="p-2 text-sm text-gray-500">{t('timePlanning.columnSearch.noResults')}</p>}
         </div>
       </div>
 
       <div className="xl:col-span-1 flex flex-col min-h-[72vh]">
+        <ColumnSearchBar value={unassignedSearch} onChange={setUnassignedSearch} placeholder={t('timePlanning.columnSearch.unassigned')} className="mb-4" />
         <h4 className="text-md font-semibold text-gray-900 mb-3">
           {t('timePlanning.unassignedCompetitions')} ({unassignedCompetitions.length})
         </h4>
@@ -204,8 +227,8 @@ export function SessionsView({
           onDragOver={handleDragOver}
           onDrop={() => handleDrop(0)}
         >
-          {unassignedCompetitions.length > 0 ? (
-            unassignedCompetitions.map(comp => (
+          {visibleUnassigned.length > 0 ? (
+            visibleUnassigned.map(comp => (
               <div
                 key={comp.id}
                 className="bg-white rounded-lg border p-4"
@@ -226,13 +249,14 @@ export function SessionsView({
             ))
           ) : (
             <div className="text-sm text-gray-500 p-2">
-              {t('timePlanning.noUnassignedCompetitions')}
+              {unassignedSearch.trim() ? t('timePlanning.columnSearch.noResults') : t('timePlanning.noUnassignedCompetitions')}
             </div>
           )}
         </div>
       </div>
 
       <div className="xl:col-span-1 flex flex-col min-h-[72vh]">
+        <ColumnSearchBar value={assignedSearch} onChange={setAssignedSearch} placeholder={t('timePlanning.columnSearch.assigned')} className="mb-4" />
         <h4 className="text-md font-semibold text-gray-900 mb-3">
           {selectedGroup
             ? `${t('timePlanning.competitions')} (${t('timePlanning.session')} ${selectedGroup.session})`
@@ -242,7 +266,7 @@ export function SessionsView({
         {selectedGroup ? (
           <>
             <div className="space-y-3 flex-1 overflow-y-auto pr-1">
-              {selectedCompetitions.map(comp => {
+              {visibleAssigned.map(comp => {
                 const competitionSquads = getCompetitionSquadNames(selectedGroup, comp);
                 const mappedComp = competitionsById.get(comp.id) ?? comp;
                 const competitionParticipants = getCompetitionParticipantCount(selectedGroup, comp.id) || mappedComp.participantCount;
@@ -328,6 +352,7 @@ export function SessionsView({
                   </div>
                 );
               })}
+              {assignedSearch.trim() && visibleAssigned.length === 0 && <p className="p-2 text-sm text-gray-500">{t('timePlanning.columnSearch.noResults')}</p>}
             </div>
 
             <div className="mt-4 bg-yellow-50 p-4 rounded-lg border border-yellow-100">
@@ -350,7 +375,7 @@ export function SessionsView({
                   {sessionSummary.devices} {t('timePlanning.devices')}
                 </div>
                 <div className="bg-white border rounded p-2 text-gray-700">
-                  {sessionSummary.participants} {t('timePlanning.participants')}
+                  {sessionSummary.participants ?? '–'} {t('timePlanning.participants')}
                 </div>
               </div>
               <button

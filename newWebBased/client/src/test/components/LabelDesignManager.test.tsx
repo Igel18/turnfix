@@ -21,6 +21,18 @@ describe('label design management', () => {
     vi.mocked(apiGet).mockResolvedValue([initial])
   })
 
+  it('places cancel and save after the editor in a management dialog', async () => {
+    const close = vi.fn()
+    render(<LabelDesignManager format={{ width: 48.5, height: 16.9 }} initialDesignId={1} onClose={close} />)
+    await screen.findByRole('textbox', { name: 'labelDesign.name' })
+    const cancel = screen.getByRole('button', { name: 'common.cancel' })
+    const save = screen.getByRole('button', { name: 'common.save' })
+    expect(screen.getByRole('group', { name: 'labelDesign.preview' }).compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(cancel.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.click(cancel)
+    expect(close).toHaveBeenCalledOnce()
+  })
+
   it('creates a design using the selected format and saves positioned fields', async () => {
     vi.mocked(apiPost).mockImplementation(async (_path, payload) => ({ id: 2, ...payload }))
     render(<LabelDesignManager format={{ width: 99.1, height: 38.1 }} />)

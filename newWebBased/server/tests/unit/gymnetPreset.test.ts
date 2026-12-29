@@ -11,7 +11,7 @@
  * 6. wedDisNr mapping resolves to the correct discipline ID+name after preset
  */
 
-import { applyGymNetPreset } from '../../src/utils/gymnetPreset';
+import { applyGymNetPreset, loadGymNetPreset } from '../../src/utils/gymnetPreset';
 import { DISCIPLINE_IDS, DISCIPLINE_NAMES, MAX_PRESET_DISCIPLINE_ID } from '../../src/utils/gymnetDisciplineIds';
 import { wedDisNrToTurnFixId } from '../../src/utils/gymnetMapping';
 
@@ -81,6 +81,11 @@ function createMockDb() {
     },
 
     tfx_disziplinen: {
+      updateMany: jest.fn().mockImplementation(({ where, data }: any) => {
+        const matches = disciplines.filter(row => Object.entries(where).every(([key, value]) => row[key] === value));
+        matches.forEach(row => Object.assign(row, data));
+        return Promise.resolve({ count: matches.length });
+      }),
       findMany: jest.fn().mockImplementation(({ where }: any) =>
         Promise.resolve(disciplines.filter(d => d.var_name === where.var_name))),
       findFirst: jest.fn().mockImplementation(({ where }: any) => {
@@ -187,6 +192,51 @@ describe('GymNet Preset Import', () => {
   // ---------- Basic success ----------
 
   describe('Basic execution', () => {
+    it('creates the P-level parallel bars as a male discipline', () => {
+      expect(mockDb._disciplines.find(discipline => discipline.var_name === 'Par.-Barren P1-P9'))
+        .toMatchObject({ bol_m: true, bol_w: false });
+    });
+
+    it('corrects the known incorrect gender flags on an existing P-level parallel bars discipline', async () => {
+      const db = createMockDb();
+      const formula = loadGymNetPreset().formulas.find(item => item.name === 'P-Wettkampf')!;
+      db._formulas.push({ int_formelid: 99, var_name: formula.name, var_formel: formula.formula, int_typ: formula.type });
+      db._sports.push({ int_sportid: 20, var_name: 'Turnen DTB P' });
+      db._disciplines.push({
+        int_disziplinenid: 910, int_sportid: 20, var_name: 'Par.-Barren P1-P9',
+        int_formelid: 99, bol_m: false, bol_w: true,
+      });
+      const result = await applyGymNetPreset(db as any);
+      expect(db._disciplines.find(discipline => discipline.int_disziplinenid === 910))
+        .toMatchObject({ bol_m: true, bol_w: false, int_formelid: 99, int_sportid: 20 });
+      expect(db._mappings).toEqual(expect.arrayContaining([
+        expect.objectContaining({ var_typ: 'wedDisID', var_import_id: '1729', int_disziplinenid: 910 }),
+      ]));
+      expect(result.warnings).toEqual(expect.arrayContaining([
+        expect.stringContaining('Disziplin "Par.-Barren P1-P9"'),
+      ]));
+      const repeated = await applyGymNetPreset(db as any);
+      expect(db.tfx_disziplinen.updateMany).toHaveBeenCalledTimes(1);
+      expect(repeated.warnings).not.toEqual(expect.arrayContaining([
+        expect.stringContaining('fehlerhafte Geschlechtszuordnung wurde auf männlich korrigiert'),
+      ]));
+    });
+
+    it('does not overwrite other existing gender configurations', async () => {
+      const db = createMockDb();
+      db._sports.push({ int_sportid: 20, var_name: 'Turnen DTB P' });
+      db._disciplines.push({
+        int_disziplinenid: 65, int_sportid: 20, var_name: 'Par.-Barren P1-P9',
+        int_formelid: null, bol_m: true, bol_w: true,
+      });
+      const result = await applyGymNetPreset(db as any);
+      expect(db._disciplines.find(discipline => discipline.int_disziplinenid === 65))
+        .toMatchObject({ bol_m: true, bol_w: true });
+      expect(result.warnings).toEqual(expect.arrayContaining([
+        expect.stringContaining('Disziplin "Par.-Barren P1-P9" weicht vom Preset ab'),
+      ]));
+    });
+
     it('stores GymNet IDs and numbers for the actual created disciplines', () => {
       expect(mockDb._mappings).toEqual(expect.arrayContaining([
         expect.objectContaining({ var_typ: 'wedDisID', var_import_id: '1731', int_disziplinenid: 67 }),

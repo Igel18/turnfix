@@ -19,6 +19,7 @@ import {
   TimePlanningWizard,
 } from '@/pages/TimePlanning/components'
 import { ScheduleMatrixView } from '@/pages/TimePlanning/components/ScheduleMatrixView'
+import { SquadAssignmentNotice } from '@/pages/TimePlanning/components/SquadAssignmentNotice'
 import { useTimePlanningData, useTimePlanningPageFilters } from '@/pages/TimePlanning/hooks'
 import type { TimeSettings } from '@/pages/TimePlanning/TimePlanning.types'
 import { DEFAULT_TIME_SETTINGS } from '@/pages/TimePlanning/TimePlanning.types'
@@ -145,6 +146,7 @@ export default function TimePlanningMatrixPage() {
       ]}
     >
       {showHelp && <HelpPanels />}
+      {!loading && competitions.length > 0 && squads.length === 0 && <SquadAssignmentNotice />}
 
       {loading ? (
         <div className="text-center py-8">

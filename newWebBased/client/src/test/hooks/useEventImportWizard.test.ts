@@ -187,6 +187,17 @@ describe('useEventImportWizard – canGoNextFileSelection', () => {
 describe('useEventImportWizard – navigation', () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it('offers an optional staff selection step before starting the event import', () => {
+    const fetchSpy = vi.spyOn(global, 'fetch');
+    const { result } = renderHook(() => useEventImportWizard({ ...baseProps, isOpen: true }));
+    setEventName(result);
+    act(() => { result.current.setImportFiles([makeFile()]); });
+    act(() => { result.current.goNextFromFileSelection(); });
+    expect(result.current.step).toBe('staffSelection');
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
+  });
+
   it('goNextFromEventDetails advances to fileSelection when name is set', () => {
     const { result } = renderHook(() =>
       useEventImportWizard({ ...baseProps, isOpen: true }),
@@ -228,6 +239,7 @@ describe('useEventImportWizard – navigation', () => {
     });
     act(() => {
       result.current.goNextFromFileSelection();
+      result.current.goNextFromStaffSelection();
     });
 
     expect(result.current.step).toBe('importing');
@@ -251,6 +263,46 @@ describe('useEventImportWizard – navigation', () => {
 describe('useEventImportWizard – auto-advance', () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it('resolves staff task mappings without creating the event twice', async () => {
+    const eventImport = vi.fn();
+    const staffUploads: FormData[] = [];
+    const fetchSpy = vi.spyOn(global, 'fetch').mockImplementation(async (input, init) => {
+      if (input === '/api/events/import-gymnet') {
+        eventImport();
+        return new Response(JSON.stringify(successImportResponse), { status: 200 });
+      }
+      if (input === '/api/event-staff/task-types') return new Response(JSON.stringify({
+        types: [{ int_aufgabentypid: 1, var_wa_nr: '22', var_bezeichnung: 'Judge' }],
+      }), { status: 200 });
+      if (input === '/api/event-staff/99/import') {
+        staffUploads.push(init?.body as FormData);
+        return staffUploads.length === 1
+          ? new Response(JSON.stringify({ code: 'TASK_MAPPING_REQUIRED', tasks: [{ number: '22', name: 'Judge', candidateIds: [1] }] }), { status: 409 })
+          : new Response(JSON.stringify({ persons: 1, tasks: 1 }), { status: 200 });
+      }
+      throw new Error(`Unexpected request ${String(input)}`);
+    });
+    const { result } = renderHook(() => useEventImportWizard({ ...baseProps, isOpen: true }));
+    setEventName(result);
+    act(() => { result.current.setImportFiles([makeFile()]); });
+    act(() => { result.current.goNextFromFileSelection(); });
+    act(() => { result.current.setStaffFile(new File(['test'], 'staff.xlsx')); });
+    expect(result.current.staffFile?.name).toBe('staff.xlsx');
+    act(() => { result.current.goNextFromStaffSelection(); });
+    await waitFor(() => expect(eventImport).toHaveBeenCalledOnce());
+    await waitFor(() => expect(result.current.step).toBe('staffReview'));
+    await waitFor(() => expect(result.current.loadingStaffTypes).toBe(false));
+    expect(result.current.importResult?.createdEvent?.id).toBe(99);
+    expect(result.current.unresolvedStaffTasks).toHaveLength(1);
+    act(() => { result.current.setStaffMappingIds({ 0: 1 }); });
+    await act(async () => { await result.current.confirmStaffMappings(); });
+    await waitFor(() => expect(result.current.step).toBe('results'));
+    expect(eventImport).toHaveBeenCalledTimes(1);
+    expect(staffUploads).toHaveLength(2);
+    expect(JSON.parse(String(staffUploads[1].get('mappings')))).toEqual([{ number: '22', name: 'Judge', typeId: 1 }]);
+    fetchSpy.mockRestore();
+  });
+
   it('requires confirmation of the displayed changes before retrying the import', async () => {
     const changes = [{ kind: 'participant', id: 8, label: 'Alex Test', field: 'lastName', before: 'Test', after: 'New' }];
     const fetchSpy = vi.spyOn(global, 'fetch')
@@ -264,6 +316,7 @@ describe('useEventImportWizard – auto-advance', () => {
     setEventName(result);
     act(() => { result.current.setImportFiles([makeFile()]); });
     act(() => { result.current.goNextFromFileSelection(); });
+    act(() => { result.current.goNextFromStaffSelection(); });
     await waitFor(() => expect(result.current.step).toBe('review'));
     expect(result.current.identityChanges).toEqual(changes);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
@@ -287,6 +340,7 @@ describe('useEventImportWizard – auto-advance', () => {
     });
     await act(async () => {
       result.current.goNextFromFileSelection();
+      result.current.goNextFromStaffSelection();
       await new Promise(resolve => setTimeout(resolve, 50));
     });
     expect(result.current.importState).toBe('completed');
@@ -315,6 +369,7 @@ describe('useEventImportWizard – auto-advance', () => {
 
     await act(async () => {
       result.current.goNextFromFileSelection();
+      result.current.goNextFromStaffSelection();
       await new Promise(r => setTimeout(r, 50));
     });
 
@@ -343,6 +398,7 @@ describe('useEventImportWizard – auto-advance', () => {
 
     await act(async () => {
       result.current.goNextFromFileSelection();
+      result.current.goNextFromStaffSelection();
       await new Promise(r => setTimeout(r, 50));
     });
 
@@ -372,6 +428,7 @@ describe('useEventImportWizard – auto-advance', () => {
 
     await act(async () => {
       result.current.goNextFromFileSelection();
+      result.current.goNextFromStaffSelection();
       await new Promise(r => setTimeout(r, 50));
     });
 
@@ -406,6 +463,7 @@ describe('useEventImportWizard – resetAndClose', () => {
 
     await act(async () => {
       result.current.goNextFromFileSelection();
+      result.current.goNextFromStaffSelection();
       await new Promise(r => setTimeout(r, 50));
     });
 
@@ -436,6 +494,7 @@ describe('useEventImportWizard – resetAndClose', () => {
 
     await act(async () => {
       result.current.goNextFromFileSelection();
+      result.current.goNextFromStaffSelection();
       await new Promise(r => setTimeout(r, 50));
     });
 
@@ -469,6 +528,7 @@ describe('useEventImportWizard – retry', () => {
 
     await act(async () => {
       result.current.goNextFromFileSelection();
+      result.current.goNextFromStaffSelection();
       await new Promise(r => setTimeout(r, 50));
     });
 
@@ -745,6 +805,7 @@ describe('useEventImportWizard – handleStandardExportFile', () => {
 
     await act(async () => {
       result.current.goNextFromFileSelection();
+      result.current.goNextFromStaffSelection();
       await new Promise(r => setTimeout(r, 50));
     });
 
@@ -773,6 +834,7 @@ describe('useEventImportWizard – handleStandardExportFile', () => {
     act(() => { result.current.setImportFiles([makeFile()]); });
     await act(async () => {
       result.current.goNextFromFileSelection();
+      result.current.goNextFromStaffSelection();
       await new Promise(r => setTimeout(r, 50));
     });
     expect(result.current.importState).toBe('completed');
@@ -803,6 +865,7 @@ describe('useEventImportWizard – handleStandardExportFile', () => {
 
     await act(async () => {
       result.current.goNextFromFileSelection();
+      result.current.goNextFromStaffSelection();
       await new Promise(r => setTimeout(r, 50));
     });
 

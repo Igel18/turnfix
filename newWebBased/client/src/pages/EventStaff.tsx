@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams, Link } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { UserGroupIcon } from '@heroicons/react/24/outline';
 import { useEvent } from '@/contexts/EventContext';
 import { EventManagementTemplate, UnifiedActionButtons } from '@/components/templates/EventManagementTemplate';
@@ -9,6 +9,7 @@ import { StaffTaskMappingError, uploadGymnetStaff, type StaffTaskMapping, type U
 import { invalidateCache } from '@/utils/api';
 import { useFilterPanel } from '@/hooks/useFilterPanel';
 import type { StaffTaskType } from './StaffTaskTypes';
+import { StaffTaskMappingFields } from '@/components/StaffTaskMappingFields';
 
 interface Person {
   int_personenid: number;
@@ -212,7 +213,6 @@ export default function EventStaff() {
       {error && !formOpen && <p role="alert" className="text-red-700">{error} <button type="button" className="underline" onClick={() => setVersion(value => value + 1)}>{t('eventStaff.reload')}</button></p>}
       {message && <p role="status">{message}</p>}
       {eventId && <>
-        <p className="text-sm text-gray-600">{t('eventStaff.importHelp')} <Link className="underline" to="/clubs">{t('eventStaff.clubs')}</Link> · <Link className="underline" to="/persons">{t('eventStaff.persons')}</Link></p>
         <input ref={fileInput} aria-label={t('eventStaff.import')} type="file" accept=".xlsx,.xls" disabled={busy || loading}
           className="sr-only" onChange={event => {
             const file = event.target.files?.[0];
@@ -282,14 +282,17 @@ export default function EventStaff() {
           onChange={event => editing === null ? setTask(event.target.value) : setEditTask(event.target.value)}
           className="mt-1 block w-full rounded border p-2" />
       </label>
-      <label className="mt-4 block text-sm">{t('eventStaff.manualTasks')}
-        <select multiple value={manualTypeIds.map(String)} disabled={busy} className="mt-1 block w-full rounded border p-2" size={6}
-          onChange={event => setManualTypeIds(Array.from(event.target.selectedOptions, option => Number(option.value)))}>
-          {types.map(type => <option key={type.int_aufgabentypid} value={type.int_aufgabentypid}>
+      <fieldset className="mt-4 text-sm" disabled={busy}>
+        <legend>{t('eventStaff.manualTasks')}</legend>
+        <div className="mt-1 max-h-48 space-y-2 overflow-y-auto rounded border p-2">
+          {types.map(type => <label key={type.int_aufgabentypid} className="flex items-center gap-2">
+            <input type="checkbox" checked={manualTypeIds.includes(type.int_aufgabentypid)}
+              onChange={event => setManualTypeIds(previous => event.target.checked
+                ? [...previous, type.int_aufgabentypid] : previous.filter(id => id !== type.int_aufgabentypid))} />
             {type.var_wa_nr} · {type.var_bezeichnung}
-          </option>)}
-        </select>
-      </label>
+          </label>)}
+        </div>
+      </fieldset>
       {editingStaff?.tfx_aufgaben.map(entry => <label key={entry.int_veranstaltungen_mitarbeiter_aufgabenid} className="mt-3 block text-sm">
         {t('eventStaff.importedTask')}: {entry.var_bezeichnung}
         <select disabled={busy} value={importedTypes[entry.int_veranstaltungen_mitarbeiter_aufgabenid] ?? ''}
@@ -310,20 +313,9 @@ export default function EventStaff() {
           number: entry.number, name: entry.name, typeId: mappingIds[index],
         })));
       }}>
-      <p className="mb-4 text-sm">{t('eventStaff.resolveTasksHelp')}</p>
       {error && <p role="alert" className="mb-3 text-red-700">{error}</p>}
-      {unresolved.map((entry, index) => <label className="mb-3 block text-sm" key={JSON.stringify([entry.number, entry.name])}>
-        {entry.number || '—'} · {entry.name}
-        <select value={mappingIds[index] ?? ''} disabled={busy}
-          onChange={event => setMappingIds(previous => ({ ...previous, [index]: Number(event.target.value) }))}
-          className="mt-1 block w-full rounded border p-2">
-          <option value="">{t('eventStaff.selectTaskType')}</option>
-          {types.filter(type => !entry.candidateIds.length || entry.candidateIds.includes(type.int_aufgabentypid))
-            .map(type => <option key={type.int_aufgabentypid} value={type.int_aufgabentypid}>
-              {type.var_wa_nr} · {type.var_bezeichnung}
-            </option>)}
-        </select>
-      </label>)}
+      <StaffTaskMappingFields tasks={unresolved} types={types} mappingIds={mappingIds} disabled={busy}
+        onChange={(index, typeId) => setMappingIds(previous => ({ ...previous, [index]: typeId }))} />
     </UnifiedModal>
     <UnifiedConfirmModal isOpen={pendingDelete !== null} onClose={() => setPendingDelete(null)}
       onConfirm={() => { if (pendingDelete !== null) void mutate(`/api/event-staff/${eventId}/${pendingDelete}`, 'DELETE'); setPendingDelete(null); }}
