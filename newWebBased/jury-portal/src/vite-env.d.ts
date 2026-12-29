@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
+  readonly VITE_JURY_PROXY?: string
   readonly VITE_API_URL: string
   // more env variables...
 }

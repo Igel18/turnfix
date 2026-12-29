@@ -1,20 +1,23 @@
 # TurnFix als Render-Testinstanz
 
-Der Blueprint `render.yaml` im Repository-Hauptverzeichnis erstellt einen Web-Service
-und eine PostgreSQL-Datenbank in Frankfurt. Frontend und API laufen unter derselben
-HTTPS-Adresse. Es ist kein Windows-Installer erforderlich.
+Der Blueprint `render.yaml` im Repository-Hauptverzeichnis erstellt zwei Web-Services
+und eine PostgreSQL-Datenbank in Frankfurt. Die Hauptanwendung und das Jury-Portal
+haben jeweils eine eigene HTTPS-Adresse. Es ist kein Windows-Installer erforderlich.
 
 ## Bereitstellen
 
 1. Diesen Stand in einen Git-Branch pushen und bei [Render](https://dashboard.render.com/)
    anmelden.
 2. **New > Blueprint** wählen, das Repository und den Branch verbinden und den
-   Blueprint synchronisieren. Render erstellt Web-Service und Datenbank; die
+   Blueprint synchronisieren. Render erstellt beide Web-Services und die Datenbank; die
    verfügbaren Tarife und eventuelle Kosten vor der Bestätigung prüfen.
 3. Nach dem Deploy die `onrender.com`-Adresse des Web-Services öffnen.
    Benutzername ist `turnfix`; das generierte Passwort `TURNFIX_DEMO_PASSWORD`
    steht im Render-Dashboard unter **Environment** des Web-Services. Bei Bedarf
    dort ändern und neu deployen. Passwort nur an vertrauenswürdige Tester weitergeben.
+   Für das Jury-Portal lautet der Benutzername `jury`; das separat generierte
+   Passwort `TURNFIX_JURY_PASSWORD` steht in der Umgebung des Jury-Services.
+   Die Jury-Adresse ist über die Hauptseite und den QR-Code erreichbar.
 4. Die Datenbank ist zunächst leer. In **Einstellungen > Datenbank >
    Setup-Assistent** „Aktuell verbundene Datenbank verwenden“ auswählen. Nach
    Prüfung des Datenbanknamens und Bestätigung des Warnhinweises die gewünschten
@@ -47,10 +50,22 @@ Deploy-Logs in Render prüfen.
   kennt, erhält weitreichenden Zugriff, einschließlich Verwaltung und Datenänderung.
 - Der Blueprint unterstützt die von Render vergebene `onrender.com`-Adresse;
   zusätzliche Domains benötigen eine entsprechende Anpassung der Origin-Prüfung.
-- Das separate Jury-Portal und der lokale Datenbank-/Windows-Dienst-Assistent
-  werden durch diesen Blueprint nicht bereitgestellt. Links zum Jury-Portal sind
-  in dieser Testinstanz nicht nutzbar.
-- Im Free-Tarif schläft der Web-Service bei Inaktivität ein. Hochgeladene Dateien,
+- Der Jury-Service leitet nur benötigte API-Aufrufe und Socket.IO an die
+  Hauptanwendung weiter. Ein nur serverseitig gespeicherter, auf diese Aufrufe
+  beschränkter Token verbindet beide Dienste; das Passwort der Hauptanwendung
+  wird nicht an Jury-Nutzer weitergegeben. Der Jury-Zugang erlaubt dennoch das
+  Lesen von Wettkampfdaten und Ändern von Wertungen. Auch er ist nur für
+  vertrauenswürdige Tester und synthetische Daten gedacht.
+- Nach Aktualisierung eines bestehenden Blueprints diesen im Render-Dashboard
+  synchronisieren und beide Deploys prüfen. Bei Problemen die Umgebungsvariablen
+  und Logs beider Services prüfen; `TURNFIX_JURY_TOKEN` muss in beiden Services
+  übereinstimmen und darf nicht veröffentlicht werden.
+- Der lokale Datenbank-/Windows-Dienst-Assistent wird auf Render nicht bereitgestellt.
+- Lokal bleiben der Jury-Server auf Port 3002 und der Vite-Entwicklungsserver auf
+  Port 5174 unverändert. Die Render-spezifische Proxy-Konfiguration gilt nur für
+  den Render-Build.
+- Im Free-Tarif schlafen beide Web-Services bei Inaktivität ein und teilen sich
+  das monatliche Freikontingent. Hochgeladene Dateien,
   lokale Konfiguration und lokale Backups gehen bei Neustart, Redeploy oder
   Einschlafen verloren. PostgreSQL-Daten bleiben davon getrennt erhalten; eine
   kostenlose Render-Datenbank läuft laut Render nach 30 Tagen ab. Siehe

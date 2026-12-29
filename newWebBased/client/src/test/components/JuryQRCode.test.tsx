@@ -70,11 +70,21 @@ const server = setupServer(...handlers);
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'bypass' }));
 afterEach(() => server.resetHandlers());
+afterEach(() => vi.unstubAllEnvs());
 afterAll(() => server.close());
 
 describe('JuryQRCode Component', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('uses the public Render URL instead of local network addresses', async () => {
+    vi.stubEnv('VITE_JURY_PORTAL_URL', 'https://jury.example.com');
+    render(<JuryQRCode />);
+    const link = await screen.findByRole('link', { name: 'Im Browser öffnen' });
+    expect(link).toHaveAttribute('href', 'https://jury.example.com/jury');
+    expect(screen.queryByText(/Port 3002/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/selben Netzwerk/)).not.toBeInTheDocument();
   });
 
   // --- Loading State ---

@@ -108,6 +108,10 @@ jobs:
         npm run test
         cd ../client
         npm run test:run
+        cd ../jury-portal
+        npm test
+        cd ../jury-server
+        npm test
 
     - name: Build applications
       run: |

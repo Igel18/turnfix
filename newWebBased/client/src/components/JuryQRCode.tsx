@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { QRCodeSVG } from 'qrcode.react'
+import { getJuryPortalUrl, hasConfiguredJuryPortalUrl } from '@/utils/juryPortalUrl'
 import {
   QrCodeIcon,
   GlobeAltIcon,
@@ -43,6 +44,16 @@ export function JuryQRCode({ compact = false, className = '' }: JuryQRCodeProps)
   const fetchNetworkInfo = async () => {
     setLoading(true)
     setError(null)
+    if (hasConfiguredJuryPortalUrl()) {
+      setNetworkInfo({
+        ipAddresses: [new URL(getJuryPortalUrl()).hostname],
+        ports: { backend: 0, frontend: 0, juryPortal: 0 },
+        accessUrls: { backend: [], frontend: [], juryPortal: [getJuryPortalUrl()] },
+      })
+      setSelectedIpIndex(0)
+      setLoading(false)
+      return
+    }
     try {
       const response = await fetch('/api/firewall/network-info')
       if (!response.ok) throw new Error(`HTTP ${response.status}`)
@@ -62,6 +73,7 @@ export function JuryQRCode({ compact = false, className = '' }: JuryQRCodeProps)
   }, [])
 
   const getJuryUrl = (ip: string): string => {
+    if (hasConfiguredJuryPortalUrl()) return getJuryPortalUrl()
     const port = networkInfo?.ports?.juryPortal || 3002
     return `http://${ip}:${port}/jury`
   }
@@ -213,12 +225,12 @@ export function JuryQRCode({ compact = false, className = '' }: JuryQRCodeProps)
       </div>
 
       {/* Info hint */}
-      <div className="bg-purple-100/50 border border-purple-200 rounded-lg p-3 mb-4">
+      {!hasConfiguredJuryPortalUrl() && <div className="bg-purple-100/50 border border-purple-200 rounded-lg p-3 mb-4">
         <div className="flex items-start gap-2">
           <WifiIcon className="h-5 w-5 text-purple-600 flex-shrink-0 mt-0.5" />
           <p className="text-sm text-purple-800">{t('juryQR.networkHint')}</p>
         </div>
-      </div>
+      </div>}
 
       {/* QR Codes for each IP */}
       <div className={`grid gap-4 ${networkInfo.ipAddresses.length === 1 ? 'grid-cols-1 max-w-xs mx-auto' : 'grid-cols-1 sm:grid-cols-2'}`}>
@@ -278,11 +290,11 @@ export function JuryQRCode({ compact = false, className = '' }: JuryQRCodeProps)
       </div>
 
       {/* Port info */}
-      <div className="mt-4 text-center">
+      {!hasConfiguredJuryPortalUrl() && <div className="mt-4 text-center">
         <p className="text-xs text-gray-500">
           {t('juryQR.portInfo', { port: networkInfo.ports.juryPortal })}
         </p>
-      </div>
+      </div>}
     </div>
   )
 }

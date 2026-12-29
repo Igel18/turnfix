@@ -28,6 +28,50 @@ services:
         value: turnfix
       - key: TURNFIX_DEMO_PASSWORD
         generateValue: true
+      - key: TURNFIX_JURY_TOKEN
+        generateValue: true
+      - key: JURY_PUBLIC_URL
+        fromService:
+          name: turnfix-jury
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: VITE_JURY_PORTAL_URL
+        fromService:
+          name: turnfix-jury
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+  - type: web
+    runtime: node
+    name: turnfix-jury
+    region: frankfurt
+    plan: free
+    buildCommand: >-
+      cd newWebBased/shared && npm ci --include=dev && npm run build &&
+      cd ../jury-portal && npm ci --include=dev && npm run build &&
+      cd ../jury-server && npm ci --include=dev
+    startCommand: cd newWebBased/jury-server && npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.22.0
+      - key: NODE_ENV
+        value: production
+      - key: VITE_JURY_PROXY
+        value: "true"
+      - key: MAIN_SERVER_URL
+        fromService:
+          name: turnfix-demo
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: TURNFIX_JURY_TOKEN
+        fromService:
+          name: turnfix-demo
+          type: web
+          envVarKey: TURNFIX_JURY_TOKEN
+      - key: TURNFIX_JURY_USER
+        value: jury
+      - key: TURNFIX_JURY_PASSWORD
+        generateValue: true
 databases:
   - name: turnfix-demo-db
     region: frankfurt

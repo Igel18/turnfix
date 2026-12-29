@@ -20,6 +20,7 @@ const JURY_PORTS = [3002, 5174]; // ports that need to be replaced
  * - **Development**: returns `http://localhost:3001`.
  */
 export function getServerOrigin(): string {
+  if (import.meta.env.VITE_JURY_PROXY === 'true') return window.location.origin;
   if (import.meta.env.PROD) {
     let origin = window.location.origin;
     for (const port of JURY_PORTS) {
