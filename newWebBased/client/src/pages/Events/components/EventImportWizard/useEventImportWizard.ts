@@ -1,11 +1,8 @@
 /**
  * useEventImportWizard
  *
- * Business logic hook for the 3-step EventImportWizard.
- * Steps:
- *   fileDetails → file selection + event metadata (name, dates, location, description)
- *   importing   → progress display (auto-triggered, auto-advances on finish)
- *   results     → success/error summary + discipline hints
+ * Business logic for event details, XML and optional staff selection,
+ * import, conflict review and results.
  */
 
 import { useState, useEffect } from 'react'
@@ -14,7 +11,8 @@ import { debugLog } from '../../../../utils/debug'
 import type { WizardStepDef } from '../../../../components/WizardModal'
 import type { Venue, ImportEventData, ImportApiResult, DisciplineHint, GymnetStandardExportData } from '../../Events.types'
 import { EMPTY_IMPORT_DATA } from '../../Events.types'
-import { uploadGymnetStaff } from '../../../../utils/gymnetStaffImport'
+import { StaffTaskMappingError, uploadGymnetStaff, type StaffTaskMapping, type UnresolvedStaffTask } from '../../../../utils/gymnetStaffImport'
+import type { StaffTaskType } from '../../../StaffTaskTypes'
 
 // ── Helpers ────────────────────────────────────────────────────
 
@@ -34,7 +32,7 @@ function normalizeGymnetDateToInputValue(value: string): string {
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-export type EventImportStep = 'eventDetails' | 'fileSelection' | 'importing' | 'review' | 'results'
+export type EventImportStep = 'eventDetails' | 'fileSelection' | 'staffSelection' | 'importing' | 'review' | 'staffReview' | 'results'
 export type ImportState = 'idle' | 'uploading' | 'completed' | 'error'
 
 export interface IdentityChange {
@@ -79,6 +77,12 @@ export function useEventImportWizard({
   const [standardExportWarning, setStandardExportWarning] = useState<string | null>(null)
   const [standardExportError, setStandardExportError] = useState<string | null>(null)
   const [identityChanges, setIdentityChanges] = useState<IdentityChange[]>([])
+  const [unresolvedStaffTasks, setUnresolvedStaffTasks] = useState<UnresolvedStaffTask[]>([])
+  const [staffTaskTypes, setStaffTaskTypes] = useState<StaffTaskType[]>([])
+  const [staffMappingIds, setStaffMappingIds] = useState<Record<number, number>>({})
+  const [acceptedStaffMappings, setAcceptedStaffMappings] = useState<StaffTaskMapping[]>([])
+  const [staffMappingError, setStaffMappingError] = useState<string | null>(null)
+  const [loadingStaffTypes, setLoadingStaffTypes] = useState(false)
 
   // ── Reset when opened ────────────────────────────────────────────────
   useEffect(() => {
@@ -99,6 +103,12 @@ export function useEventImportWizard({
     setStandardExportWarning(null)
     setStandardExportError(null)
     setIdentityChanges([])
+    setUnresolvedStaffTasks([])
+    setStaffTaskTypes([])
+    setStaffMappingIds({})
+    setAcceptedStaffMappings([])
+    setStaffMappingError(null)
+    setLoadingStaffTypes(false)
   }, [isOpen]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Auto-advance from 'importing' to 'results' when import finishes ────────
@@ -112,8 +122,10 @@ export function useEventImportWizard({
   const wizardSteps: WizardStepDef[] = [
     { key: 'eventDetails', label: t('events.importWizard.steps.eventDetails', 'Veranstaltungsdetails') },
     { key: 'fileSelection', label: t('events.importWizard.steps.fileSelection', 'XML auswählen') },
+    { key: 'staffSelection', label: t('events.importWizard.steps.staffSelection') },
     { key: 'importing', label: t('events.importWizard.steps.importing') },
     { key: 'review', label: t('events.import.identityReview.step') },
+    ...(step === 'staffReview' ? [{ key: 'staffReview', label: t('eventStaff.resolveTasks') }] : []),
     { key: 'results', label: t('events.importWizard.steps.results') },
   ]
 
@@ -182,6 +194,59 @@ export function useEventImportWizard({
     }
   }
 
+  const loadStaffTaskTypes = async () => {
+    setLoadingStaffTypes(true)
+    setStaffMappingError(null)
+    try {
+      const response = await fetch('/api/event-staff/task-types')
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      const data = await response.json()
+      if (!Array.isArray(data.types)) throw new Error('Invalid task types response')
+      setStaffTaskTypes(data.types)
+    } catch (error) {
+      console.error('Failed to load staff task types:', error)
+      setStaffMappingError(t('eventStaff.loadError'))
+    } finally {
+      setLoadingStaffTypes(false)
+    }
+  }
+
+  const importStaff = async (result: ImportApiResult, file: File, mappings: StaffTaskMapping[] = []) => {
+    const eventId = result.createdEvent?.id
+    if (!eventId) {
+      result.warnings = [...(result.warnings || []), { type: 'warning', category: 'general', message: t('eventStaff.wizardImportFailed') }]
+    } else {
+      try {
+        const staffResult = await uploadGymnetStaff(eventId, file, mappings)
+        result.warnings = [...(result.warnings || []), {
+          type: 'info', category: 'general',
+          message: t('eventStaff.imported', { count: staffResult.persons }),
+        }, ...(staffResult.warnings || []).map(message => ({ type: 'warning' as const, category: 'general' as const, message }))]
+      } catch (error) {
+        if (error instanceof StaffTaskMappingError) {
+          setUnresolvedStaffTasks(error.tasks)
+          setStaffMappingIds({})
+          setImportResult(result)
+          setStep('staffReview')
+          setImportState('completed')
+          await loadStaffTaskTypes()
+          return
+        }
+        console.error('Failed to import GymNet staff:', error)
+        result.warnings = [...(result.warnings || []), {
+          type: 'warning', category: 'general',
+          message: t('eventStaff.wizardImportFailed'),
+          details: error instanceof Error ? error.message : undefined,
+        }]
+      }
+    }
+    setImportResult({ ...result })
+    setProgressText(t('events.import.progress.completed'))
+    setProgressPercent(100)
+    setImportState('completed')
+    setStep('results')
+  }
+
   // ── Import logic ──────────────────────────────────────────────────────────
   const handleImportFile = async (approvedChanges?: IdentityChange[]) => {
     setImportState('uploading')
@@ -211,26 +276,6 @@ export function useEventImportWizard({
         return
       }
       if (response.ok && result.success) {
-        if (staffFile && result.createdEvent?.id) {
-          try {
-            const staffResult = await uploadGymnetStaff(result.createdEvent.id, staffFile)
-            result.warnings = [...(result.warnings || []), {
-              type: 'info', category: 'general',
-              message: t('eventStaff.imported', { count: staffResult.persons }),
-            }, ...(staffResult.warnings || []).map(message => ({ type: 'warning' as const, category: 'general' as const, message }))]
-          } catch (error) {
-            console.error('Failed to import GymNet staff:', error)
-            result.warnings = [...(result.warnings || []), {
-              type: 'warning', category: 'general',
-              message: t('eventStaff.wizardImportFailed'),
-              details: error instanceof Error ? error.message : undefined,
-            }]
-          }
-        } else if (staffFile) {
-          result.warnings = [...(result.warnings || []), {
-            type: 'warning', category: 'general', message: t('eventStaff.wizardImportFailed'),
-          }]
-        }
         if (standardExportData && result.createdEvent?.id) {
           try {
             const linkResponse = await fetch(`/api/results/gymnet-event-id/${result.createdEvent.id}`, {
@@ -251,6 +296,10 @@ export function useEventImportWizard({
               details: error instanceof Error ? error.message : undefined,
             }]
           }
+        }
+        if (staffFile) {
+          await importStaff(result, staffFile)
+          return
         }
         setProgressText(t('events.import.progress.completed'))
         setProgressPercent(100)
@@ -274,12 +323,32 @@ export function useEventImportWizard({
     if (canGoNextEventDetails) setStep('fileSelection')
   }
   const goNextFromFileSelection = () => {
-    if (canGoNextFileSelection) {
-      setStep('importing')
-      handleImportFile()
-    }
+    if (canGoNextFileSelection && !errorMessage) setStep('staffSelection')
   }
   const goBackFromFileSelection = () => setStep('eventDetails')
+  const goNextFromStaffSelection = () => {
+    setStep('importing')
+    void handleImportFile()
+  }
+
+  const confirmStaffMappings = async () => {
+    if (!importResult || !staffFile || unresolvedStaffTasks.some((_, index) => !staffMappingIds[index])) return
+    const mappings = [...acceptedStaffMappings, ...unresolvedStaffTasks.map((task, index) => ({
+      number: task.number, name: task.name, typeId: staffMappingIds[index],
+    }))]
+    setAcceptedStaffMappings(mappings)
+    setImportState('uploading')
+    await importStaff(importResult, staffFile, mappings)
+  }
+
+  const skipStaffMappings = () => {
+    if (!importResult) return
+    setImportResult({
+      ...importResult,
+      warnings: [...(importResult.warnings || []), { type: 'warning', category: 'general', message: t('eventStaff.wizardImportFailed') }],
+    })
+    setStep('results')
+  }
 
   // Retry logic
   const retry = () => {
@@ -308,6 +377,11 @@ export function useEventImportWizard({
     setStandardExportWarning(null)
     setStandardExportError(null)
     setIdentityChanges([])
+    setUnresolvedStaffTasks([])
+    setStaffTaskTypes([])
+    setStaffMappingIds({})
+    setAcceptedStaffMappings([])
+    setStaffMappingError(null)
     if (importState === 'completed' && importResult?.success) {
       onImportComplete()
     }
@@ -338,6 +412,15 @@ export function useEventImportWizard({
     standardExportWarning,
     standardExportError,
     identityChanges,
+    unresolvedStaffTasks,
+    staffTaskTypes,
+    staffMappingIds,
+    setStaffMappingIds,
+    staffMappingError,
+    loadingStaffTypes,
+    loadStaffTaskTypes,
+    confirmStaffMappings,
+    skipStaffMappings,
     confirmIdentityChanges: () => { setStep('importing'); void handleImportFile(identityChanges) },
     handleStandardExportFile,
     wizardSteps,
@@ -346,6 +429,7 @@ export function useEventImportWizard({
     canGoNextFileSelection,
     goNextFromEventDetails,
     goNextFromFileSelection,
+    goNextFromStaffSelection,
     goBackFromFileSelection,
     retry,
     resetAndClose,

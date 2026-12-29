@@ -210,6 +210,7 @@ export function ScheduleAssignmentTable({
                         </td>
                         {visibleColumns.map(column => {
                           if (column.kind === PAUSE_COLUMN_KIND) {
+                            if (group.sessionInfo !== null) return null;
                             return <td key={colKey(column)} className="px-4 py-4 bg-gray-50 border-x border-gray-100" />;
                           }
                           const cellKey = `${column.id}_${row.round}`;

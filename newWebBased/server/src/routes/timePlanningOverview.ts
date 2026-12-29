@@ -30,10 +30,19 @@ router.get('/', authenticateToken, async (req: AuthRequest, res) => {
         int_bahn: true, // ✅ Include Bahn assignment
         tim_startzeit: true,
         tim_einturnen: true,
-        tfx_wertungen: { select: { int_teilnehmerid: true, var_riege: true } },
+        tfx_wertungen: {
+          select: {
+            int_teilnehmerid: true,
+            int_runde: true,
+            var_riege: true,
+            tfx_gruppen: { select: { tfx_gruppen_x_teilnehmer: { select: { int_teilnehmerid: true } } } },
+            tfx_mannschaften: { select: { tfx_man_x_teilnehmer: { select: { int_teilnehmerid: true, int_runde: true } } } }
+          }
+        },
         tfx_veranstaltungen: {
           select: {
-            dat_von: true
+            dat_von: true,
+            int_runde: true
           }
         },
         _count: {
@@ -67,11 +76,20 @@ router.get('/', authenticateToken, async (req: AuthRequest, res) => {
       const participantIds = new Set<number>();
       const participantIdsBySquad = new Map<string, Set<number>>();
       for (const wertung of comp.tfx_wertungen) {
-        if (wertung.int_teilnehmerid === null) continue;
-        participantIds.add(wertung.int_teilnehmerid);
-        if (wertung.var_riege) {
-          if (!participantIdsBySquad.has(wertung.var_riege)) participantIdsBySquad.set(wertung.var_riege, new Set());
-          participantIdsBySquad.get(wertung.var_riege)!.add(wertung.int_teilnehmerid);
+        const ids = wertung.int_teilnehmerid !== null
+          ? [wertung.int_teilnehmerid]
+          : [
+              ...(wertung.tfx_gruppen?.tfx_gruppen_x_teilnehmer.map(member => member.int_teilnehmerid) ?? []),
+              ...(wertung.tfx_mannschaften?.tfx_man_x_teilnehmer
+                .filter(member => (member.int_runde ?? comp.tfx_veranstaltungen.int_runde ?? 1) === (wertung.int_runde ?? 1))
+                .map(member => member.int_teilnehmerid) ?? [])
+            ];
+        for (const id of ids) {
+          participantIds.add(id);
+          if (wertung.var_riege) {
+            if (!participantIdsBySquad.has(wertung.var_riege)) participantIdsBySquad.set(wertung.var_riege, new Set());
+            participantIdsBySquad.get(wertung.var_riege)!.add(id);
+          }
         }
       }
       return {

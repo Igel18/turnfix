@@ -163,7 +163,7 @@ export default function TimePlanningRotationPage() {
       icon={ClockIcon}
       showEventContext={true}
       showViewToggle={false}
-      showAddButton={true}
+      showAddButton={selectedRotationRound !== null}
       addButtonText={addLaneLabel}
       onAdd={() => rotationRef.current?.addBahn()}
       showWizardButton={true}

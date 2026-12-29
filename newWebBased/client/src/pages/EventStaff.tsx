@@ -9,6 +9,7 @@ import { StaffTaskMappingError, uploadGymnetStaff, type StaffTaskMapping, type U
 import { invalidateCache } from '@/utils/api';
 import { useFilterPanel } from '@/hooks/useFilterPanel';
 import type { StaffTaskType } from './StaffTaskTypes';
+import { StaffTaskMappingFields } from '@/components/StaffTaskMappingFields';
 
 interface Person {
   int_personenid: number;
@@ -312,20 +313,9 @@ export default function EventStaff() {
           number: entry.number, name: entry.name, typeId: mappingIds[index],
         })));
       }}>
-      <p className="mb-4 text-sm">{t('eventStaff.resolveTasksHelp')}</p>
       {error && <p role="alert" className="mb-3 text-red-700">{error}</p>}
-      {unresolved.map((entry, index) => <label className="mb-3 block text-sm" key={JSON.stringify([entry.number, entry.name])}>
-        {entry.number || '—'} · {entry.name}
-        <select value={mappingIds[index] ?? ''} disabled={busy}
-          onChange={event => setMappingIds(previous => ({ ...previous, [index]: Number(event.target.value) }))}
-          className="mt-1 block w-full rounded border p-2">
-          <option value="">{t('eventStaff.selectTaskType')}</option>
-          {types.filter(type => !entry.candidateIds.length || entry.candidateIds.includes(type.int_aufgabentypid))
-            .map(type => <option key={type.int_aufgabentypid} value={type.int_aufgabentypid}>
-              {type.var_wa_nr} · {type.var_bezeichnung}
-            </option>)}
-        </select>
-      </label>)}
+      <StaffTaskMappingFields tasks={unresolved} types={types} mappingIds={mappingIds} disabled={busy}
+        onChange={(index, typeId) => setMappingIds(previous => ({ ...previous, [index]: typeId }))} />
     </UnifiedModal>
     <UnifiedConfirmModal isOpen={pendingDelete !== null} onClose={() => setPendingDelete(null)}
       onConfirm={() => { if (pendingDelete !== null) void mutate(`/api/event-staff/${eventId}/${pendingDelete}`, 'DELETE'); setPendingDelete(null); }}

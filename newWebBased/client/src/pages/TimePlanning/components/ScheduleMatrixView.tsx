@@ -100,8 +100,9 @@ export function ScheduleMatrixView({
     timeSettings,
     selectedEvent,
     sessionGroups,
+    selectedSession,
     t,
-  }), [eventId, localMaxRound, localColumns, matrixData, baseStartTime, timeSettings, selectedEvent, sessionGroups, t]);
+  }), [eventId, localMaxRound, localColumns, matrixData, baseStartTime, timeSettings, selectedEvent, sessionGroups, selectedSession, t]);
 
   // Register print function with parent so the header button can trigger it
   useEffect(() => {

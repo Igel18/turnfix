@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import type { MatrixData, SessionGroup, TimeSettings } from './TimePlanning.types';
-import { buildRoundTimeMap, calculateRoundTime } from './scheduleMatrixUtils';
-import type { AnyColumn, DisciplineColumn } from './matrixColumnHelpers';
+import { buildDisciplineLaneMap, buildRoundTimeMap, calculateRoundTime, filterRoundRowsBySession, getSessionForTime, getSessionVisibleColumns } from './scheduleMatrixUtils';
+import type { AnyColumn } from './matrixColumnHelpers';
 import { pdfSquadCell } from '@/utils/pdfSquadColors';
 
 interface ScheduleMatrixPdfOptions {
@@ -13,6 +13,7 @@ interface ScheduleMatrixPdfOptions {
   timeSettings: TimeSettings;
   selectedEvent?: Record<string, unknown> | null;
   sessionGroups?: SessionGroup[];
+  selectedSession?: string;
   t: TFunction;
 }
 
@@ -25,14 +26,15 @@ export async function printScheduleMatrixPdf({
   timeSettings,
   selectedEvent,
   sessionGroups,
+  selectedSession = '',
   t,
 }: ScheduleMatrixPdfOptions): Promise<void> {
   try {
     const { default: jsPDF } = await import('jspdf');
-    const { setupPDFWithHeaderFooter, getUnifiedTableStyles } = await import('@/utils/pdfUtils');
+    const { setupPDFWithHeaderFooter, getContentArea, getUnifiedTableStyles } = await import('@/utils/pdfUtils');
     const { default: autoTable } = await import('jspdf-autotable');
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-    const contentArea = setupPDFWithHeaderFooter(doc, selectedEvent as any, t('timePlanning.matrix.printTitle'));
+    const contentArea = getContentArea(doc.internal.pageSize.width, doc.internal.pageSize.height);
 
     const startTime = baseStartTime || '09:00';
     const interval = timeSettings.rotationIntervalMinutes;
@@ -44,56 +46,67 @@ export async function printScheduleMatrixPdf({
     );
     const getRoundTime = (round: number) =>
       roundTimeMap.get(round) ?? calculateRoundTime(startTime, round, interval);
-    const disciplineColumns = columns.filter((column): column is DisciplineColumn => column.kind === 'discipline');
-    const head = [[t('timePlanning.matrix.time'), ...disciplineColumns.map(column => column.shortName || column.name)]];
-    const columnCount = disciplineColumns.length + 1;
-    const body: any[] = [];
-    let lastSession: number | null = null;
+    const rows = filterRoundRowsBySession(
+      Array.from({ length: totalRounds }, (_, index) => {
+        const round = index + 1;
+        const roundTime = getRoundTime(round);
+        return { round, roundTime, sessionInfo: getSessionForTime(roundTime, sessionGroups ?? []) };
+      }),
+      selectedSession,
+    );
+    const sections: Array<{ sessionInfo: (typeof rows)[number]['sessionInfo']; rows: typeof rows }> = [];
+    for (const row of rows) {
+      const last = sections[sections.length - 1];
+      if (last && last.sessionInfo?.session === row.sessionInfo?.session) last.rows.push(row);
+      else sections.push({ sessionInfo: row.sessionInfo, rows: [row] });
+    }
 
-    for (let round = 1; round <= totalRounds; round++) {
-      const time = getRoundTime(round);
-      if (sessionGroups && sessionGroups.length >= 2) {
-        let activeSession: { session: number; startTime: string } | null = null;
-        for (const group of sessionGroups) {
-          if (group.startTime && group.startTime <= time) {
-            if (!activeSession || group.startTime > activeSession.startTime) {
-              activeSession = { session: group.session, startTime: group.startTime };
-            }
-          }
-        }
-
-        if (activeSession && activeSession.session !== lastSession) {
-          lastSession = activeSession.session;
-          const label = `${t('timePlanning.round', 'Durchgang')} ${activeSession.session}  –  ${t('timePlanning.startTime', 'Startzeit')}: ${activeSession.startTime}`;
-          body.push([{
-            content: label,
-            colSpan: columnCount,
-            styles: { fillColor: [37, 99, 235], textColor: 255, fontStyle: 'bold', fontSize: 9 },
-          }]);
-        }
-      }
-
-      body.push([
-        time,
-        ...disciplineColumns.map(column => {
+    if (sections.length === 0) doc.text(t('timePlanning.noData'), 14, contentArea.startY + 5);
+    sections.forEach((section, index) => {
+      if (index > 0) doc.addPage();
+      const sessionNumber = selectedSession ? Number(selectedSession) : section.sessionInfo?.session ?? null;
+      const visibleColumns = getSessionVisibleColumns(columns, matrixData?.sessionDisciplineIds, sessionNumber)
+        .filter(column => column.kind !== 'pause' || !section.sessionInfo);
+      const laneMap = buildDisciplineLaneMap(matrixData?.sessionLaneDisciplineIds, sessionNumber);
+      const head = [[t('timePlanning.matrix.time'), ...visibleColumns.map(column => {
+        if (column.kind === 'pause') return column.label;
+        const lanes = laneMap.get(column.id);
+        return [
+          lanes?.length ? `${t('timePlanning.laneLabel')} ${lanes.join('/')}` : '',
+          column.shortName || column.name,
+          column.shortName && column.name !== column.shortName ? column.name : '',
+        ].filter(Boolean).join('\n');
+      })]];
+      const body = section.rows.map(row => [
+        row.roundTime,
+        ...visibleColumns.map(column => {
+          if (column.kind === 'pause') return '';
           const name = matrixData?.assignments.find(assignment =>
-            assignment.disciplineId === column.id && assignment.round === round,
+            assignment.disciplineId === column.id && assignment.round === row.round,
           )?.squadName || '';
           return pdfSquadCell(name, matrixData?.squadStyles?.find(squad => squad.name === name));
         }),
       ]);
-    }
-
-    autoTable(doc, {
-      startY: contentArea.startY,
-      head,
-      body,
-      ...getUnifiedTableStyles(),
-      columnStyles: { 0: { fontStyle: 'bold', cellWidth: 22 } },
-      margin: { left: 14, right: 14 },
+      if (section.sessionInfo) {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(11);
+        doc.text(`${t('timePlanning.round')} ${section.sessionInfo.session}  |  ${t('timePlanning.startTime')}: ${section.sessionInfo.startTime}`, 14, contentArea.startY + 5);
+      }
+      autoTable(doc, {
+        ...getUnifiedTableStyles(),
+        startY: contentArea.startY + (section.sessionInfo ? 9 : 0),
+        head,
+        body,
+        horizontalPageBreak: true,
+        horizontalPageBreakRepeat: 0,
+        columnStyles: { 0: { fontStyle: 'bold', cellWidth: 22 } },
+        margin: { top: contentArea.startY, bottom: 25, left: 14, right: 14 },
+      });
     });
+    setupPDFWithHeaderFooter(doc, selectedEvent as any, t('timePlanning.matrix.printTitle'));
     doc.save(`zeitplan-tabelle-${eventId}.pdf`);
   } catch (error) {
     console.error('[ScheduleMatrixView] PDF print failed', error);
+    window.alert(t('timePlanning.matrix.exportError'));
   }
 }

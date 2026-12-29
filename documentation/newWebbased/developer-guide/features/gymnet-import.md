@@ -4,6 +4,8 @@
 
 Der GymNet-Import ermöglicht es, Meldedaten aus dem DTB GymNet-System als XML-Datei in TurnFix zu importieren. Dabei werden Veranstaltungen, Wettkämpfe, Teilnehmer, Mannschaften und Disziplin-Zuordnungen automatisch übernommen.
 
+Im Importassistenten werden zunächst die XML-Dateien und anschließend optional eine Mitarbeiterdatei (`.xls` oder `.xlsx`) ausgewählt. Beide Dateiauswahlen unterstützen Drag-and-drop. Nach dem Anlegen der Veranstaltung lassen sich mehrdeutige Aufgabentypen direkt im Assistenten zuordnen; der Mitarbeiterimport wird dabei ohne erneutes Anlegen der Veranstaltung fortgesetzt. Bei anderen Konflikten oder wenn die Zuordnung später erfolgen soll, bleibt die Veranstaltung erhalten und der Mitarbeiterimport kann unter Veranstaltungsmitarbeiter wiederholt werden.
+
 ### Quelldateien
 
 | Datei | Beschreibung |

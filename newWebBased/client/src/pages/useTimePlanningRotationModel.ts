@@ -50,9 +50,11 @@ export function buildBahnenForRound(
   round: number | null,
   manualBahnen: number[] = [],
 ): Bahn[] {
-  const currentRoundCompetitions = round === null
-    ? competitions
-    : competitions.filter((comp) => (comp.round || 1) === round);
+  if (round === null) {
+    const rounds = Array.from(new Set(competitions.map(comp => comp.round || 1))).sort((a, b) => a - b);
+    return rounds.flatMap(currentRound => buildBahnenForRound(competitions, squads, currentRound));
+  }
+  const currentRoundCompetitions = competitions.filter((comp) => (comp.round || 1) === round);
   const compIds = new Set(currentRoundCompetitions.map((c) => c.id));
   const currentRoundSquads = squads.filter((s) => squadBelongsToRound(s, compIds));
 
@@ -84,6 +86,7 @@ export function buildBahnenForRound(
   return Array.from(laneNumbers)
     .map((bahnNumber) => ({
       bahnNumber,
+      round,
       competitions: bahnMap.get(bahnNumber) || [],
     }))
     .sort((a, b) => a.bahnNumber - b.bahnNumber);
@@ -98,7 +101,8 @@ export function useTimePlanningRotationModel({
 }: TimePlanningRotationProps) {
   const [bahnen, setBahnen] = useState<Bahn[]>([]);
   const [manualBahnenByRound, setManualBahnenByRound] = useState<Record<number, number[]>>({});
-  const [selectedLane, setSelectedLane] = useState<number | null>(null);
+  const [selectedLane, setSelectedLane] = useState<{ round: number; number: number } | null>(null);
+  const [dropError, setDropError] = useState<string | null>(null);
   const [draggedCompetition, setDraggedCompetition] = useState<{
     competitionWithSquads: CompetitionWithSquads;
     fromBahn: number | null;
@@ -167,15 +171,14 @@ export function useTimePlanningRotationModel({
       setBahnen([]);
       return;
     }
-    const manualBahnen = manualBahnenByRound[activeSelectedRound ?? 0] || [];
-    const nextBahnen = buildBahnenForRound(
-      competitions,
-      squads,
-      activeSelectedRound,
-      manualBahnen,
+    const rounds = activeSelectedRound === null
+      ? competitionsByRound.map(group => group.round)
+      : [activeSelectedRound];
+    const nextBahnen = rounds.flatMap(round =>
+      buildBahnenForRound(competitions, squads, round, manualBahnenByRound[round] || [])
     );
     setBahnen(nextBahnen);
-  }, [currentRoundCompetitions, currentRoundSquads, manualBahnenByRound, activeSelectedRound, competitions, squads]);
+  }, [currentRoundCompetitions, currentRoundSquads, manualBahnenByRound, activeSelectedRound, competitions, squads, competitionsByRound]);
 
   useEffect(() => {
     if (bahnen.length === 0) {
@@ -183,12 +186,13 @@ export function useTimePlanningRotationModel({
       return;
     }
 
-    if (selectedLane === null || !bahnen.some((b) => b.bahnNumber === selectedLane)) {
-      setSelectedLane(bahnen[0].bahnNumber);
+    if (selectedLane === null || !bahnen.some(b => b.bahnNumber === selectedLane.number && b.round === selectedLane.round)) {
+      setSelectedLane({ round: bahnen[0].round, number: bahnen[0].bahnNumber });
     }
   }, [bahnen, selectedLane]);
 
   const handleAddBahn = () => {
+    if (activeSelectedRound === null) return;
     const currentMaxBahn = bahnen.length > 0 ? Math.max(...bahnen.map((b) => b.bahnNumber)) : 1;
     const nextBahn = currentMaxBahn + 1;
 
@@ -203,15 +207,22 @@ export function useTimePlanningRotationModel({
         [roundKey]: [...roundLanes, nextBahn],
       };
     });
-    setSelectedLane(nextBahn);
+    setSelectedLane({ round: activeSelectedRound, number: nextBahn });
   };
 
   const handleDragStart = (competitionWithSquads: CompetitionWithSquads, fromBahn: number | null) => {
+    setDropError(null);
     setDraggedCompetition({ competitionWithSquads, fromBahn });
   };
 
-  const handleDrop = async (toBahn: number | null) => {
+  const handleDrop = async (toBahn: number | null, toRound?: number) => {
     if (!draggedCompetition) {
+      return;
+    }
+
+    if (toBahn !== null && toRound !== (draggedCompetition.competitionWithSquads.competition.round || 1)) {
+      setDropError("timePlanning.crossSessionLaneError");
+      setDraggedCompetition(null);
       return;
     }
 
@@ -247,7 +258,7 @@ export function useTimePlanningRotationModel({
   };
 
   const selectedLaneData = selectedLane
-    ? bahnen.find((b) => b.bahnNumber === selectedLane) || null
+    ? bahnen.find(b => b.bahnNumber === selectedLane.number && b.round === selectedLane.round) || null
     : null;
 
   return {
@@ -256,6 +267,7 @@ export function useTimePlanningRotationModel({
     competitionsByRound,
     currentRoundSquads,
     currentRoundUnassignedCompetitions,
+    dropError,
     handleAddBahn,
     handleDragStart,
     handleDrop,

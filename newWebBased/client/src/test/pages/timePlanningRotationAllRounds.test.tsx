@@ -1,8 +1,10 @@
+import { createRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import TimePlanningRotation from '@/pages/TimePlanningRotation';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import TimePlanningRotation, { type TimePlanningRotationRef } from '@/pages/TimePlanningRotation';
 import { buildBahnenForRound } from '@/pages/useTimePlanningRotationModel';
 import { getRotationRoundFromSessionFilter } from '@/pages/TimePlanning/rotationUtils';
+import { apiPut } from '@/utils/api';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -74,12 +76,12 @@ describe('getRotationRoundFromSessionFilter', () => {
 });
 
 describe('buildBahnenForRound without a round', () => {
-  it('merges the lanes of all rounds and keeps every competition and squad', () => {
+  it('keeps lanes separate for each round and retains competitions and squads', () => {
     const bahnen = buildBahnenForRound(competitions, squads, null);
 
-    expect(bahnen.map(b => b.bahnNumber)).toEqual([1, 2]);
-    expect(bahnen[0].competitions.map(c => c.competition.id)).toEqual([101, 102]);
-    expect(bahnen[0].competitions[1].squads.map(s => s.name)).toEqual(['Riege 2']);
+    expect(bahnen.map(b => [b.round, b.bahnNumber])).toEqual([[1, 1], [1, 2], [2, 1]]);
+    expect(bahnen[0].competitions.map(c => c.competition.id)).toEqual([101]);
+    expect(bahnen[2].competitions[0].squads.map(s => s.name)).toEqual(['Riege 2']);
     expect(bahnen[1].competitions.map(c => c.competition.id)).toEqual([104]);
   });
 
@@ -91,24 +93,69 @@ describe('buildBahnenForRound without a round', () => {
 });
 
 describe('TimePlanningRotation with all rounds', () => {
+  it('retains a manually added lane when switching to all sessions', () => {
+    const ref = createRef<TimePlanningRotationRef>();
+    const props = { eventId: '1', competitions, squads, devices };
+    const { rerender } = render(<TimePlanningRotation {...props} ref={ref} selectedRound={2} />);
+    act(() => ref.current?.addBahn());
+    expect(screen.getByRole('button', { name: /lane\s+2/i })).toBeInTheDocument();
+    rerender(<TimePlanningRotation {...props} ref={ref} selectedRound={null} />);
+    expect(screen.getAllByRole('button', { name: /lane\s+2/i })).toHaveLength(2);
+  });
+
+  it('keeps lanes with the same number separate by session', async () => {
+    renderRotation(null);
+    const laneCards = screen.getAllByRole('button', { name: /lane\s+1/i });
+    expect(laneCards).toHaveLength(2);
+    const first = laneCards.find(card => within(card).queryByText('Session 1'))!;
+    const second = laneCards.find(card => within(card).queryByText('Session 2'))!;
+    expect(first).toBeDefined();
+    expect(second).toBeDefined();
+    fireEvent.click(first);
+    expect(screen.getByText('WK Eins')).toBeInTheDocument();
+    expect(screen.queryByText('WK Zwei')).not.toBeInTheDocument();
+    fireEvent.click(second);
+    await waitFor(() => expect(screen.getByText('WK Zwei')).toBeInTheDocument());
+    expect(screen.queryByText('WK Eins')).not.toBeInTheDocument();
+  });
+
+  it('does not silently move a competition to a lane in another session', async () => {
+    vi.mocked(apiPut).mockClear();
+    renderRotation(null);
+    const laneCards = screen.getAllByRole('button', { name: /lane\s+1/i });
+    const first = laneCards.find(card => within(card).queryByText('Session 1'))!;
+    fireEvent.dragStart(screen.getByText('WK Offen').closest('[draggable]')!);
+    fireEvent.drop(first);
+    expect(apiPut).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('timePlanning.crossSessionLaneError');
+  });
+
+  it('saves a move to a lane in the same session', async () => {
+    vi.mocked(apiPut).mockClear();
+    renderRotation(null);
+    const laneCards = screen.getAllByRole('button', { name: /lane\s+1/i });
+    const second = laneCards.find(card => within(card).queryByText('Session 2'))!;
+    fireEvent.dragStart(screen.getByText('WK Offen').closest('[draggable]')!);
+    fireEvent.drop(second);
+    await waitFor(() => expect(apiPut).toHaveBeenCalledWith('/time-planning/competition/103/bahn', { bahn: 1 }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('lists the lanes and the unassigned competitions of every round', () => {
     renderRotation(null);
 
-    expect(screen.getByRole('button', { name: /lane\s+1/i })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /lane\s+1/i })).toHaveLength(2);
     expect(screen.getByRole('button', { name: /lane\s+2/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Unassigned competitions (1)' })).toBeInTheDocument();
     expect(screen.getByText('WK Offen')).toBeInTheDocument();
   });
 
-  it('shows the competitions of different rounds on the same lane with their round', () => {
+  it('shows separate counts for same-numbered lanes', () => {
     renderRotation(null);
 
-    expect(screen.getByText('WK Eins')).toBeInTheDocument();
-    expect(screen.getByText('WK Zwei')).toBeInTheDocument();
-    const lane1 = screen.getByRole('button', { name: /lane\s+1/i });
-    expect(within(lane1).getByText('2')).toBeInTheDocument();
-    expect(screen.getAllByText('Session 1').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Session 2').length).toBeGreaterThan(0);
+    const laneCards = screen.getAllByRole('button', { name: /lane\s+1/i });
+    expect(within(laneCards[0]).getByText('10')).toBeInTheDocument();
+    expect(within(laneCards[1]).getByText('12')).toBeInTheDocument();
   });
 
   it('does not reset the selection to a single round', async () => {
@@ -135,7 +182,9 @@ describe('TimePlanningRotation rounds on lanes and in the header', () => {
   it('shows the rounds of the competitions on each lane card', () => {
     renderRotation(null);
 
-    expect(within(screen.getByRole('button', { name: /lane\s+1/i })).getByText('Session 1, 2')).toBeInTheDocument();
+    const laneCards = screen.getAllByRole('button', { name: /lane\s+1/i });
+    expect(within(laneCards[0]).getByText('Session 1')).toBeInTheDocument();
+    expect(within(laneCards[1]).getByText('Session 2')).toBeInTheDocument();
     expect(within(screen.getByRole('button', { name: /lane\s+2/i })).getByText('Session 1')).toBeInTheDocument();
   });
 

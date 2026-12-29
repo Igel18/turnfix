@@ -12,16 +12,18 @@ const mocks = vi.hoisted(() => {
     setFillColor: vi.fn(), setTextColor: vi.fn(), setDrawColor: vi.fn(),
     setFontSize: vi.fn(), setFont: vi.fn(), setLineWidth: vi.fn(),
     rect: vi.fn(), text: vi.fn(), addPage: vi.fn(), save: vi.fn(),
+    internal: { pageSize: { width: 297, height: 210 } },
     getTextWidth: vi.fn(() => 5), splitTextToSize: vi.fn((text: string) => [text]),
     lastAutoTable: { finalY: 80 },
   };
-  return { doc, autoTable: vi.fn(), header: vi.fn() };
+  return { doc, autoTable: vi.fn(), header: vi.fn(), setup: vi.fn() };
 });
 
 vi.mock('jspdf', () => ({ default: vi.fn().mockImplementation(() => mocks.doc) }));
 vi.mock('jspdf-autotable', () => ({ default: mocks.autoTable }));
 vi.mock('@/utils/pdfUtils', () => ({
-  setupPDFWithHeaderFooter: () => ({ startY: 40 }),
+  setupPDFWithHeaderFooter: mocks.setup,
+  getContentArea: () => ({ startY: 40 }),
   getUnifiedTableStyles: () => ({}),
   addPDFHeaderFooter: mocks.header,
 }));
@@ -54,6 +56,46 @@ describe('squad colors in PDF exports', () => {
     expect(options.body[0][1]).toEqual(redCell);
     expect(options.body[1][1]).toBe('Ohne');
     expect(mocks.doc.save).toHaveBeenCalledWith('zeitplan-tabelle-1.pdf');
+  });
+
+  it('exports each session with only its own disciplines and honors the session filter', async () => {
+      const matrixData: MatrixData = {
+        disciplines: [], availableDisciplines: [], squads: ['Rot', 'Blau'], maxRound: 4,
+        squadStyles: [red, blue], sessionDisciplineIds: { '1': [1], '2': [2] },
+        sessionLaneDisciplineIds: { '1': { '1': [1] }, '2': { '2': [2] } },
+        assignments: [
+          { disciplineId: 1, round: 1, squadName: 'Rot', isFirstDevice: true },
+          { disciplineId: 2, round: 3, squadName: 'Blau', isFirstDevice: true },
+        ],
+      };
+      const groups = [
+        { session: 1, competitions: [], startTime: '09:00', startDate: null, squads: [{ name: 'Rot', participantCount: 1, competitions: [] }] },
+        { session: 2, competitions: [], startTime: '10:00', startDate: null, squads: [{ name: 'Blau', participantCount: 1, competitions: [] }] },
+      ];
+      const options = {
+        eventId: '1', totalRounds: 4, matrixData, baseStartTime: '09:00',
+        columns: [
+          { kind: 'discipline' as const, id: 1, name: 'Boden', shortName: 'BO' },
+          { kind: 'discipline' as const, id: 2, name: 'Reck', shortName: 'RE' },
+        ],
+        sessionGroups: groups,
+        timeSettings: { exerciseDurationMinutes: 30, rotationIntervalMinutes: 20, breakBetweenDevicesMinutes: 0, warmupDurationMinutes: 0 },
+        t,
+      };
+      await printScheduleMatrixPdf(options);
+      expect(mocks.autoTable).toHaveBeenCalledTimes(2);
+      expect(mocks.autoTable.mock.calls[0][1].head).toEqual([['timePlanning.matrix.time', 'timePlanning.laneLabel 1\nBO\nBoden']]);
+      expect(mocks.autoTable.mock.calls[0][1].body).toEqual([['09:00', redCell], ['09:30', '']]);
+      expect(mocks.autoTable.mock.calls[1][1].head).toEqual([['timePlanning.matrix.time', 'timePlanning.laneLabel 2\nRE\nReck']]);
+      expect(mocks.autoTable.mock.calls[1][1].body).toEqual([['10:00', blueCell], ['10:30', '']]);
+      expect(mocks.autoTable.mock.calls[1][1].horizontalPageBreak).toBe(true);
+      expect(mocks.setup).toHaveBeenCalledTimes(1);
+      expect(mocks.setup.mock.invocationCallOrder[0]).toBeGreaterThan(mocks.autoTable.mock.invocationCallOrder[1]);
+      vi.clearAllMocks();
+      await printScheduleMatrixPdf({ ...options, selectedSession: '2' });
+      expect(mocks.autoTable).toHaveBeenCalledTimes(1);
+      expect(mocks.autoTable.mock.calls[0][1].head).toEqual([['timePlanning.matrix.time', 'timePlanning.laneLabel 2\nRE\nReck']]);
+      expect(mocks.autoTable.mock.calls[0][1].body).toEqual([['10:00', blueCell], ['10:30', '']]);
   });
 
   it('preserves every squad and competition count in the time plan', async () => {

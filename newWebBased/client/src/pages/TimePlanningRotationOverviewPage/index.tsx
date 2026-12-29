@@ -133,22 +133,21 @@ export default function TimePlanningRotationOverviewPage() {
     }
   })
 
-  const mappedDevices = (() => {
-    if (timePlanningFilters.filteredSessionGroups.length > 0 && timePlanningFilters.filteredSessionGroups[0].competitions.length > 0) {
-      const comp = timePlanningFilters.filteredSessionGroups[0].competitions[0]
+  const devicesByCompetition = Object.fromEntries(
+    timePlanningFilters.filteredCompetitions.map(comp => {
       const filtered = squadDisciplines.filter(sd => sd.tfx_disziplinen && sd.tfx_wettkaempfeid === comp.id)
-      if (filtered.length > 0) return filtered.map(sd => ({ name: sd.tfx_disziplinen.var_name }))
+      if (filtered.length > 0) return [comp.id, filtered.map(sd => ({ name: sd.tfx_disziplinen.var_name }))]
       if (disciplineCache.current[comp.id]?.length > 0) {
-        return disciplineCache.current[comp.id].map((d: any, idx: number) => ({
+        return [comp.id, disciplineCache.current[comp.id].map((d: any, idx: number) => ({
           name: d.var_name || d.var_disziplinname || d.name || `Device ${idx + 1}`,
-        }))
+        }))]
       }
       if (comp.disciplineCount && comp.disciplineCount > 0) {
-        return Array.from({ length: comp.disciplineCount }, (_, i) => ({ name: `Device ${i + 1}` }))
+        return [comp.id, Array.from({ length: comp.disciplineCount }, (_, i) => ({ name: `Device ${i + 1}` }))]
       }
-    }
-    return []
-  })()
+      return [comp.id, []]
+    }),
+  )
 
   return (
     <EventManagementTemplate
@@ -228,7 +227,8 @@ export default function TimePlanningRotationOverviewPage() {
           <TimePlanningRotationOverview
             selectedRound={selectedRotationRound}
             squads={mappedSquads}
-            devices={mappedDevices}
+            devices={[]}
+            devicesByCompetition={devicesByCompetition}
             competitions={timePlanningFilters.filteredCompetitions}
           />
         </div>

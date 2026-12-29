@@ -32,6 +32,7 @@ export interface CompetitionWithSquads {
 
 export interface Bahn {
   bahnNumber: number;
+  round: number;
   competitions: CompetitionWithSquads[];
 }
 
