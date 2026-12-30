@@ -9,6 +9,7 @@ import React from 'react';
 import { MISSING_ICON_EMOJI, getMissingIconUrl } from '../../../utils/iconUtils';
 import type { Device, Squad } from '../JuryPortal.types';
 import { SquadName } from './SquadName';
+import { activateCardWithKeyboard } from '../../../utils/cardKeyboard';
 
 interface DeviceSelectionProps {
   devices: Device[];
@@ -35,7 +36,7 @@ const DeviceSelection: React.FC<DeviceSelectionProps> = ({
           <div className="mb-8">
             <button
               onClick={onBack}
-              className="text-blue-600 hover:text-blue-800 mb-4"
+              className="min-h-[44px] min-w-[44px] text-blue-600 hover:text-blue-800 mb-4"
             >
               ← Zurück
             </button>
@@ -60,11 +61,14 @@ const DeviceSelection: React.FC<DeviceSelectionProps> = ({
                 return (
                 <div
                   key={device.id}
+                  role="button"
+                  tabIndex={0}
                   {...(isNext ? { 'data-next': 'true' } : {})}
                   className={`border-2 rounded-lg p-8 cursor-pointer transition-colors text-center ${
                     isNext ? 'border-orange-400 bg-orange-50 hover:border-orange-500' : 'border-gray-200 hover:border-blue-500'
                   }`}
                   onClick={() => onDeviceSelect(device)}
+                  onKeyDown={activateCardWithKeyboard}
                 >
                   {isNext && (
                     <span className="inline-block mb-2 text-xs font-semibold text-orange-700 bg-orange-100 border border-orange-300 px-2 py-0.5 rounded-full">

@@ -110,6 +110,7 @@ export const BuiltInFormulaInput: React.FC<BuiltInFormulaInputProps> = ({
   dataDiscipline,
   inputRef
 }) => {
+  const inputId = React.useId();
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -143,7 +144,7 @@ export const BuiltInFormulaInput: React.FC<BuiltInFormulaInputProps> = ({
 
         {/* X-Input */}
         <div className={validation.isValid ? '' : 'mb-8'}>
-          <label className="block text-sm font-medium text-gray-700 mb-2 text-center">
+          <label htmlFor={inputId} className="block text-sm font-medium text-gray-700 mb-2 text-center">
             {variable}-Wertung
             {unit && (
               <span className="ml-1 text-purple-600">({unit})</span>
@@ -156,6 +157,7 @@ export const BuiltInFormulaInput: React.FC<BuiltInFormulaInputProps> = ({
           </label>
           <div className="relative">
             <input
+              id={inputId}
               ref={inputRef}
               type="text"
               inputMode="decimal"

@@ -9,6 +9,7 @@
 import React from 'react';
 import { Layers, Clock, CheckCircle2, AlertCircle } from 'lucide-react';
 import type { ActiveSquadInfo, Durchgang, Squad } from '../JuryPortal.types';
+import { activateCardWithKeyboard } from '../../../utils/cardKeyboard';
 import {
   formatDurchgangStartTime,
   getDurchgangStatus,
@@ -47,7 +48,7 @@ const DurchgangSelection: React.FC<DurchgangSelectionProps> = ({
 
           {/* Header */}
           <div className="mb-8">
-            <button onClick={onBack} className="text-blue-600 hover:text-blue-800 mb-4">
+            <button onClick={onBack} className="min-h-[44px] min-w-[44px] text-blue-600 hover:text-blue-800 mb-4">
               ← Zurück
             </button>
             <div className="flex items-center justify-between flex-wrap gap-2">
@@ -119,9 +120,12 @@ const DurchgangSelection: React.FC<DurchgangSelectionProps> = ({
                 return (
                   <div
                     key={durchgang.durchgang}
+                    role="button"
+                    tabIndex={0}
                     data-testid={`durchgang-card-${durchgang.durchgang}`}
                     className={cardClasses}
                     onClick={() => onDurchgangSelect(durchgang)}
+                    onKeyDown={activateCardWithKeyboard}
                   >
                     <div className="flex items-center justify-between mb-2">
                       <h3 className="text-xl font-semibold">Durchgang {durchgang.durchgang}</h3>

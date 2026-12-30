@@ -87,6 +87,16 @@ describe('BahnSelection', () => {
     expect(props.onBahnSelect).toHaveBeenCalledWith(props.options[1]);
   });
 
+  it('selects a Bahn using the keyboard', () => {
+    const props = baseProps();
+    render(<BahnSelection {...props} />);
+    const card = screen.getByTestId('bahn-card-2');
+    card.focus();
+    expect(card).toHaveFocus();
+    fireEvent.keyDown(card, { key: ' ' });
+    expect(props.onBahnSelect).toHaveBeenCalledWith(props.options[1]);
+  });
+
   it('calls onBack from the back button', () => {
     const props = baseProps();
     render(<BahnSelection {...props} />);

@@ -10,6 +10,7 @@ import { Columns } from 'lucide-react';
 import type { BahnOption, Squad } from '../JuryPortal.types';
 import { filterParticipantsForBahn } from '../../../utils/bahnHelpers';
 import { SquadName } from './SquadName';
+import { activateCardWithKeyboard } from '../../../utils/cardKeyboard';
 
 interface BahnSelectionProps {
   options: BahnOption[];
@@ -37,7 +38,7 @@ const BahnSelection: React.FC<BahnSelectionProps> = ({
 
           {/* Header */}
           <div className="mb-8">
-            <button onClick={onBack} className="text-blue-600 hover:text-blue-800 mb-4">
+            <button onClick={onBack} className="min-h-[44px] min-w-[44px] text-blue-600 hover:text-blue-800 mb-4">
               ← Zurück
             </button>
             <h1 className="text-2xl font-bold text-gray-900">Bahn auswählen</h1>
@@ -64,9 +65,12 @@ const BahnSelection: React.FC<BahnSelectionProps> = ({
                 return (
                   <div
                     key={`${option.durchgang}-${option.bahn}`}
+                    role="button"
+                    tabIndex={0}
                     data-testid={`bahn-card-${option.bahn}`}
                     className="border-2 border-gray-200 hover:border-blue-500 rounded-lg p-6 cursor-pointer transition-all"
                     onClick={() => onBahnSelect(option)}
+                    onKeyDown={activateCardWithKeyboard}
                   >
                     <div className="flex items-center justify-between mb-2">
                       <h3 className="text-xl font-semibold">Bahn {option.bahn}</h3>

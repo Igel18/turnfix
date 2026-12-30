@@ -15,7 +15,7 @@ async function walkToScoring(page: Page, guided = false) {
   await expect(page.getByRole('heading', { name: 'Teilnehmer (2)' })).toBeVisible();
 }
 
-async function openScoring(page: Page, mode: Mode, guided = false) {
+async function openScoring(page: Page, mode: Mode, guided = false, navigate = true) {
   const savedScores: Record<string, unknown>[] = [];
   const savedFields: Record<string, unknown>[] = [];
   const formula = mode === 'linked' ? 'A + B' : mode === 'builtIn' ? '1*x' : '';
@@ -83,9 +83,72 @@ async function openScoring(page: Page, mode: Mode, guided = false) {
   });
   await page.addInitScript(() => localStorage.setItem('juryPortal_filterToday', 'false'));
   await page.goto('/jury/');
-  await walkToScoring(page, guided);
+  if (navigate) await walkToScoring(page, guided);
   return { savedScores, savedFields };
 }
+
+test('selection and participant navigation work with the keyboard and have visible focus', async ({ page }) => {
+  await openScoring(page, 'simple', false, false);
+  const event = page.getByLabel('Event auswählen:');
+  await event.selectOption('1');
+  await event.focus();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: /Weiter zur Riegeneinteilung/ })).toBeFocused();
+  await page.keyboard.press('Enter');
+
+  await page.getByRole('button', { name: '← Zurück' }).focus();
+  await page.keyboard.press('Tab');
+  const squad = page.getByRole('button', { name: /Riege A/ });
+  await expect(squad).toBeFocused();
+  expect(await squad.evaluate(element => getComputedStyle(element).outlineStyle)).not.toBe('none');
+  await page.keyboard.press('Enter');
+
+  await expect(page.getByRole('button', { name: /Boden/ })).toBeVisible();
+  await page.getByRole('button', { name: '← Zurück' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: /Boden/ })).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(page.getByLabel('Wertung eingeben', { exact: false })).toBeVisible();
+  await expect(page.getByLabel('Status', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Wertung eingeben', { exact: false })).toBeFocused();
+
+  const participant = page.getByRole('button', { name: /Berta Bunt/ });
+  await participant.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Berta Bunt' })).toBeVisible();
+});
+
+for (const mode of ['simple', 'builtIn', 'linked'] as const) {
+  test(`${mode}: score fields have accessible labels`, async ({ page }) => {
+    await openScoring(page, mode);
+    if (mode === 'linked') {
+      await expect(page.getByLabel('A: D-Note')).toBeVisible();
+      await expect(page.getByLabel('B: E-Note')).toBeVisible();
+    } else {
+      await expect(page.getByLabel(mode === 'simple' ? /Wertung eingeben/ : /x-Wertung/)).toBeVisible();
+    }
+  });
+}
+
+test('important touch controls are at least 44 pixels high on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { savedScores } = await openScoring(page, 'simple', false, false);
+  const checkboxLabel = page.getByLabel(/Nur heutige Events anzeigen/).locator('..').locator('..');
+  expect((await checkboxLabel.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await walkToScoring(page);
+  for (const name of ['← Zurück', 'Gerät abschließen', '✓ Bewertung speichern', '← Vorheriger', 'Nächster →']) {
+    const button = page.getByRole('button', { name, exact: true });
+    await button.scrollIntoViewIfNeeded();
+    const box = await button.boundingBox();
+    expect(box, name).not.toBeNull();
+    expect(box!.height, name).toBeGreaterThanOrEqual(44);
+    expect(box!.width, name).toBeGreaterThanOrEqual(44);
+  }
+  await page.getByLabel(/Wertung eingeben/).fill('8,5');
+  await page.getByRole('button', { name: /Bewertung speichern/ }).click();
+  await expect.poll(() => savedScores.length).toBe(1);
+  expect(savedScores[0]).toMatchObject({ participantId: 1, score: 8.5 });
+});
 
 for (const mode of ['simple', 'builtIn'] as const) {
   test(`${mode}: saves decimal scores for the selected participant`, async ({ page }) => {

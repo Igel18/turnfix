@@ -93,6 +93,7 @@ export const LinkedFormulaInput: React.FC<LinkedFormulaInputProps> = ({
   onScoreChange,
   className = '',
 }) => {
+  const inputId = React.useId();
   const symbols = extractFormulaSymbols(formula);
 
   const formatEditableValue = (value: number): string => {
@@ -222,10 +223,11 @@ export const LinkedFormulaInput: React.FC<LinkedFormulaInputProps> = ({
         const fieldName = field?.name ?? symbol;
         return (
           <div key={symbol}>
-            <label className={`block text-xs font-medium mb-1 ${isMissingField ? 'text-gray-400' : 'text-gray-700'}`}>
+            <label htmlFor={`${inputId}-${index}`} className={`block text-xs font-medium mb-1 ${isMissingField ? 'text-gray-400' : 'text-gray-700'}`}>
               {symbol}: {fieldName}{isMissingField ? ' (nicht konfiguriert)' : ''}
             </label>
             <input
+              id={`${inputId}-${index}`}
               type="text"
               inputMode="decimal"
               value={fieldInputs[symbol] ?? ''}

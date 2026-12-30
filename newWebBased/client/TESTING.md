@@ -82,7 +82,8 @@ the shared package and starts a dedicated Jury Vite server on port 41749;
 set `TURNFIX_JURY_E2E_PORT` to use another free port. API responses are mocked
 in the browser and the server's API proxy is disabled, so these tests do not
 access a database. They verify browser scoring workflows at desktop and tablet
-sizes, not integration with the real backend or database.
+sizes, including keyboard navigation, accessible labels and mobile touch
+targets, not integration with the real backend or database.
 
 For the TurnFix scoring views, run `npm run e2e:turnfix:isolated`. This also
 uses mocked API responses and a dedicated server without an API proxy, on

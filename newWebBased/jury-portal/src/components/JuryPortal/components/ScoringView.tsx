@@ -27,6 +27,7 @@ import {
 } from '@turnfix/shared';
 import type { Participant, Device, Squad, DisciplineField, JuryStatus, RotationDevice } from '../JuryPortal.types';
 import ScoringContextBar from './ScoringContextBar';
+import { activateCardWithKeyboard } from '../../../utils/cardKeyboard';
 
 const hasStoredScore = (value: number | null | undefined): value is number =>
   value !== null && value !== undefined;
@@ -174,12 +175,12 @@ const ScoringHeader: React.FC<ScoringHeaderProps> = ({
   currentDevice,
   currentDisciplineId,
 }) => (
-  <div className="bg-blue-600 text-white px-3 py-3 sm:px-6 sm:py-4 flex-shrink-0">
+  <div className="scoring-header bg-blue-600 text-white px-3 py-3 sm:px-6 sm:py-4 flex-shrink-0">
     <div className="max-w-7xl mx-auto">
       <div className="flex items-center justify-between gap-3">
         <button
           onClick={onBack}
-          className="shrink-0 text-blue-100 hover:text-white text-sm sm:text-base"
+          className="min-h-[44px] min-w-[44px] shrink-0 text-blue-100 hover:text-white text-sm sm:text-base"
         >
           ← Zurück
         </button>
@@ -194,7 +195,7 @@ const ScoringHeader: React.FC<ScoringHeaderProps> = ({
       <div className="mt-3 flex justify-end">
         <button
           onClick={onDeviceComplete}
-          className="bg-green-600 hover:bg-green-700 px-3 py-1.5 sm:px-4 sm:py-2 rounded text-white font-medium text-xs sm:text-base"
+          className="min-h-[44px] bg-green-600 hover:bg-green-700 px-3 py-1.5 sm:px-4 sm:py-2 rounded text-white font-medium text-xs sm:text-base"
         >
           Gerät abschließen
         </button>
@@ -355,7 +356,7 @@ const ParticipantSidebar: React.FC<ParticipantSidebarProps> = ({
   onParticipantSelect,
   onSquadStatusChange,
 }) => (
-  <div className="w-full sm:w-2/5 lg:w-1/3 bg-white border-b sm:border-b-0 sm:border-r border-gray-300 flex flex-col">
+  <div className="w-full max-h-48 sm:max-h-none sm:w-2/5 lg:w-1/3 bg-white border-b sm:border-b-0 sm:border-r border-gray-300 flex flex-col">
     <div className="p-2 sm:p-4 border-b border-gray-200 bg-gray-50 flex-shrink-0">
       <h2 className="text-base sm:text-lg font-semibold text-gray-900">Teilnehmer ({participants.length})</h2>
       {/* Progress Bar */}
@@ -383,8 +384,9 @@ const ParticipantSidebar: React.FC<ParticipantSidebarProps> = ({
 
       {/* Status Selector */}
       <div className="px-2 sm:px-4 py-2 sm:py-3 border-b border-gray-200">
-        <label className="block text-xs font-medium text-gray-700 mb-1">Status</label>
+        <label htmlFor="jury-status" className="block text-xs font-medium text-gray-700 mb-1">Status</label>
         <select
+          id="jury-status"
           value={squadStatusId ?? ''}
           onChange={(e) => {
             const statusId = parseInt(e.target.value, 10);
@@ -392,7 +394,7 @@ const ParticipantSidebar: React.FC<ParticipantSidebarProps> = ({
               onSquadStatusChange(statusId);
             }
           }}
-          className="w-full px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+          className="w-full min-h-[44px] px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
         >
           <option value="">Status wählen</option>
           {statuses.map((status) => (
@@ -416,6 +418,9 @@ const ParticipantSidebar: React.FC<ParticipantSidebarProps> = ({
           {participants.map((participant, index) => (
             <div
               key={participant.id}
+              role="button"
+              tabIndex={0}
+              aria-current={index === currentParticipantIndex ? 'true' : undefined}
               className={`p-3 sm:p-4 cursor-pointer transition-all active:scale-98 ${
                 index === currentParticipantIndex
                   ? 'bg-blue-50 border-l-4 border-blue-600 shadow-sm'
@@ -424,6 +429,7 @@ const ParticipantSidebar: React.FC<ParticipantSidebarProps> = ({
                     : 'hover:bg-gray-50 active:bg-gray-100'
               }`}
               onClick={() => onParticipantSelect(index)}
+              onKeyDown={activateCardWithKeyboard}
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex-1 min-w-0">
@@ -600,9 +606,9 @@ const ScoreInputPanel: React.FC<ScoreInputPanelProps> = ({
     : getScoreValidation(score);
 
   return (
-    <div className="flex-1 flex items-center justify-center bg-gradient-to-br from-gray-50 to-blue-50 p-2 sm:p-4">
+    <div className="flex-1 min-h-0 overflow-y-auto flex flex-col bg-gradient-to-br from-gray-50 to-blue-50 p-2 sm:p-4">
       {currentParticipant ? (
-        <div className="w-full max-w-xl h-full flex items-center justify-center">
+        <div className="w-full max-w-xl mx-auto my-auto">
           <div className="bg-white rounded-lg sm:rounded-xl shadow-lg p-3 sm:p-5">
             {/* Participant Info */}
             <div className="text-center mb-2 sm:mb-3">
@@ -677,7 +683,7 @@ const ScoreInputPanel: React.FC<ScoreInputPanelProps> = ({
                 />
               ) : (
                 <div className={validation.isValid ? '' : 'mb-6'}>
-                  <label className="block text-xs font-medium text-gray-700 mb-1 text-center">
+                  <label htmlFor="jury-score" className="block text-xs font-medium text-gray-700 mb-1 text-center">
                     Wertung eingeben
                     {selectedDevice?.maxScore && selectedDevice.maxScore > 0 && (
                       <span className="ml-2 text-blue-600">
@@ -687,6 +693,7 @@ const ScoreInputPanel: React.FC<ScoreInputPanelProps> = ({
                   </label>
                   <div className="relative">
                     <input
+                      id="jury-score"
                       ref={simpleInputRef}
                       type="text"
                       inputMode="decimal"
@@ -721,7 +728,7 @@ const ScoreInputPanel: React.FC<ScoreInputPanelProps> = ({
                 <button
                   onClick={onScoreSubmit}
                   disabled={score.trim() === '' || loading || rejectedInput}
-                  className="w-full bg-green-600 text-white py-2 sm:py-3 px-4 rounded-lg text-sm sm:text-lg font-bold hover:bg-green-700 active:bg-green-800 disabled:opacity-50 disabled:cursor-not-allowed shadow-md transition-all transform active:scale-98"
+                  className="w-full min-h-[44px] bg-green-600 text-white py-2 sm:py-3 px-4 rounded-lg text-sm sm:text-lg font-bold hover:bg-green-700 active:bg-green-800 disabled:opacity-50 disabled:cursor-not-allowed shadow-md transition-all transform active:scale-98"
                 >
                   {loading ? '💾 Speichert...' : '✓ Bewertung speichern'}
                 </button>
@@ -735,7 +742,7 @@ const ScoreInputPanel: React.FC<ScoreInputPanelProps> = ({
                       }
                     }}
                     disabled={currentParticipantIndex <= 0}
-                    className="px-2 sm:px-3 py-1.5 sm:py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600 active:bg-gray-700 disabled:opacity-30 disabled:cursor-not-allowed font-medium text-xs"
+                    className="min-h-[44px] px-2 sm:px-3 py-1.5 sm:py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600 active:bg-gray-700 disabled:opacity-30 disabled:cursor-not-allowed font-medium text-xs"
                   >
                     ← Vorheriger
                   </button>
@@ -746,7 +753,7 @@ const ScoreInputPanel: React.FC<ScoreInputPanelProps> = ({
                       }
                     }}
                     disabled={currentParticipantIndex >= participantCount - 1}
-                    className="px-2 sm:px-3 py-1.5 sm:py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600 active:bg-gray-700 disabled:opacity-30 disabled:cursor-not-allowed font-medium text-xs"
+                    className="min-h-[44px] px-2 sm:px-3 py-1.5 sm:py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600 active:bg-gray-700 disabled:opacity-30 disabled:cursor-not-allowed font-medium text-xs"
                   >
                     Nächster →
                   </button>

@@ -41,7 +41,7 @@ const EventSelection: React.FC<EventSelectionProps> = ({
 
           {/* Filter Toggle */}
           <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-            <label className="flex items-center justify-between cursor-pointer">
+            <label className="flex min-h-[44px] items-center justify-between cursor-pointer">
               <div className="flex items-center space-x-3">
                 <input
                   type="checkbox"
@@ -63,8 +63,9 @@ const EventSelection: React.FC<EventSelectionProps> = ({
           </div>
 
           <div className="space-y-4">
-            <label className="block text-lg font-medium text-gray-700">Event auswählen:</label>
+            <label htmlFor="jury-event" className="block text-lg font-medium text-gray-700">Event auswählen:</label>
             <select
+              id="jury-event"
               className="w-full p-4 text-lg border-2 border-gray-300 rounded-lg focus:border-blue-500 focus:outline-none"
               value={selectedEvent || ''}
               onChange={(e) => onEventChange(e.target.value ? parseInt(e.target.value) : null)}
