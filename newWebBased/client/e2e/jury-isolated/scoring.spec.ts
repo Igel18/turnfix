@@ -136,6 +136,7 @@ test('important touch controls are at least 44 pixels high on mobile', async ({ 
   const checkboxLabel = page.getByLabel(/Nur heutige Events anzeigen/).locator('..').locator('..');
   expect((await checkboxLabel.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await walkToScoring(page);
+  await page.getByRole('button', { name: 'Geräteübersicht ausklappen' }).click();
   for (const name of ['← Zurück', 'Gerät abschließen', '✓ Bewertung speichern', '← Vorheriger', 'Nächster →']) {
     const button = page.getByRole('button', { name, exact: true });
     await button.scrollIntoViewIfNeeded();
@@ -148,6 +149,75 @@ test('important touch controls are at least 44 pixels high on mobile', async ({ 
   await page.getByRole('button', { name: /Bewertung speichern/ }).click();
   await expect.poll(() => savedScores.length).toBe(1);
   expect(savedScores[0]).toMatchObject({ participantId: 1, score: 8.5 });
+});
+
+test('compact header preserves context, input and rotation controls when toggled', async ({ page }) => {
+  const { savedScores } = await openScoring(page, 'simple', true);
+  const header = page.getByTestId('scoring-header');
+  const toggle = page.getByRole('button', { name: 'Geräteübersicht ausklappen' });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(header.locator('span').getByText('Aktuelles Gerät', { exact: true })).toBeVisible();
+  await expect(header.getByRole('heading', { name: 'Boden' })).toBeVisible();
+  for (const [key, value] of [['judge', 'Kim Muster'], ['durchgang', '1'], ['squad', 'Riege A'], ['bahn', '1']]) {
+    await expect(header.getByTestId(`context-${key}`)).toContainText(value);
+  }
+  const row = await Promise.all([
+    header.getByRole('button', { name: '← Zurück' }).boundingBox(),
+    header.getByRole('heading', { name: 'Boden' }).locator('..').locator('..').boundingBox(),
+    header.getByTestId('context-judge').boundingBox(),
+    header.getByTestId('context-durchgang').boundingBox(),
+    header.getByTestId('context-squad').boundingBox(),
+    header.getByTestId('context-bahn').boundingBox(),
+    toggle.boundingBox(),
+  ]);
+  const centers = row.map(box => box!.y + box!.height / 2);
+  expect(Math.max(...centers) - Math.min(...centers), JSON.stringify(row)).toBeLessThan(3);
+  await expect(page.getByTestId('rotation-status')).not.toBeVisible();
+  const compactHeight = (await header.boundingBox())!.height;
+  const score = page.getByLabel(/Wertung eingeben/);
+  await score.fill('8.50');
+
+  await toggle.focus();
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('button', { name: 'Geräteübersicht einklappen' })).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByTestId('rotation-status')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Gerät abschließen' })).toBeVisible();
+  expect((await header.boundingBox())!.height).toBeGreaterThan(compactHeight);
+  await expect(score).toHaveValue('8.50');
+  await page.getByRole('button', { name: 'Geräteübersicht einklappen' }).click();
+  await expect(score).toHaveValue('8.50');
+  await page.getByRole('button', { name: /Bewertung speichern/ }).click();
+  await expect.poll(() => savedScores.length).toBe(1);
+});
+
+test('compact header wraps without losing context on a narrow phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openScoring(page, 'simple', true);
+  const header = page.getByTestId('scoring-header');
+  for (const key of ['judge', 'durchgang', 'squad', 'bahn']) {
+    await expect(header.getByTestId(`context-${key}`)).toBeVisible();
+  }
+  await expect(header.getByRole('button', { name: '← Zurück' })).toBeVisible();
+  await expect(header.getByRole('button', { name: 'Geräteübersicht ausklappen' })).toBeVisible();
+  expect(await header.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+});
+
+test('event, judge, squad and device selection share the same width', async ({ page }) => {
+  await openScoring(page, 'simple', true, false);
+  const panel = page.getByTestId('selection-panel');
+  const widths: number[] = [(await panel.boundingBox())!.width];
+  await page.getByLabel('Event auswählen:').selectOption('1');
+  await page.getByRole('button', { name: /Weiter zur Riegeneinteilung/ }).click();
+  await expect(page.getByRole('heading', { name: 'Kampfrichter auswählen' })).toBeVisible();
+  widths.push((await panel.boundingBox())!.width);
+  await page.getByRole('button', { name: /Kim Muster/ }).click();
+  await page.getByRole('button', { name: /Boden.*Bahn 1/ }).click();
+  await expect(page.getByRole('heading', { name: 'Riege auswählen' })).toBeVisible();
+  widths.push((await panel.boundingBox())!.width);
+  await page.getByRole('heading', { name: 'Riege A', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Gerät auswählen' })).toBeVisible();
+  widths.push((await panel.boundingBox())!.width);
+  expect(new Set(widths).size).toBe(1);
 });
 
 for (const mode of ['simple', 'builtIn'] as const) {

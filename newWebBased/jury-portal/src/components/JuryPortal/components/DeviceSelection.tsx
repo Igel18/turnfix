@@ -10,6 +10,7 @@ import { MISSING_ICON_EMOJI, getMissingIconUrl } from '../../../utils/iconUtils'
 import type { Device, Squad } from '../JuryPortal.types';
 import { SquadName } from './SquadName';
 import { activateCardWithKeyboard } from '../../../utils/cardKeyboard';
+import SelectionPage from './SelectionPage';
 
 interface DeviceSelectionProps {
   devices: Device[];
@@ -30,9 +31,7 @@ const DeviceSelection: React.FC<DeviceSelectionProps> = ({
   nextDeviceId = null,
 }) => {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
-      <div className="max-w-4xl mx-auto">
-        <div className="bg-white rounded-lg shadow-lg p-8">
+    <SelectionPage>
           <div className="mb-8">
             <button
               onClick={onBack}
@@ -104,9 +103,7 @@ const DeviceSelection: React.FC<DeviceSelectionProps> = ({
               })
             )}
           </div>
-        </div>
-      </div>
-    </div>
+    </SelectionPage>
   );
 };
 

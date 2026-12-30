@@ -55,7 +55,7 @@ describe('ScoringView', () => {
       const props = baseProps();
       render(<ScoringView {...props} durchgangNumber={2} bahnNumber={3} />);
       expect(screen.getByRole('heading', { level: 1, name: 'Boden' })).toBeInTheDocument();
-      expect(screen.queryAllByText('Boden')).toHaveLength(1);
+      expect(screen.getByTestId('rotation-status')).not.toBeVisible();
       expect(screen.getAllByText('Riege 7')).toHaveLength(1);
       expect(screen.getByTestId('context-durchgang')).toHaveTextContent('2');
       expect(screen.getByTestId('context-bahn')).toHaveTextContent('3');
@@ -67,6 +67,7 @@ describe('ScoringView', () => {
     it('completes the device', () => {
       const props = baseProps();
       render(<ScoringView {...props} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Geräteübersicht ausklappen' }));
       fireEvent.click(screen.getByRole('button', { name: 'Gerät abschließen' }));
       expect(props.onDeviceComplete).toHaveBeenCalledTimes(1);
     });

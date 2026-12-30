@@ -79,7 +79,10 @@ async function openDeviceList() {
   await screen.findByRole('heading', { name: 'Ringe' }, { timeout: 4000 });
 }
 
-const pickDevice = (name: string) => fireEvent.click(screen.getByRole('heading', { name }));
+const pickDevice = async (name: string) => {
+  fireEvent.click(screen.getByRole('heading', { name }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Geräteübersicht ausklappen' }));
+};
 const deviceCard = (name: string) => screen.getByRole('heading', { name }).closest('div.cursor-pointer') as HTMLElement;
 const stateOf = (id: number) => screen.getByTestId(`rotation-device-${id}`).getAttribute('data-state');
 
@@ -93,7 +96,7 @@ describe('Jury Portal — device rotation of the squad', () => {
   it('shows the selected device and remaining devices while scoring', async () => {
     mockApi(rotationOf([100, 200, 300]));
     await openDeviceList();
-    pickDevice('Pferd');
+    await pickDevice('Pferd');
 
     await screen.findByTestId('rotation-device-200');
     expect([stateOf(100), stateOf(200), stateOf(300)]).toEqual(['upcoming', 'current', 'upcoming']);
@@ -102,7 +105,7 @@ describe('Jury Portal — device rotation of the squad', () => {
   it('shows the first device as current and later devices as upcoming', async () => {
     mockApi(rotationOf([100, 200, 300]));
     await openDeviceList();
-    pickDevice('Boden');
+    await pickDevice('Boden');
 
     await screen.findByTestId('rotation-device-100');
     expect([stateOf(100), stateOf(200), stateOf(300)]).toEqual(['current', 'upcoming', 'upcoming']);
@@ -111,7 +114,7 @@ describe('Jury Portal — device rotation of the squad', () => {
   it('keeps earlier devices upcoming until they are explicitly completed', async () => {
     mockApi(rotationOf([100, 200, 300]));
     await openDeviceList();
-    pickDevice('Ringe');
+    await pickDevice('Ringe');
 
     expect(await screen.findByTestId('rotation-device-300')).toHaveAttribute('data-state', 'current');
     expect([stateOf(100), stateOf(200)]).toEqual(['upcoming', 'upcoming']);
@@ -120,7 +123,7 @@ describe('Jury Portal — device rotation of the squad', () => {
   it('follows the rotation order of the squad, not the order of the device list', async () => {
     mockApi(rotationOf([300, 100, 200]));
     await openDeviceList();
-    pickDevice('Boden');
+    await pickDevice('Boden');
 
     await screen.findByTestId('rotation-device-100');
     const order = screen.getAllByTestId(/^rotation-device-/).map(el => el.getAttribute('data-testid'));
@@ -137,7 +140,7 @@ describe('Jury Portal — device rotation of the squad', () => {
       { round: 4, disciplineId: 999, name: 'Nicht zugeordnet', shortName: 'N', icon: null },
     ]);
     await openDeviceList();
-    pickDevice('Boden');
+    await pickDevice('Boden');
 
     await screen.findByTestId('rotation-device-100');
     expect(screen.queryByText('Nicht zugeordnet')).not.toBeInTheDocument();
@@ -146,7 +149,7 @@ describe('Jury Portal — device rotation of the squad', () => {
   it('suggests the next device after completing a device', async () => {
     const calls = mockApi(rotationOf([100, 200, 300]));
     await openDeviceList();
-    pickDevice('Boden');
+    await pickDevice('Boden');
     await screen.findByTestId('rotation-device-100');
 
     fireEvent.click(screen.getByRole('button', { name: 'Gerät abschließen' }));
@@ -161,12 +164,12 @@ describe('Jury Portal — device rotation of the squad', () => {
   it('continues with the suggested device and moves the suggestion on', async () => {
     mockApi(rotationOf([100, 200, 300]));
     await openDeviceList();
-    pickDevice('Boden');
+    await pickDevice('Boden');
     await screen.findByTestId('rotation-device-100');
     fireEvent.click(screen.getByRole('button', { name: 'Gerät abschließen' }));
     await screen.findByRole('heading', { name: 'Gerät auswählen' });
 
-    pickDevice('Pferd');
+    await pickDevice('Pferd');
     await screen.findByTestId('rotation-device-200');
     expect(stateOf(200)).toBe('current');
     await waitFor(() => expect(stateOf(100)).toBe('done'));
@@ -180,7 +183,7 @@ describe('Jury Portal — device rotation of the squad', () => {
   it('suggests nothing after the last device', async () => {
     mockApi(rotationOf([100, 200, 300]));
     await openDeviceList();
-    pickDevice('Ringe');
+    await pickDevice('Ringe');
     await screen.findByTestId('rotation-device-300');
 
     fireEvent.click(screen.getByRole('button', { name: 'Gerät abschließen' }));
@@ -191,7 +194,7 @@ describe('Jury Portal — device rotation of the squad', () => {
   it('suggests nothing when the user only went back without completing', async () => {
     mockApi(rotationOf([100, 200, 300]));
     await openDeviceList();
-    pickDevice('Boden');
+    await pickDevice('Boden');
     await screen.findByTestId('rotation-device-100');
 
     fireEvent.click(screen.getByRole('button', { name: /Zurück/ }));
@@ -202,7 +205,7 @@ describe('Jury Portal — device rotation of the squad', () => {
   it('shows no rotation and no suggestion when none is planned', async () => {
     mockApi([]);
     await openDeviceList();
-    pickDevice('Boden');
+    await pickDevice('Boden');
 
     await screen.findByRole('heading', { name: 'Boden' });
     expect(screen.getByTestId('rotation-device-100')).toHaveAttribute('data-state', 'current');
@@ -215,7 +218,7 @@ describe('Jury Portal — device rotation of the squad', () => {
   it('shows the selected device even when it is not part of the planned rotation', async () => {
     mockApi(rotationOf([100, 200]));
     await openDeviceList();
-    pickDevice('Ringe');
+    await pickDevice('Ringe');
 
     await screen.findByRole('heading', { name: 'Ringe' });
     expect(screen.getByTestId('rotation-device-300')).toHaveAttribute('data-state', 'current');

@@ -7,7 +7,7 @@
  */
 
 import React from 'react';
-import { Users, Trophy, Check, Hourglass } from 'lucide-react';
+import { Users, Trophy, Check, Hourglass, ChevronDown, ChevronUp } from 'lucide-react';
 import { MISSING_ICON_EMOJI } from '../../../utils/iconUtils';
 // TODO (Tech Debt): StatusBadge removed from participant sidebar because the participant status
 // in tfx_wertungen is NOT device-specific — one participant has one status across all disciplines.
@@ -174,35 +174,65 @@ const ScoringHeader: React.FC<ScoringHeaderProps> = ({
   completedDisciplineIds,
   currentDevice,
   currentDisciplineId,
-}) => (
-  <div className="scoring-header bg-blue-600 text-white px-3 py-3 sm:px-6 sm:py-4 flex-shrink-0">
-    <div className="max-w-7xl mx-auto">
-      <div className="flex items-center justify-between gap-3">
-        <button
-          onClick={onBack}
-          className="min-h-[44px] min-w-[44px] shrink-0 text-blue-100 hover:text-white text-sm sm:text-base"
-        >
-          ← Zurück
-        </button>
-        <ScoringContextBar durchgang={durchgang} squadName={squadName} squadColors={squadColors} bahn={bahn} judgeName={judgeName} />
-      </div>
-      <DeviceRotationProgress
-        rotation={rotation}
-        completedDisciplineIds={completedDisciplineIds}
-        currentDevice={currentDevice}
-        currentDisciplineId={currentDisciplineId}
-      />
-      <div className="mt-3 flex justify-end">
-        <button
-          onClick={onDeviceComplete}
-          className="min-h-[44px] bg-green-600 hover:bg-green-700 px-3 py-1.5 sm:px-4 sm:py-2 rounded text-white font-medium text-xs sm:text-base"
-        >
-          Gerät abschließen
-        </button>
+}) => {
+  const [expanded, setExpanded] = React.useState(false);
+  const detailsId = React.useId();
+  const currentName = currentDevice?.name ?? rotation.find(device => device.disciplineId === currentDisciplineId)?.name;
+
+  return (
+    <div data-testid="scoring-header" className={`scoring-header bg-blue-600 text-white px-3 sm:px-6 flex-shrink-0 ${expanded ? 'py-3 sm:py-4' : 'py-2'}`}>
+      <div className="max-w-7xl mx-auto">
+        <div className={`flex flex-wrap items-center gap-y-1 ${expanded ? 'gap-x-3' : 'gap-x-2'}`}>
+          <button
+            onClick={onBack}
+            className={`min-h-[44px] min-w-[44px] shrink-0 text-blue-100 hover:text-white text-sm ${expanded ? 'sm:text-base' : ''}`}
+          >
+            ← Zurück
+          </button>
+          {!expanded && (
+            <div className="flex min-w-0 max-w-full items-center gap-1 rounded-lg bg-white px-2 py-1 text-blue-900">
+              {currentDevice?.iconPath && (
+                <img src={currentDevice.iconPath} alt="" className="h-6 w-6 shrink-0 object-contain" />
+              )}
+              <div className="min-w-0">
+                <span className="block text-[10px] uppercase leading-tight text-blue-700">Aktuelles Gerät</span>
+                <h1 className="break-words text-sm font-bold leading-tight">{currentName ?? 'Kein Gerät ausgewählt'}</h1>
+              </div>
+            </div>
+          )}
+          <ScoringContextBar durchgang={durchgang} squadName={squadName} squadColors={squadColors} bahn={bahn} judgeName={judgeName} compact={!expanded} />
+          <button
+            type="button"
+            aria-label={expanded ? 'Geräteübersicht einklappen' : 'Geräteübersicht ausklappen'}
+            aria-expanded={expanded}
+            aria-controls={detailsId}
+            onClick={() => setExpanded(value => !value)}
+            className="ml-auto inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded px-2 text-sm font-medium hover:bg-blue-700"
+          >
+            <span>Details</span>
+            {expanded ? <ChevronUp aria-hidden="true" className="h-5 w-5" /> : <ChevronDown aria-hidden="true" className="h-5 w-5" />}
+          </button>
+        </div>
+        <div id={detailsId} hidden={!expanded}>
+          <DeviceRotationProgress
+            rotation={rotation}
+            completedDisciplineIds={completedDisciplineIds}
+            currentDevice={currentDevice}
+            currentDisciplineId={currentDisciplineId}
+          />
+          <div className="mt-3 flex justify-end">
+            <button
+              onClick={onDeviceComplete}
+              className="min-h-[44px] bg-green-600 hover:bg-green-700 px-3 py-1.5 sm:px-4 sm:py-2 rounded text-white font-medium text-xs sm:text-base"
+            >
+              Gerät abschließen
+            </button>
+          </div>
+        </div>
       </div>
     </div>
-  </div>
-);
+  );
+};
 
 interface DeviceRotationProgressProps {
   rotation: RotationDevice[];

@@ -11,6 +11,7 @@ import type { BahnOption, Squad } from '../JuryPortal.types';
 import { filterParticipantsForBahn } from '../../../utils/bahnHelpers';
 import { SquadName } from './SquadName';
 import { activateCardWithKeyboard } from '../../../utils/cardKeyboard';
+import SelectionPage from './SelectionPage';
 
 interface BahnSelectionProps {
   options: BahnOption[];
@@ -32,9 +33,7 @@ const BahnSelection: React.FC<BahnSelectionProps> = ({
   onBack,
 }) => {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
-      <div className="max-w-4xl mx-auto">
-        <div className="bg-white rounded-lg shadow-lg p-8">
+    <SelectionPage>
 
           {/* Header */}
           <div className="mb-8">
@@ -106,9 +105,7 @@ const BahnSelection: React.FC<BahnSelectionProps> = ({
               })
             )}
           </div>
-        </div>
-      </div>
-    </div>
+    </SelectionPage>
   );
 };
 

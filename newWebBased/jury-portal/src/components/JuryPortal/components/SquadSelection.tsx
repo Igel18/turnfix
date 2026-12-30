@@ -11,6 +11,7 @@ import { Users, Clock, CheckCircle2, AlertCircle } from 'lucide-react';
 import type { Squad, ActiveSquadInfo } from '../JuryPortal.types';
 import { SquadName } from './SquadName';
 import { activateCardWithKeyboard } from '../../../utils/cardKeyboard';
+import SelectionPage from './SelectionPage';
 
 interface SquadSelectionProps {
   squads: Squad[];
@@ -48,9 +49,7 @@ const SquadSelection: React.FC<SquadSelectionProps> = ({
   const sorted = hasTimePlanning ? sortSquads(squads, activeSquadInfos) : squads;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
-      <div className="max-w-4xl mx-auto">
-        <div className="bg-white rounded-lg shadow-lg p-8">
+    <SelectionPage>
 
           {/* Header */}
           <div className="mb-8">
@@ -182,9 +181,7 @@ const SquadSelection: React.FC<SquadSelectionProps> = ({
               })
             )}
           </div>
-        </div>
-      </div>
-    </div>
+    </SelectionPage>
   );
 };
 

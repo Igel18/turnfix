@@ -7,6 +7,7 @@
 
 import React from 'react';
 import { Trophy } from 'lucide-react';
+import SelectionPage from './SelectionPage';
 
 interface EventSelectionProps {
   events: any[];
@@ -30,9 +31,7 @@ const EventSelection: React.FC<EventSelectionProps> = ({
   onNext,
 }) => {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
-      <div className="max-w-2xl mx-auto">
-        <div className="bg-white rounded-lg shadow-lg p-8">
+    <SelectionPage>
           <div className="text-center mb-8">
             <Trophy className="mx-auto h-16 w-16 text-blue-600 mb-4" />
             <h1 className="text-3xl font-bold text-gray-900 mb-2">Jury Portal</h1>
@@ -95,9 +94,7 @@ const EventSelection: React.FC<EventSelectionProps> = ({
               {loading ? 'Lädt...' : 'Weiter zur Riegeneinteilung'}
             </button>
           </div>
-        </div>
-      </div>
-    </div>
+    </SelectionPage>
   );
 };
 

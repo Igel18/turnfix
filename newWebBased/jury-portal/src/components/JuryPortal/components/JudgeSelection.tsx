@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { JudgeStation } from '../JuryPortal.types';
+import SelectionPage from './SelectionPage';
 
 interface Props {
   stations: JudgeStation[];
@@ -22,8 +23,7 @@ export default function JudgeSelection({ stations, loading, error, stationLoadin
   const judgeName = (judge: typeof judges[number]) =>
     [judge.firstName, judge.lastName].filter(Boolean).join(' ') || `Kampfrichter ${judge.staffId}`;
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
-      <div className="max-w-2xl mx-auto bg-white rounded-lg shadow-lg p-8">
+    <SelectionPage>
         <button onClick={selected ? () => setJudgeId(null) : onBack} className="min-h-[44px] min-w-[44px] text-blue-600 mb-4">← Zurück</button>
         <h1 className="text-2xl font-bold mb-4">{selected ? 'Einteilung auswählen' : 'Kampfrichter auswählen'}</h1>
         {loading && <p>Lade Kampfrichter-Einteilungen...</p>}
@@ -55,7 +55,6 @@ export default function JudgeSelection({ stations, loading, error, stationLoadin
           ))}
         </div>}
         <button onClick={onManual} className="mt-6 min-h-[44px] text-blue-700 underline">Ohne Einteilung fortfahren</button>
-      </div>
-    </div>
+    </SelectionPage>
   );
 }
