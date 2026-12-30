@@ -96,7 +96,10 @@ describe('Jury Portal — evaluation identity', () => {
     mockApi((url) => {
       if (url.includes('/judge-assignments/')) return { body: { stations: [
         { round: 1, lane: 1, disciplineId: 100, disciplineName: 'Boden', stale: false,
-          judges: [{ staffId: 7, firstName: 'Alex', lastName: 'Test', club: 'TV' }] },
+          judges: [
+            { staffId: 7, firstName: 'Alex', lastName: 'Test', club: 'TV' },
+            { staffId: 8, firstName: 'Kim', lastName: 'Muster', club: 'TV' },
+          ] },
       ] } };
       if (url.includes('/time-planning/durchgaenge')) return { body: { durchgaenge: [
         { durchgang: 1, startTime: null, competitions: [{ id: 10, name: 'WK', number: '10' }],
@@ -115,11 +118,32 @@ describe('Jury Portal — evaluation identity', () => {
     const next = await screen.findByRole('button', { name: /Weiter zur Riegeneinteilung/ });
     await waitFor(() => expect(next).toBeEnabled());
     fireEvent.click(next);
-    fireEvent.click(await screen.findByRole('button', { name: /Alex Test/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Kim Muster/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Boden.*Bahn 1/ }));
     fireEvent.click(await screen.findByRole('heading', { name: 'Riege 1' }));
     fireEvent.click(await screen.findByRole('heading', { name: 'Boden' }, { timeout: 4000 }));
     expect(await screen.findByRole('heading', { name: 'Teilnehmer (2)' }, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByTestId('context-judge')).toHaveTextContent('Kampfrichter');
+    expect(screen.getByTestId('context-judge')).toHaveTextContent('Kim Muster');
+    expect(screen.getByTestId('context-judge')).not.toHaveTextContent('Alex Test');
+
+    fireEvent.click(screen.getByRole('button', { name: /Zurück/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Zurück/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Zurück/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Alex Test/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Boden.*Bahn 1/ }));
+    fireEvent.click(await screen.findByRole('heading', { name: 'Riege 1' }));
+    fireEvent.click(await screen.findByRole('heading', { name: 'Boden' }, { timeout: 4000 }));
+    expect(await screen.findByTestId('context-judge')).toHaveTextContent('Alex Test');
+
+    fireEvent.click(screen.getByRole('button', { name: /Zurück/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Zurück/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Zurück/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ohne Einteilung fortfahren' }));
+    fireEvent.click(await screen.findByRole('heading', { name: 'Riege 1' }));
+    fireEvent.click(await screen.findByRole('heading', { name: 'Boden' }, { timeout: 4000 }));
+    await screen.findByRole('heading', { name: 'Teilnehmer (2)' }, { timeout: 4000 });
+    expect(screen.queryByTestId('context-judge')).not.toBeInTheDocument();
   });
 
   it('loads and saves the evaluation belonging to the selected squad', async () => {
@@ -140,6 +164,7 @@ describe('Jury Portal — evaluation identity', () => {
       return undefined;
     });
     await openScoring();
+    expect(screen.queryByTestId('context-judge')).not.toBeInTheDocument();
     const list = screen.getByRole('heading', { name: 'Teilnehmer (2)' }).closest('div.flex-col') as HTMLElement;
     fireEvent.click(within(list).getByText('Anna Alt'));
     await waitFor(() => expect(scoreInput()).toHaveValue('8.00'));

@@ -49,7 +49,7 @@ const JuryPortal: React.FC = () => {
   const [selectedDurchgang, setSelectedDurchgang] = useState<Durchgang | null>(null);
   // Device the squad just completed: the next one of its rotation is suggested on the device list
   const [completedDeviceId, setCompletedDeviceId] = useState<number | null>(null);
-  const [judgeStation, setJudgeStation] = useState<JudgeStation | null>(null);
+  const [judgeStation, setJudgeStation] = useState<(JudgeStation & { judgeName: string }) | null>(null);
   const [stationError, setStationError] = useState<string | null>(null);
 
   // All data fetching and state management
@@ -238,7 +238,7 @@ const JuryPortal: React.FC = () => {
       onRetry={judgeAssignments.retry}
       onBack={() => { setJudgeStation(null); setStationError(null); setStep('event'); }}
       onManual={() => { setJudgeStation(null); setStationError(null); setSelectedDurchgang(null); setStep('durchgang'); }}
-      onSelect={(station) => {
+      onSelect={(station, judgeName) => {
         const round = durchgaenge.find(item => item.durchgang === station.round);
         const lane = bahnen.find(item => item.durchgang === station.round && item.bahn === station.lane &&
           item.competitions.some(competition => competition.disciplineIds.includes(station.disciplineId)));
@@ -247,7 +247,7 @@ const JuryPortal: React.FC = () => {
           return;
         }
         setStationError(null);
-        setJudgeStation(station);
+        setJudgeStation({ ...station, judgeName });
         setSelectedDurchgang(round);
         setStep('squad');
       }}
@@ -366,6 +366,7 @@ const JuryPortal: React.FC = () => {
       squadStatusId={squadStatusId}
       durchgangNumber={displayedDurchgang}
       bahnNumber={data.selectedBahn?.bahn ?? null}
+      judgeName={judgeStation?.judgeName}
       rotation={availableRotation}
       completedDisciplineIds={completedDisciplineIds}
       onParticipantSelect={(index) => {

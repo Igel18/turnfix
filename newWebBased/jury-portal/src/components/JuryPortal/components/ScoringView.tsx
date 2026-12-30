@@ -46,6 +46,7 @@ interface ScoringViewProps {
   /** Durchgang and Bahn numbers shown in the context bar (null = not applicable) */
   durchgangNumber?: number | null;
   bahnNumber?: number | null;
+  judgeName?: string;
   /** Devices of the squad in rotation order, shown with done/current/next state */
   rotation?: RotationDevice[];
   completedDisciplineIds?: number[];
@@ -75,6 +76,7 @@ const ScoringView: React.FC<ScoringViewProps> = ({
   squadStatusId,
   durchgangNumber = null,
   bahnNumber = null,
+  judgeName,
   rotation = [],
   completedDisciplineIds = [],
   onParticipantSelect,
@@ -101,6 +103,7 @@ const ScoringView: React.FC<ScoringViewProps> = ({
         squadName={selectedSquad?.name}
         squadColors={selectedSquad}
         bahn={bahnNumber}
+        judgeName={judgeName}
         currentDevice={selectedDevice}
         currentDisciplineId={selectedDevice?.disciplineId ?? null}
       />
@@ -150,6 +153,7 @@ interface ScoringHeaderProps {
   squadName: string | undefined;
   squadColors: Squad | null;
   bahn: number | null;
+  judgeName?: string;
   rotation: RotationDevice[];
   completedDisciplineIds: number[];
   currentDevice: Device | null;
@@ -163,6 +167,7 @@ const ScoringHeader: React.FC<ScoringHeaderProps> = ({
   squadName,
   squadColors,
   bahn,
+  judgeName,
   rotation,
   completedDisciplineIds,
   currentDevice,
@@ -177,7 +182,7 @@ const ScoringHeader: React.FC<ScoringHeaderProps> = ({
         >
           ← Zurück
         </button>
-        <ScoringContextBar durchgang={durchgang} squadName={squadName} squadColors={squadColors} bahn={bahn} />
+        <ScoringContextBar durchgang={durchgang} squadName={squadName} squadColors={squadColors} bahn={bahn} judgeName={judgeName} />
       </div>
       <DeviceRotationProgress
         rotation={rotation}
