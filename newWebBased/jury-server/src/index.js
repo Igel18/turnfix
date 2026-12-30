@@ -8,6 +8,7 @@ import fs from 'fs';
 import { createServer } from 'node:http';
 import { createProxyMiddleware } from 'http-proxy-middleware';
 import { createJuryAccess } from './renderAccess.js';
+import { isAllowedApiRequest } from './juryApiAllowlist.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -108,38 +109,6 @@ app.get('/api/health', (req, res) => {
 // Only proxy endpoints that the Jury Portal actually needs.
 // All other /api/* requests are blocked to prevent access to the
 // management API (admin, firewall, configuration, etc.) via port 3002.
-const ALLOWED_API_PATTERNS = [
-  { method: 'GET',  pattern: /^\/api\/events(\?.*)?$/ },
-  { method: 'GET',  pattern: /^\/api\/statuses(\?.*)?$/ },
-  { method: 'GET',  pattern: /^\/api\/participant-status(\?.*)?$/ },
-  { method: 'GET',  pattern: /^\/api\/squad-management(\?.*)?$/ },
-  { method: 'GET',  pattern: /^\/api\/squad-disciplines(\?.*)?$/ },
-  { method: 'POST', pattern: /^\/api\/squad-management\/complete$/ },
-  { method: 'GET',  pattern: /^\/api\/competitions(\?.*)?$/ },
-  { method: 'GET',  pattern: /^\/api\/competitions\/\d+\/disciplines(\?.*)?$/ },
-  { method: 'GET',  pattern: /^\/api\/scores(\?.*)?$/ },
-  { method: 'POST', pattern: /^\/api\/scores\/save-value$/ },
-  { method: 'POST', pattern: /^\/api\/scores\/create-wertung$/ },
-  { method: 'GET',  pattern: /^\/api\/formulas\/\d+(\?.*)?$/ },
-  { method: 'PUT',  pattern: /^\/api\/squad-disciplines\/[^/]+\/\d+\/status(\?.*)?$/ },
-  { method: 'GET',  pattern: /^\/api\/discipline-fields(\?.*)?$/ },
-  { method: 'GET',  pattern: /^\/api\/jury-results(\?.*)?$/ },
-  { method: 'POST', pattern: /^\/api\/jury-results$/ },
-  { method: 'GET',  pattern: /^\/api\/app-settings(\?.*)?$/ },
-  { method: 'GET',  pattern: /^\/api\/time-planning\/active-squads(\?.*)?$/ },
-  { method: 'GET',  pattern: /^\/api\/time-planning\/durchgaenge(\?.*)?$/ },
-  { method: 'GET',  pattern: /^\/api\/time-planning\/bahn-details(\?.*)?$/ },
-  { method: 'GET',  pattern: /^\/api\/time-planning\/squad-rotation(\?.*)?$/ },
-];
-
-function isAllowedApiRequest(method, url) {
-  // Strip hash/fragment if present
-  const cleanUrl = url.split('#')[0];
-  return ALLOWED_API_PATTERNS.some(
-    rule => rule.method === method.toUpperCase() && rule.pattern.test(cleanUrl)
-  );
-}
-
 // Proxy ONLY allowed /api requests to the main server
 app.use('/api', async (req, res) => {
   // Check if this request is in the allowlist

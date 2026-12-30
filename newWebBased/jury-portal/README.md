@@ -7,7 +7,7 @@ A dedicated jury interface for TurnFix competitions that provides a simplified, 
 - **Dedicated Port (5174)**: Runs independently from the main dashboard to avoid confusion
 - **Real Database Integration**: Fetches actual events, squads, and participants from the TurnFix database
 - **Mobile-Optimized**: Works well on tablets, phones, and desktop computers
-- **Simplified Workflow**: Event → Squad → Device → Scoring
+- **Simplified Workflow**: Event → optional judge and assigned station → Squad → Device → Scoring
 - **Competition Day Focus**: Only essential features for jury scoring
 
 ## Getting Started
@@ -33,14 +33,16 @@ The jury portal will be available at:
 ### Workflow
 
 1. **Select Event**: Choose the competition event from the list
-2. **Select Squad**: Pick the squad (Riege) that's currently competing
-3. **Select Device**: Choose the apparatus/device for scoring
-4. **Score Participants**: Enter scores for each participant in sequence
+2. **Select Judge and Station**: Choose your name and assigned round, apparatus and lane, or continue manually. Outdated assignments are not offered.
+3. **Select Squad**: Pick the squad (Riege) that's currently competing
+4. **Select Device**: Confirm the apparatus/device for scoring
+5. **Score Participants**: Enter scores for each participant in sequence
 
 ### API Integration
 
 The jury portal connects to the main TurnFix API at `http://localhost:3001/api` and uses the following endpoints:
 - `/events` - List all events
+- `/judge-assignments/:eventId` - Read assigned judges and their stations for the selected event
 - `/squad-management` - Squad information by event
 - `/disciplines` - Available devices/apparatus
 - `/event-participants` - Participants by event and squad

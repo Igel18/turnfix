@@ -38,6 +38,7 @@ function mockApi(durchgaengePayload: unknown) {
   const fetchMock = vi.fn(async (input: any) => {
     const url = String(input);
     const body = (payload: unknown) => ({ ok: true, json: async () => payload }) as Response;
+    if (url.includes('/judge-assignments/')) return body({ stations: [] });
     if (url.includes('/time-planning/durchgaenge')) return body(durchgaengePayload);
     if (url.includes('/time-planning/active-squads')) return body({ currentTime: '', squadInfos: [] });
     if (url.includes('/squad-management')) return body(squadManagement);
@@ -142,6 +143,7 @@ describe('JuryPortal — Durchgang before squad selection', () => {
     fetchMock.mockImplementation(async (input: any) => {
       const url = String(input);
       const body = (payload: unknown, ok = true) => ({ ok, json: async () => payload }) as Response;
+      if (url.includes('/judge-assignments/')) return body({ stations: [] });
       if (url.includes('/time-planning/durchgaenge')) return body({}, false);
       if (url.includes('/time-planning/active-squads')) return body({ currentTime: '', squadInfos: [] });
       if (url.includes('/squad-management')) return body(squadManagement);

@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createJuryAccess } from './renderAccess.js';
+import { isAllowedApiRequest } from './juryApiAllowlist.js';
 
 describe('Render jury access', () => {
   const origin = 'https://jury.example.com';
@@ -15,6 +16,17 @@ describe('Render jury access', () => {
     assert.equal(access.authorized({ headers: { cookie: access.sessionCookie.split(';')[0] } }), true);
     assert.equal(access.authorized({ headers: { cookie: `turnfix_jury=${'0'.repeat(64)}` } }), false);
     assert.match(access.sessionCookie, /HttpOnly; Secure; SameSite=Strict/);
+  });
+
+  describe('jury API allowlist', () => {
+    it('allows only reading an event judge assignment collection', () => {
+      assert.equal(isAllowedApiRequest('GET', '/api/judge-assignments/7'), true);
+      assert.equal(isAllowedApiRequest('GET', '/api/judge-assignments/7?x=1'), true);
+      assert.equal(isAllowedApiRequest('POST', '/api/judge-assignments/7'), false);
+      assert.equal(isAllowedApiRequest('PUT', '/api/judge-assignments/7/8'), false);
+      assert.equal(isAllowedApiRequest('DELETE', '/api/judge-assignments/7/8'), false);
+      assert.equal(isAllowedApiRequest('GET', '/api/judge-assignments/7/8'), false);
+    });
   });
 
   it('rejects foreign origins and requires one for writes and upgrades', () => {

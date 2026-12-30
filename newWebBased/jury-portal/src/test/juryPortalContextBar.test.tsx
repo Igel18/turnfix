@@ -39,6 +39,7 @@ function mockApi(durchgaenge: unknown[], bahnen: unknown[]) {
   vi.stubGlobal('fetch', vi.fn(async (input: any) => {
     const url = String(input);
     const body = (payload: unknown) => ({ ok: true, json: async () => payload }) as Response;
+    if (url.includes('/judge-assignments/')) return body({ stations: [] });
     if (url.includes('/time-planning/bahn-details')) return body({ bahnen });
     if (url.includes('/time-planning/durchgaenge')) return body({ durchgaenge });
     if (url.includes('/time-planning/active-squads')) return body({ currentTime: '', squadInfos: [] });

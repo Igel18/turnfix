@@ -16,7 +16,7 @@
  */
 
 import React, { useState } from 'react';
-import type { Durchgang, JuryStep } from './JuryPortal.types';
+import type { Durchgang, JudgeStation, JuryStep } from './JuryPortal.types';
 import { formatScore } from '../../utils/scoreFormatter';
 import { getScoreToSave, resolveScoringInputMode } from '@turnfix/shared';
 import {
@@ -32,6 +32,7 @@ import { useActiveSquads } from './hooks/useActiveSquads';
 import { useDurchgaenge } from './hooks/useDurchgaenge';
 import { useBahnen } from './hooks/useBahnen';
 import { useSquadRotation } from './hooks/useSquadRotation';
+import { useJudgeAssignments } from './hooks/useJudgeAssignments';
 import { buildBahnOptions, needsBahnSelection } from '../../utils/bahnHelpers';
 import { filterRotationToAvailableDevices, getNextDevice } from '../../utils/rotationHelpers';
 import EventSelection from './components/EventSelection';
@@ -40,6 +41,7 @@ import SquadSelection from './components/SquadSelection';
 import DeviceSelection from './components/DeviceSelection';
 import BahnSelection from './components/BahnSelection';
 import ScoringView from './components/ScoringView';
+import JudgeSelection from './components/JudgeSelection';
 
 const JuryPortal: React.FC = () => {
   const [step, setStep] = useState<JuryStep>('event');
@@ -47,9 +49,12 @@ const JuryPortal: React.FC = () => {
   const [selectedDurchgang, setSelectedDurchgang] = useState<Durchgang | null>(null);
   // Device the squad just completed: the next one of its rotation is suggested on the device list
   const [completedDeviceId, setCompletedDeviceId] = useState<number | null>(null);
+  const [judgeStation, setJudgeStation] = useState<JudgeStation | null>(null);
+  const [stationError, setStationError] = useState<string | null>(null);
 
   // All data fetching and state management
   const data = useJuryData();
+  const judgeAssignments = useJudgeAssignments(data.selectedEvent);
 
   // Score saving logic
   const { handleScoreSubmit, handleDeviceComplete, getScoreValidation } = useScoreSave({
@@ -156,6 +161,12 @@ const JuryPortal: React.FC = () => {
 
   // Bahn (lane) selection after the discipline — only when the squad has more than one for it
   const { bahnen, loading: bahnenLoading } = useBahnen(data.selectedEvent);
+  React.useEffect(() => {
+    if (step === 'judge' && !judgeAssignments.loading && !judgeAssignments.error &&
+      !judgeAssignments.stations.some(station => station.judges.length > 0)) {
+      setStep('durchgang');
+    }
+  }, [step, judgeAssignments.loading, judgeAssignments.error, judgeAssignments.stations]);
 
   // Rotation of the chosen squad: shown while scoring and used to suggest the next device
   const {
@@ -181,13 +192,19 @@ const JuryPortal: React.FC = () => {
   const bahnSelectionNeeded = needsBahnSelection(bahnOptions);
 
   React.useEffect(() => {
-    if (step === 'bahn' && !bahnenLoading && !bahnSelectionNeeded) {
+    if (step === 'bahn' && !bahnenLoading && judgeStation) {
+      const option = bahnOptions.find(item => item.durchgang === judgeStation.round && item.bahn === judgeStation.lane);
+      if (option) {
+        data.setSelectedBahn(option);
+        setStep('scoring');
+      }
+    } else if (step === 'bahn' && !bahnenLoading && !bahnSelectionNeeded) {
       // A single Bahn is taken over automatically so only its participants are scored
       data.setSelectedBahn(bahnOptions.length === 1 ? bahnOptions[0] : null);
       setStep('scoring');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, bahnenLoading, bahnSelectionNeeded]);
+  }, [step, bahnenLoading, bahnSelectionNeeded, judgeStation]);
 
   // ─── Step Routing ──────────────────────────────────────────────────────────
 
@@ -201,12 +218,40 @@ const JuryPortal: React.FC = () => {
         selectedEvent={data.selectedEvent}
         onEventChange={(eventId) => {
           setSelectedDurchgang(null);
+          setJudgeStation(null);
+          setStationError(null);
           data.setSelectedEvent(eventId);
         }}
         onFilterTodayChange={data.setFilterToday}
-        onNext={() => setStep('durchgang')}
+        onNext={() => setStep('judge')}
       />
     );
+  }
+
+  if (step === 'judge') {
+    return <JudgeSelection
+      stations={judgeAssignments.stations}
+      loading={judgeAssignments.loading}
+      error={judgeAssignments.error}
+      stationLoading={durchgaengeLoading || bahnenLoading}
+      stationError={stationError}
+      onRetry={judgeAssignments.retry}
+      onBack={() => { setJudgeStation(null); setStationError(null); setStep('event'); }}
+      onManual={() => { setJudgeStation(null); setStationError(null); setSelectedDurchgang(null); setStep('durchgang'); }}
+      onSelect={(station) => {
+        const round = durchgaenge.find(item => item.durchgang === station.round);
+        const lane = bahnen.find(item => item.durchgang === station.round && item.bahn === station.lane &&
+          item.competitions.some(competition => competition.disciplineIds.includes(station.disciplineId)));
+        if (!round || !lane) {
+          setStationError('Diese Einteilung ist im aktuellen Zeitplan nicht verfügbar. Bitte wähle eine andere Einteilung oder fahre manuell fort.');
+          return;
+        }
+        setStationError(null);
+        setJudgeStation(station);
+        setSelectedDurchgang(round);
+        setStep('squad');
+      }}
+    />;
   }
 
   if (step === 'durchgang') {
@@ -233,7 +278,10 @@ const JuryPortal: React.FC = () => {
   }
 
   if (step === 'squad') {
+    const stationSquads = judgeStation ? bahnen.find(item => item.durchgang === judgeStation.round &&
+      item.bahn === judgeStation.lane)?.squads.map(squad => squad.name) ?? [] : null;
     const squadsOfDurchgang = filterSquadsByDurchgang(data.squads, selectedDurchgang)
+      .filter(squad => stationSquads === null || stationSquads.includes(squad.name))
       .map(squad => filterSquadForDurchgang(squad, selectedDurchgang));
 
     return (
@@ -249,7 +297,8 @@ const JuryPortal: React.FC = () => {
         }}
         onBack={() => {
           refreshActiveSquads();
-          setStep(durchgangSelectionNeeded ? 'durchgang' : 'event');
+          if (judgeStation) { setJudgeStation(null); setSelectedDurchgang(null); setStep('judge'); }
+          else setStep(durchgangSelectionNeeded ? 'durchgang' : 'event');
         }}
       />
     );
@@ -258,7 +307,7 @@ const JuryPortal: React.FC = () => {
   if (step === 'device') {
     return (
       <DeviceSelection
-        devices={data.devices}
+        devices={judgeStation ? data.devices.filter(device => device.disciplineId === judgeStation.disciplineId) : data.devices}
         selectedSquad={data.selectedSquad}
         loading={data.loading}
         nextDeviceId={nextDeviceId}
@@ -277,8 +326,14 @@ const JuryPortal: React.FC = () => {
   }
 
   if (step === 'bahn') {
+    if (judgeStation && !bahnenLoading && !bahnOptions.some(option =>
+      option.durchgang === judgeStation.round && option.bahn === judgeStation.lane)) {
+      return <div role="alert" className="p-8">Die gewählte Bahn ist für diese Riege und dieses Gerät nicht verfügbar.
+        <button className="block text-blue-600 underline mt-4" onClick={() => setStep('squad')}>Zurück zur Riegeneinteilung</button>
+      </div>;
+    }
     // Nothing to choose: the effect above moves on to the scoring
-    if (!bahnenLoading && !bahnSelectionNeeded) return null;
+    if (judgeStation || (!bahnenLoading && !bahnSelectionNeeded)) return null;
 
     return (
       <BahnSelection
@@ -343,7 +398,7 @@ const JuryPortal: React.FC = () => {
       onScoreSubmit={handleScoreSubmit}
       onDeviceComplete={handleDeviceCompleteAndRemember}
       onSquadStatusChange={handleSquadStatusChange}
-      onBack={() => setStep(bahnSelectionNeeded ? 'bahn' : 'device')}
+      onBack={() => setStep(!judgeStation && bahnSelectionNeeded ? 'bahn' : 'device')}
       getScoreValidation={getScoreValidation}
     />
   );

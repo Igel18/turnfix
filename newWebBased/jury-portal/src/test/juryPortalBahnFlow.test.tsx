@@ -9,10 +9,10 @@ const devices = {
 };
 
 vi.mock('../components/JuryPortal/components/DeviceSelection', () => ({
-  default: ({ onDeviceSelect }: any) => (
+  default: ({ onDeviceSelect, devices: available }: any) => (
     <div>
       <h1>Gerät auswählen</h1>
-      {Object.values(devices).map((d: any) => (
+      {(available.length ? available : Object.values(devices)).map((d: any) => (
         <button key={d.id} onClick={() => onDeviceSelect(d)}>{`device-${d.name}`}</button>
       ))}
     </div>
@@ -55,11 +55,12 @@ const singleDurchgang = {
   }],
 };
 
-function mockApi(bahnResponse: { ok: boolean; body: unknown } = { ok: true, body: { bahnen: bahnDetails } }) {
+function mockApi(bahnResponse: { ok: boolean; body: unknown } = { ok: true, body: { bahnen: bahnDetails } }, assignments: unknown = { stations: [] }) {
   const fetchMock = vi.fn(async (input: any) => {
     const url = String(input);
     const body = (payload: unknown, ok = true) => ({ ok, json: async () => payload }) as Response;
     if (url.includes('/time-planning/bahn-details')) return body(bahnResponse.body, bahnResponse.ok);
+    if (url.includes('/judge-assignments/')) return body(assignments);
     if (url.includes('/time-planning/durchgaenge')) return body(singleDurchgang);
     if (url.includes('/time-planning/active-squads')) return body({ currentTime: '', squadInfos: [] });
     if (url.includes('/squad-management')) return body(squadManagement);
@@ -90,6 +91,53 @@ describe('JuryPortal — Bahn after the discipline', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     localStorage.clear();
+  });
+
+  it('guides a judge to the assigned round, apparatus and lane', async () => {
+    mockApi(undefined, { stations: [
+      { round: 1, lane: 2, disciplineId: 100, disciplineName: 'Boden', stale: false,
+        judges: [{ staffId: 7, firstName: 'Alex', lastName: 'Test', club: 'TV' }] },
+    ] });
+    render(<JuryPortal />);
+    fireEvent.change(await screen.findByRole('combobox'), { target: { value: '1' } });
+    fireEvent.click(await screen.findByRole('button', { name: /Weiter zur Riegeneinteilung/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Alex Test/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Boden.*Bahn 2/ }));
+    fireEvent.click(await screen.findByRole('heading', { name: 'A' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'device-Boden' }));
+    await screen.findByRole('heading', { name: 'Bewertung' });
+    await waitFor(() => expect(screen.getByTestId('scoring-participants')).toHaveTextContent(/^2$/));
+  });
+
+  it('lets the user continue manually when assignments fail to load', async () => {
+    mockApi();
+    const original = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).includes('/judge-assignments/')
+        ? Promise.resolve({ ok: false, status: 503 } as Response)
+        : original(input, init)));
+    render(<JuryPortal />);
+    fireEvent.change(await screen.findByRole('combobox'), { target: { value: '1' } });
+    const next = await screen.findByRole('button', { name: /Weiter zur Riegeneinteilung/ });
+    await waitFor(() => expect(next).toBeEnabled());
+    fireEvent.click(next);
+    expect(await screen.findByRole('alert')).toHaveTextContent('konnten nicht geladen werden');
+    fireEvent.click(screen.getByRole('button', { name: 'Ohne Einteilung fortfahren' }));
+    expect(await screen.findByRole('heading', { name: 'A' })).toBeInTheDocument();
+  });
+
+  it('warns about outdated assignments instead of offering them as stations', async () => {
+    mockApi(undefined, { stations: [
+      { round: 1, lane: 2, disciplineId: 100, disciplineName: 'Boden', stale: true,
+        judges: [{ staffId: 7, firstName: 'Alex', lastName: 'Test', club: null }] },
+    ] });
+    render(<JuryPortal />);
+    fireEvent.change(await screen.findByRole('combobox'), { target: { value: '1' } });
+    const next = await screen.findByRole('button', { name: /Weiter zur Riegeneinteilung/ });
+    await waitFor(() => expect(next).toBeEnabled());
+    fireEvent.click(next);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Nicht mehr gültige Einteilungen');
+    expect(screen.queryByRole('button', { name: /Alex Test/ })).not.toBeInTheDocument();
   });
 
   it('asks for the Bahn when the discipline is offered on several Bahnen', async () => {
