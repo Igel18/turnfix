@@ -5,7 +5,9 @@
  */
 
 import { useTranslation } from 'react-i18next';
+import { useEffect, useState } from 'react';
 import { normalizeScoreInput, getPlaceholder } from '@/utils/inputMaskUtils';
+import { containsScoreLetters, SCORE_LETTERS_ERROR } from '@turnfix/shared/dist/scoreFormatter';
 import { SquadLabel } from '@/components/SquadLabel';
 import type { EventSquad } from '@/hooks/useEventSquads';
 
@@ -48,6 +50,12 @@ export const TeamScoreTable = ({
   calculateFinalScore
 }: TeamScoreTableProps) => {
   const { t } = useTranslation();
+  const [rejectedFields, setRejectedFields] = useState<Set<string>>(() => new Set());
+  const fieldIds = disciplineFields.map(field => field.id).join(',');
+
+  useEffect(() => {
+    setRejectedFields(new Set());
+  }, [team.id, fieldIds]);
 
   // Get non-final fields for table columns
   const scoreFields = disciplineFields.filter(f => !f.isFinalScore);
@@ -61,6 +69,9 @@ export const TeamScoreTable = ({
     const key = `team-${team.id}-attempt-${attempt}-field-${fieldId}`;
     return scoreMatrix[key] || '';
   };
+
+  const isRejected = (attempt: number, fieldId: number) =>
+    rejectedFields.has(`${attempt}:${fieldId}`) || containsScoreLetters(getScoreValue(attempt, fieldId));
 
   const getFinalScoreDisplay = (attempt: number): string => {
     const result = calculateFinalScore(attempt);
@@ -162,10 +173,21 @@ export const TeamScoreTable = ({
                       type="text"
                       inputMode="decimal"
                       value={getScoreValue(attempt, field.id)}
+                      aria-invalid={isRejected(attempt, field.id)}
                       onChange={(e) => {
-                        onScoreChange(attempt, field.id, e.target.value);
+                        const value = e.target.value;
+                        const rejected = containsScoreLetters(value);
+                        const key = `${attempt}:${field.id}`;
+                        setRejectedFields(prev => {
+                          const next = new Set(prev);
+                          if (rejected) next.add(key);
+                          else next.delete(key);
+                          return next;
+                        });
+                        if (!rejected) onScoreChange(attempt, field.id, value);
                       }}
                       onBlur={(e) => {
+                        if (scoreFields.some(item => isRejected(attempt, item.id))) return;
                         // Normalize score using utility function
                         const normalized = normalizeScoreInput(e.target.value, inputMask);
                         if (normalized !== e.target.value) {
@@ -176,6 +198,9 @@ export const TeamScoreTable = ({
                       className="w-20 px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
                       placeholder={getPlaceholder(inputMask)}
                     />
+                    {isRejected(attempt, field.id) && (
+                      <div role="alert" className="mt-1 text-xs text-red-600">{SCORE_LETTERS_ERROR}</div>
+                    )}
                   </td>
                 ))}
                 {finalField && (

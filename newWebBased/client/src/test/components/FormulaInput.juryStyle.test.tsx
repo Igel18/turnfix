@@ -9,7 +9,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { FormulaInput } from '@/components/FormulaInput';
 
 // ── Hoisted mock so it's available inside the vi.mock factory ──────────────
@@ -56,6 +56,24 @@ const makeReturn = (
 
 describe('FormulaInput – juryStyle', () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it.each([false, true])('rejects letters and does not normalize the old value on blur (juryStyle=%s)', (juryStyle) => {
+    const model = makeReturn('A + B', [
+      { id: 1, name: 'D-Note', isFinalScore: false },
+      { id: 2, name: 'E-Note', isFinalScore: false },
+      { id: 3, name: 'Endwert', isFinalScore: true },
+    ]);
+    mockUseFormulaFields.mockReturnValue(model);
+    render(<FormulaInput formula="A + B" showTitle={false} juryStyle={juryStyle} />);
+    const input = screen.getAllByRole('textbox')[0];
+    fireEvent.change(input, { target: { value: '12abc' } });
+    expect(model.updateFieldValue).not.toHaveBeenCalled();
+    expect(screen.getByText('Buchstaben sind nicht erlaubt.')).toBeInTheDocument();
+    fireEvent.blur(input);
+    expect(model.normalizeFieldValue).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: '7,5' } });
+    expect(model.updateFieldValue).toHaveBeenCalledWith(1, '7,5');
+  });
 
   it('shows exactly 1 input for "1*x" even when 6 DB fields exist', () => {
     mockUseFormulaFields.mockReturnValue(makeReturn('1*x', [

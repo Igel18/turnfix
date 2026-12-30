@@ -35,6 +35,7 @@ import type {
 interface UseScoreHandlersReturn {
   handleScoreChange: (participantId: number, disciplineId: number | string, value: string) => void;
   handleFieldScoreChange: (participantId: number, fieldId: number, value: string) => void;
+  cancelFieldScoreSave: (participantId: number, fieldId: number) => void;
   handleSquadChange: (squadName: string) => void;
   handleDisciplineChange: (disciplineValue: number | string) => void;
   handleExportCSV: () => void;
@@ -87,6 +88,12 @@ export function useScoreHandlers({
     }, 1000)); // Save 1 second after user stops typing
   };
 
+  const cancelFieldScoreSave = (participantId: number, fieldId: number) => {
+    const key = fieldScoreKey(participantId, fieldId);
+    clearTimeout(fieldSaveTimeouts.current.get(key));
+    fieldSaveTimeouts.current.delete(key);
+  };
+
   // Handle squad selection change (update context)
   const handleSquadChange = (squadName: string) => {
     // Store in context
@@ -137,6 +144,7 @@ export function useScoreHandlers({
   return {
     handleScoreChange,
     handleFieldScoreChange,
+    cancelFieldScoreSave,
     handleSquadChange,
     handleDisciplineChange,
     handleExportCSV

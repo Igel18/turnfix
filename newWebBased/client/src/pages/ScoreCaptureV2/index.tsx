@@ -172,6 +172,7 @@ export default function ScoreCaptureV2() {
   const {
     handleScoreChange: _handleScoreChange,
     handleFieldScoreChange,
+    cancelFieldScoreSave,
     handleSquadChange,
     handleDisciplineChange,
   } = useScoreHandlers({
@@ -534,6 +535,9 @@ export default function ScoreCaptureV2() {
               loading={isSaving}
               onScoreChange={setScore}
               onFieldChange={handleFieldChange}
+              onRejectedField={fieldId => {
+                if (currentOriginalParticipant) cancelFieldScoreSave(currentOriginalParticipant.id, fieldId);
+              }}
               onSave={handleSave}
               onNavigate={handleNavigate}
               statuses={statuses}

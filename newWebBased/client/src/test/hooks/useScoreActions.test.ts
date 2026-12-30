@@ -111,6 +111,27 @@ describe('useScoreActions', () => {
     expect(apiPost).not.toHaveBeenCalled();
   });
 
+  it('refuses letter-containing scores and field values before parsing', async () => {
+    const { apiPost } = await import('@/utils/api');
+    const alert = vi.spyOn(window, 'alert').mockImplementation(() => {});
+    const { result } = renderHook(() => useScoreActions({
+      competitionId: '100',
+      competitions: [],
+      participants: [],
+      disciplines: [{ int_disziplinid: 5, var_name: 'Boden', attempts: 1 }],
+      displayDisciplines: [],
+      scoreMatrix: {},
+      selectedEvent: null,
+      selectedCompetition: null,
+      evaluateFormula: () => 0,
+    }));
+    await result.current.saveScore(11, 5, '12abc');
+    await result.current.saveFieldScore(11, { id: 101, name: 'A', disciplineId: 5 } as any, '12abc');
+    expect(apiPost).not.toHaveBeenCalled();
+    expect(alert).toHaveBeenCalledTimes(2);
+    alert.mockRestore();
+  });
+
   it('TDD: saveFieldScore persists explicit latest field value when matrix is stale', async () => {
     const { apiPost } = await import('@/utils/api');
     vi.mocked(apiPost).mockResolvedValue({ success: true, data: { id: 1 } } as any);

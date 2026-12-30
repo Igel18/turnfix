@@ -30,7 +30,11 @@ const discipline = {
 const participant = { id: 1, name: 'Anna', startNumber: 5, clubName: 'TV', currentScore: null, wertungenId: 1, statusId: null, statusName: null, statusColor: null } as any;
 
 // Mimics ScoreCaptureV2: saved field values are fed back as fieldScores.
-const Harness = ({ onFieldChange, onSave }: { onFieldChange: (id: number, v: string) => void; onSave: (v: any) => void }) => {
+const Harness = ({ onFieldChange, onSave, onRejectedField }: {
+  onFieldChange: (id: number, v: string) => void;
+  onSave: (v: any) => void;
+  onRejectedField?: (id: number) => void;
+}) => {
   const [fieldScores, setFieldScores] = useState<Record<number, number>>({});
   return (
     <ScoringPanel
@@ -49,6 +53,7 @@ const Harness = ({ onFieldChange, onSave }: { onFieldChange: (id: number, v: str
         setFieldScores(prev => ({ ...prev, [id]: n }));
       }}
       onSave={onSave}
+      onRejectedField={onRejectedField}
       onNavigate={vi.fn()}
       getScoreValidation={() => ({ isValid: true, message: '' })}
       statuses={[]}
@@ -136,5 +141,29 @@ describe('ScoreCaptureV2 ScoringPanel – A + B - C', () => {
     onFieldChange.mock.calls.forEach(([id, v]) => { lastValueByField[id] = v; });
     expect(lastValueByField[101]).toBe('5');
     expect(lastValueByField[102]).toBe('7.5');
+  });
+
+  it('rejects mixed pasted text without saving a partial field or total', async () => {
+    const onFieldChange = vi.fn();
+    const onSave = vi.fn();
+    const onRejectedField = vi.fn();
+    await act(async () => { render(<Harness onFieldChange={onFieldChange} onSave={onSave} onRejectedField={onRejectedField} />); });
+    await type(inputs()[0], '5');
+    await type(inputs()[1], '7,5');
+    onFieldChange.mockClear();
+    await type(inputs()[0], '12abc');
+    expect(inputs()[0]).toHaveValue('5');
+    expect(onFieldChange).not.toHaveBeenCalled();
+    expect(onRejectedField).toHaveBeenCalledWith(101);
+    expect(screen.getByText('Buchstaben sind nicht erlaubt.')).toBeInTheDocument();
+    expect(screen.getByTestId('save-score-button')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('save-score-button'));
+    expect(onSave).not.toHaveBeenCalled();
+    await type(inputs()[1], '8');
+    expect(onFieldChange).not.toHaveBeenCalledWith(101, '5');
+    expect(onFieldChange).toHaveBeenCalledWith(102, '8');
+    await type(inputs()[0], '6');
+    fireEvent.click(screen.getByTestId('save-score-button'));
+    expect(onSave).toHaveBeenCalledWith(14);
   });
 });

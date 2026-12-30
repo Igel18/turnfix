@@ -15,6 +15,7 @@ import { MISSING_ICON_EMOJI } from '../../../utils/iconUtils';
 // @turnfix/shared can be re-added here with the device-scoped status value.
 // import { StatusBadge } from '@turnfix/shared';
 import { normalizeScoreInput, getScorePlaceholder, formatScore } from '../../../utils/scoreFormatter';
+import { containsScoreLetters, SCORE_LETTERS_ERROR } from '@turnfix/shared/dist/scoreFormatter';
 import { getRotationSections } from '../../../utils/rotationHelpers';
 import { 
   applyBuiltInFormula, 
@@ -513,6 +514,17 @@ const ScoreInputPanel: React.FC<ScoreInputPanelProps> = ({
 }) => {
   const [resolvedFormula, setResolvedFormula] = React.useState<string>(selectedDevice?.var_formel || '');
   const [formulaLoading, setFormulaLoading] = React.useState(false);
+  const [rejectedInput, setRejectedInput] = React.useState(false);
+
+  React.useEffect(() => {
+    setRejectedInput(false);
+  }, [currentParticipantIndex, selectedDevice?.disciplineId]);
+
+  const handleScoreChange = (value: string) => {
+    const rejected = containsScoreLetters(value);
+    setRejectedInput(rejected);
+    if (!rejected) onScoreChange(value);
+  };
 
   // Focus the score input whenever the active participant changes
   const simpleInputRef = React.useRef<HTMLInputElement>(null);
@@ -583,7 +595,9 @@ const ScoreInputPanel: React.FC<ScoreInputPanelProps> = ({
     formulaId: selectedDevice?.int_formelid || null
   });
 
-  const validation = getScoreValidation(score);
+  const validation = rejectedInput
+    ? { isValid: false, message: SCORE_LETTERS_ERROR }
+    : getScoreValidation(score);
 
   return (
     <div className="flex-1 flex items-center justify-center bg-gradient-to-br from-gray-50 to-blue-50 p-2 sm:p-4">
@@ -623,6 +637,8 @@ const ScoreInputPanel: React.FC<ScoreInputPanelProps> = ({
                       .filter(f => !f.isEndValue && !f.isStartValue)
                       .map(f => ({ id: f.id, name: f.name }))}
                     disableMissingFields
+                    rejectLetters
+                    onRejectedInputChange={setRejectedInput}
                     initialValues={loadedJuryResults}
                     onScoreChange={(calculatedScore, fieldValues) => {
                       onCalculationComplete(calculatedScore, fieldValues);
@@ -646,9 +662,7 @@ const ScoreInputPanel: React.FC<ScoreInputPanelProps> = ({
                   unit={selectedDevice?.var_einheit || ''}
                   maxScore={selectedDevice?.maxScore}
                   placeholder={getScorePlaceholder(selectedDevice?.int_berechnung || 2)}
-                  onChange={(value) => {
-                    onScoreChange(value);
-                  }}
+                  onChange={handleScoreChange}
                   onBlur={() => {
                     const normalized = normalizeScoreInput(score, selectedDevice?.int_berechnung || 2);
                     if (normalized !== score) {
@@ -677,7 +691,8 @@ const ScoreInputPanel: React.FC<ScoreInputPanelProps> = ({
                       type="text"
                       inputMode="decimal"
                       value={score}
-                      onChange={(e) => onScoreChange(e.target.value)}
+                      onChange={(e) => handleScoreChange(e.target.value)}
+                      aria-invalid={!validation.isValid}
                       onBlur={(e) => {
                         const normalized = normalizeScoreInput(e.target.value, selectedDevice?.int_berechnung || 2);
                         if (normalized !== e.target.value) {
@@ -693,7 +708,7 @@ const ScoreInputPanel: React.FC<ScoreInputPanelProps> = ({
                       autoFocus
                     />
                     {!validation.isValid && (
-                      <div className="absolute left-0 right-0 mt-1 text-xs text-red-600 bg-red-100 border border-red-200 rounded px-2 py-1 text-center z-10">
+                      <div role="alert" className="absolute left-0 right-0 mt-1 text-xs text-red-600 bg-red-100 border border-red-200 rounded px-2 py-1 text-center z-10">
                         ⚠️ {validation.message}
                       </div>
                     )}
@@ -705,7 +720,7 @@ const ScoreInputPanel: React.FC<ScoreInputPanelProps> = ({
               <div className="flex flex-col space-y-1.5">
                 <button
                   onClick={onScoreSubmit}
-                  disabled={score.trim() === '' || loading}
+                  disabled={score.trim() === '' || loading || rejectedInput}
                   className="w-full bg-green-600 text-white py-2 sm:py-3 px-4 rounded-lg text-sm sm:text-lg font-bold hover:bg-green-700 active:bg-green-800 disabled:opacity-50 disabled:cursor-not-allowed shadow-md transition-all transform active:scale-98"
                 >
                   {loading ? '💾 Speichert...' : '✓ Bewertung speichern'}

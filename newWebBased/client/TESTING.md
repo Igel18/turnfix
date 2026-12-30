@@ -75,6 +75,19 @@ Centralized testing utilities and mocks.
 
 ## Testing Modes
 
+### Isolated Jury Portal browser tests
+
+From `newWebBased/client`, run `npm run e2e:jury:isolated`. The command builds
+the shared package and starts a dedicated Jury Vite server on port 41749;
+set `TURNFIX_JURY_E2E_PORT` to use another free port. API responses are mocked
+in the browser and the server's API proxy is disabled, so these tests do not
+access a database. They verify browser scoring workflows at desktop and tablet
+sizes, not integration with the real backend or database.
+
+For the TurnFix scoring views, run `npm run e2e:turnfix:isolated`. This also
+uses mocked API responses and a dedicated server without an API proxy, on
+port 41750 (override with `TURNFIX_CLIENT_E2E_PORT`).
+
 ### 1. Mock Mode (Default)
 Tests run with completely mocked APIs and data.
 ```bash

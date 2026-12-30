@@ -8,6 +8,7 @@
 import { apiPost } from '@/utils/api';
 import { useTranslation } from 'react-i18next';
 import { parseScoreInput } from '@/utils/scoreFormatter';
+import { containsScoreLetters, SCORE_LETTERS_ERROR } from '@turnfix/shared/dist/scoreFormatter';
 import { fieldScoreKey } from '../utils/scoreKeys';
 import { evaluationForDiscipline } from '../utils/evaluation';
 import type { 
@@ -76,6 +77,10 @@ export function useScoreActions({
     if (scoreValue === '' || scoreValue === null || scoreValue === undefined) {
       console.log('❌ No valid score value to save:', scoreValue)
       return null
+    }
+    if (typeof scoreValue === 'string' && containsScoreLetters(scoreValue)) {
+      alert(SCORE_LETTERS_ERROR);
+      return null;
     }
     
     // Only save if we have a valid numeric discipline ID
@@ -208,6 +213,10 @@ export function useScoreActions({
     if (fieldValue === '' || fieldValue === null || fieldValue === undefined) {
       console.log(`Skipping save for empty field: ${fieldKey}`)
       return
+    }
+    if (typeof fieldValue === 'string' && containsScoreLetters(fieldValue)) {
+      alert(SCORE_LETTERS_ERROR);
+      return;
     }
     
     const numericValue = typeof fieldValue === 'string' ? parseScoreInput(fieldValue) : fieldValue

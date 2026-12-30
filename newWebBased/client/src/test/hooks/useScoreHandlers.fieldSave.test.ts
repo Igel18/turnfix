@@ -65,6 +65,18 @@ describe('useScoreHandlers.handleFieldScoreChange auto-save', () => {
     expect(saveFieldScore).toHaveBeenCalledWith(1, fieldA, '7.5');
   });
 
+  it('cancels only the rejected field while preserving other pending saves', () => {
+    const { result, saveFieldScore } = setup();
+    act(() => {
+      result.current.handleFieldScoreChange(1, 101, '12');
+      result.current.handleFieldScoreChange(1, 102, '5');
+      result.current.cancelFieldScoreSave(1, 101);
+      vi.advanceTimersByTime(2000);
+    });
+    expect(saveFieldScore).not.toHaveBeenCalledWith(1, fieldA, '12');
+    expect(saveFieldScore).toHaveBeenCalledWith(1, fieldB, '5');
+  });
+
   it('still saves a pending field after the user navigated to another participant', () => {
     const { result, saveFieldScore } = setup();
 
