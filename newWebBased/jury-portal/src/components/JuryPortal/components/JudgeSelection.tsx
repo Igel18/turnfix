@@ -6,7 +6,7 @@ interface Props {
   loading: boolean;
   error: boolean;
   stationLoading: boolean;
-  onSelect: (station: JudgeStation) => void;
+  onSelect: (station: JudgeStation, judgeName: string) => void;
   onManual: () => void;
   onBack: () => void;
   onRetry: () => void;
@@ -19,6 +19,8 @@ export default function JudgeSelection({ stations, loading, error, stationLoadin
   const judges = Array.from(new Map(validStations.flatMap(station => station.judges)
     .map(judge => [judge.staffId, judge])).values());
   const selected = judges.find(judge => judge.staffId === judgeId);
+  const judgeName = (judge: typeof judges[number]) =>
+    [judge.firstName, judge.lastName].filter(Boolean).join(' ') || `Kampfrichter ${judge.staffId}`;
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
       <div className="max-w-2xl mx-auto bg-white rounded-lg shadow-lg p-8">
@@ -37,7 +39,7 @@ export default function JudgeSelection({ stations, loading, error, stationLoadin
             {judges.map(judge => (
               <button key={judge.staffId} onClick={() => setJudgeId(judge.staffId)}
                 className="border rounded-lg p-4 text-left hover:border-blue-500">
-                {[judge.firstName, judge.lastName].filter(Boolean).join(' ') || `Kampfrichter ${judge.staffId}`}
+                {judgeName(judge)}
                 {judge.club && <span className="text-gray-500"> · {judge.club}</span>}
               </button>
             ))}
@@ -46,7 +48,7 @@ export default function JudgeSelection({ stations, loading, error, stationLoadin
         )}
         {selected && <div className="grid gap-3">
           {validStations.filter(station => station.judges.some(judge => judge.staffId === selected.staffId)).map(station => (
-            <button key={`${station.round}-${station.lane}-${station.disciplineId}`} onClick={() => onSelect(station)}
+            <button key={`${station.round}-${station.lane}-${station.disciplineId}`} onClick={() => onSelect(station, judgeName(selected))}
               disabled={stationLoading} className="border rounded-lg p-4 text-left hover:border-blue-500 disabled:opacity-50">
               {station.disciplineName || `Gerät ${station.disciplineId}`} · Durchgang {station.round} · Bahn {station.lane}
             </button>

@@ -7,6 +7,7 @@ interface ScoringContextBarProps {
   squadName: string | undefined;
   squadColors?: Pick<Squad, 'backgroundColor' | 'textColor'> | null;
   bahn: number | null;
+  judgeName?: string;
 }
 
 interface ContextEntry {
@@ -15,8 +16,9 @@ interface ContextEntry {
   value: string;
 }
 
-const ScoringContextBar: React.FC<ScoringContextBarProps> = ({ durchgang, squadName, squadColors, bahn }) => {
+const ScoringContextBar: React.FC<ScoringContextBarProps> = ({ durchgang, squadName, squadColors, bahn, judgeName }) => {
   const entries: ContextEntry[] = [
+    judgeName && { key: 'judge', label: 'Kampfrichter', value: judgeName },
     durchgang !== null && { key: 'durchgang', label: 'Durchgang', value: String(durchgang) },
     squadName && { key: 'squad', label: 'Riege', value: squadName },
     bahn !== null && { key: 'bahn', label: 'Bahn', value: String(bahn) },
