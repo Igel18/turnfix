@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { CheckCircleIcon } from '@heroicons/react/24/outline';
 import UnifiedModal from '@/components/UnifiedModal';
 import { BlueInfoBox } from '@/components/InfoBoxes';
+import { containsScoreLetters, SCORE_LETTERS_ERROR } from '@turnfix/shared/dist/scoreFormatter';
 
 export interface ScoreField {
   id: number;
@@ -86,6 +87,11 @@ export const UnifiedScoreEntry: React.FC<UnifiedScoreEntryProps> = ({
 }) => {
   const { t } = useTranslation();
   const [localFinalScore, setLocalFinalScore] = useState<number | null>(null);
+  const [rejectedFields, setRejectedFields] = useState<Set<number>>(() => new Set());
+
+  useEffect(() => {
+    setRejectedFields(new Set());
+  }, [isOpen, attempt]);
 
   useEffect(() => {
     if (onCalculate) {
@@ -113,6 +119,14 @@ export const UnifiedScoreEntry: React.FC<UnifiedScoreEntryProps> = ({
   };
 
   const handleChange = (fieldId: number, value: string) => {
+    const rejected = containsScoreLetters(value);
+    setRejectedFields(prev => {
+      const next = new Set(prev);
+      if (rejected) next.add(fieldId);
+      else next.delete(fieldId);
+      return next;
+    });
+    if (rejected) return;
     const numValue = parseValue(value);
     onChange(fieldId, numValue);
   };
@@ -200,7 +214,9 @@ export const UnifiedScoreEntry: React.FC<UnifiedScoreEntryProps> = ({
                     inputMode="decimal"
                     value={getValue(field.id)}
                     onChange={(e) => handleChange(field.id, e.target.value)}
+                    aria-invalid={rejectedFields.has(field.id)}
                     onBlur={(e) => {
+                      if (rejectedFields.has(field.id)) return;
                       const val = parseValue(e.target.value);
                       if (val !== null) {
                         e.target.value = formatValue(val);
@@ -214,6 +230,9 @@ export const UnifiedScoreEntry: React.FC<UnifiedScoreEntryProps> = ({
                     } ${saving && !field.isFinalScore ? 'bg-gray-100 cursor-not-allowed' : ''}`}
                     placeholder={`0.${'0'.repeat(getDecimalPlaces(calculationType))}`}
                   />
+                  {rejectedFields.has(field.id) && (
+                    <div role="alert" className="mt-1 text-xs text-red-600">{SCORE_LETTERS_ERROR}</div>
+                  )}
                   {field.isFinalScore && (
                     <p className="mt-1 text-xs text-gray-500">
                       {t('scoreCapture.calculatedAutomatically')}
@@ -261,7 +280,7 @@ export const UnifiedScoreEntry: React.FC<UnifiedScoreEntryProps> = ({
             <button
               type="button"
               onClick={onSave}
-              disabled={saving || fields.length === 0}
+              disabled={saving || fields.length === 0 || rejectedFields.size > 0}
               className="inline-flex items-center px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
             >
               {saving ? (

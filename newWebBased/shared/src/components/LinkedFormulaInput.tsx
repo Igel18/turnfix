@@ -21,6 +21,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { extractFormulaSymbols, calculateFormula } from '../formulaUtils';
+import { containsScoreLetters, SCORE_LETTERS_ERROR } from '../scoreFormatter';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -58,6 +59,11 @@ export interface LinkedFormulaInputProps {
   /** Auto-focus the first input on mount */
   autoFocusFirst?: boolean;
 
+  /** Reject letters in editable fields and report whether any input was rejected. */
+  rejectLetters?: boolean;
+  onRejectedInputChange?: (hasRejectedInput: boolean) => void;
+  onFieldValidityChange?: (symbol: string, rejected: boolean) => void;
+
   /**
    * Called whenever any field changes. Provides the calculated result and
    * the current map of symbol → numeric value.
@@ -81,9 +87,13 @@ export const LinkedFormulaInput: React.FC<LinkedFormulaInputProps> = ({
   disciplineFields = [],
   initialValues = {},
   autoFocusFirst = false,
+  rejectLetters = false,
+  onRejectedInputChange,
+  onFieldValidityChange,
   onScoreChange,
   className = '',
 }) => {
+  const inputId = React.useId();
   const symbols = extractFormulaSymbols(formula);
 
   const formatEditableValue = (value: number): string => {
@@ -108,6 +118,7 @@ export const LinkedFormulaInput: React.FC<LinkedFormulaInputProps> = ({
   });
 
   const [calculatedScore, setCalculatedScore] = useState<number | null>(null);
+  const [rejectedSymbols, setRejectedSymbols] = useState<Set<string>>(() => new Set());
 
   // Only show the result once the user has typed something or initialValues were given
   const [hasInput, setHasInput] = useState(
@@ -163,6 +174,21 @@ export const LinkedFormulaInput: React.FC<LinkedFormulaInputProps> = ({
   // ── Handlers ──────────────────────────────────────────────────────────────
 
   const handleChange = (symbol: string, raw: string) => {
+    if (rejectLetters) {
+      const next = new Set(rejectedSymbols);
+      if (containsScoreLetters(raw)) {
+        next.add(symbol);
+      } else {
+        next.delete(symbol);
+      }
+      setRejectedSymbols(next);
+      onRejectedInputChange?.(next.size > 0);
+      onFieldValidityChange?.(symbol, next.has(symbol));
+      if (next.has(symbol)) {
+        return;
+      }
+    }
+
     touchedSymbols.current.add(symbol);
     setHasInput(true);
     setFieldInputs(prev => ({ ...prev, [symbol]: raw }));
@@ -197,20 +223,25 @@ export const LinkedFormulaInput: React.FC<LinkedFormulaInputProps> = ({
         const fieldName = field?.name ?? symbol;
         return (
           <div key={symbol}>
-            <label className={`block text-xs font-medium mb-1 ${isMissingField ? 'text-gray-400' : 'text-gray-700'}`}>
+            <label htmlFor={`${inputId}-${index}`} className={`block text-xs font-medium mb-1 ${isMissingField ? 'text-gray-400' : 'text-gray-700'}`}>
               {symbol}: {fieldName}{isMissingField ? ' (nicht konfiguriert)' : ''}
             </label>
             <input
+              id={`${inputId}-${index}`}
               type="text"
               inputMode="decimal"
               value={fieldInputs[symbol] ?? ''}
               onChange={e => handleChange(symbol, e.target.value)}
+              aria-invalid={rejectedSymbols.has(symbol)}
               onBlur={() => handleBlur(symbol)}
               placeholder={placeholder}
               disabled={disabled || isMissingField}
               autoFocus={autoFocusFirst && index === 0}
               className={`w-full text-3xl sm:text-4xl text-center p-2 sm:p-3 border-2 rounded-lg focus:outline-none focus:border-blue-500 font-bold disabled:opacity-50 disabled:cursor-not-allowed ${isMissingField ? 'border-gray-200 bg-gray-100 text-gray-400' : 'text-blue-900 bg-blue-50'}`}
             />
+            {rejectedSymbols.has(symbol) && (
+              <div role="alert" className="mt-1 text-xs text-red-600">{SCORE_LETTERS_ERROR}</div>
+            )}
           </div>
         );
       })}

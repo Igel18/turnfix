@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import EntityScoringSelector from '@/components/EntityScoringSelector';
 import { TeamScoreTable } from '@/pages/GroupTeamScoring/components/TeamScoreTable';
 
@@ -48,5 +48,35 @@ describe('team scoring squad colors', () => {
       />,
     );
     expect(screen.getByText(squad.name)).toHaveStyle({ backgroundColor: '#ff0000', color: '#ffffff' });
+  });
+
+  it('blocks autosave for an attempt until every rejected field is corrected', () => {
+    const onScoreChange = vi.fn();
+    const onSaveScore = vi.fn().mockResolvedValue(undefined);
+    render(
+      <TeamScoreTable
+        team={{ id: 1 }}
+        disciplineFields={[
+          { id: 1, name: 'A', isFinalScore: false },
+          { id: 2, name: 'B', isFinalScore: false },
+        ]}
+        maxAttempts={1}
+        inputMask="0.000"
+        onScoreChange={onScoreChange}
+        onSaveScore={onSaveScore}
+        scoreMatrix={{ 'team-1-attempt-1-field-1': '12', 'team-1-attempt-1-field-2': '5' }}
+        calculateFinalScore={() => null}
+      />,
+    );
+    const [a, b] = screen.getAllByRole('textbox');
+    fireEvent.change(a, { target: { value: '12abc' } });
+    expect(a).toHaveValue('12');
+    expect(onScoreChange).not.toHaveBeenCalled();
+    fireEvent.blur(b);
+    expect(onSaveScore).not.toHaveBeenCalled();
+    expect(screen.getByText('Buchstaben sind nicht erlaubt.')).toBeInTheDocument();
+    fireEvent.change(a, { target: { value: '12,5' } });
+    fireEvent.blur(a);
+    expect(onSaveScore).toHaveBeenCalledWith(1);
   });
 });

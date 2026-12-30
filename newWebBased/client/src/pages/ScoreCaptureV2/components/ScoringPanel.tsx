@@ -18,6 +18,7 @@ import {
   extractFormulaSymbols,
 } from '@turnfix/shared';
 import { normalizeScoreInput, getScorePlaceholder } from '@/utils/scoreFormatter';
+import { containsScoreLetters, SCORE_LETTERS_ERROR } from '@turnfix/shared/dist/scoreFormatter';
 import type { Discipline, DisciplineField, Status } from '@/types/ScoreCapture.types';
 import type { ParticipantListItem } from '../ScoreCaptureV2.types';
 
@@ -41,6 +42,7 @@ export interface ScoringPanelProps {
   loading: boolean;
   onScoreChange: (value: string) => void;
   onFieldChange: (fieldId: number, value: string) => void;
+  onRejectedField?: (fieldId: number) => void;
   /**
    * Called when user clicks "Wertung speichern".
    * Receives the score to save. For builtInFormula the calculated result is
@@ -68,6 +70,7 @@ export const ScoringPanel: React.FC<ScoringPanelProps> = ({
   loading,
   onScoreChange,
   onFieldChange,
+  onRejectedField,
   onSave,
   onNavigate,
   getScoreValidation,
@@ -83,6 +86,19 @@ export const ScoringPanel: React.FC<ScoringPanelProps> = ({
     (discipline as any)?.var_formel || ''
   );
   const [formulaLoading, setFormulaLoading] = useState(false);
+  const [rejectedInput, setRejectedInput] = useState(false);
+  const rejectedSymbols = useRef(new Set<string>());
+
+  useEffect(() => {
+    setRejectedInput(false);
+    rejectedSymbols.current.clear();
+  }, [participant?.id, discipline?.int_disziplinid]);
+
+  const handleScoreChange = (value: string) => {
+    const rejected = containsScoreLetters(value);
+    setRejectedInput(rejected);
+    if (!rejected) onScoreChange(value);
+  };
 
   // Track calculated result for builtInFormula and linkedFormula modes
   const [linkedCalcResult, setLinkedCalcResult] = useState<number | null>(null);
@@ -146,7 +162,10 @@ export const ScoringPanel: React.FC<ScoringPanelProps> = ({
     formula: resolvedFormula,
     formulaId: (discipline as any)?.int_formelid ?? null,
   });
-  const validation = getScoreValidation(score);
+  const hasRejectedInput = rejectedInput || containsScoreLetters(score);
+  const validation = hasRejectedInput
+    ? { isValid: false, message: SCORE_LETTERS_ERROR }
+    : getScoreValidation(score);
   const unit: string = (discipline as any)?.var_einheit || '';
   const maxScore = discipline?.maxScore;
 
@@ -172,6 +191,7 @@ export const ScoringPanel: React.FC<ScoringPanelProps> = ({
       : null;
 
   const handleSaveClick = () => {
+    if (hasRejectedInput) return;
     if (inputMode === 'builtInFormula') {
       // Persist the raw user input, consistent with ScoreCapture/Jury Portal.
       // Formula transformation is applied for ranking display, not DB storage.
@@ -184,7 +204,7 @@ export const ScoringPanel: React.FC<ScoringPanelProps> = ({
     }
   };
 
-  const isSaveDisabled = loading || (
+  const isSaveDisabled = loading || hasRejectedInput || (
     inputMode === 'simple' ? score.trim() === '' :
     inputMode === 'builtInFormula' ? score.trim() === '' :
     linkedCalcResult === null
@@ -239,6 +259,18 @@ export const ScoringPanel: React.FC<ScoringPanelProps> = ({
                 disciplineFields={disciplineFields
                   .filter(f => !f.isFinalScore && !f.isStartingScore)
                   .map(f => ({ id: f.id, name: f.name }))}
+                rejectLetters
+                onRejectedInputChange={setRejectedInput}
+                onFieldValidityChange={(symbol, rejected) => {
+                  if (rejected) {
+                    rejectedSymbols.current.add(symbol);
+                    const index = extractFormulaSymbols(resolvedFormula).indexOf(symbol);
+                    const field = disciplineFields.filter(f => !f.isFinalScore && !f.isStartingScore)[index];
+                    if (field) onRejectedField?.(field.id);
+                  } else {
+                    rejectedSymbols.current.delete(symbol);
+                  }
+                }}
                 initialValues={linkedInitialValues}
                 onScoreChange={(result, fieldValues) => {
                   setLinkedCalcResult(result);
@@ -247,7 +279,7 @@ export const ScoringPanel: React.FC<ScoringPanelProps> = ({
                   const nonFinal = disciplineFields.filter(f => !f.isFinalScore && !f.isStartingScore);
                   symbols.forEach((sym, idx) => {
                     const f = nonFinal[idx];
-                    if (f && fieldValues[sym] !== undefined) {
+                    if (f && !rejectedSymbols.current.has(sym) && fieldValues[sym] !== undefined) {
                       onFieldChange(f.id, String(fieldValues[sym]));
                     }
                   });
@@ -267,8 +299,9 @@ export const ScoringPanel: React.FC<ScoringPanelProps> = ({
               unit={unit}
               maxScore={maxScore}
               placeholder={getScorePlaceholder(decimalPlaces)}
-              onChange={onScoreChange}
+              onChange={handleScoreChange}
               onBlur={() => {
+                if (hasRejectedInput) return;
                 const n = normalizeScoreInput(score, decimalPlaces);
                 if (n !== score) onScoreChange(n);
               }}
@@ -295,8 +328,10 @@ export const ScoringPanel: React.FC<ScoringPanelProps> = ({
                   inputMode="decimal"
                   data-testid="score-input"
                   value={score}
-                  onChange={e => onScoreChange(e.target.value)}
+                  onChange={e => handleScoreChange(e.target.value)}
+                  aria-invalid={!validation.isValid}
                   onBlur={e => {
+                    if (hasRejectedInput) return;
                     const n = normalizeScoreInput(e.target.value, decimalPlaces);
                     if (n !== e.target.value) onScoreChange(n);
                   }}
@@ -310,7 +345,7 @@ export const ScoringPanel: React.FC<ScoringPanelProps> = ({
                   autoFocus
                 />
                 {!validation.isValid && (
-                  <div className="absolute left-0 right-0 mt-1 text-xs text-red-600 bg-red-100 border border-red-200 rounded px-2 py-1 text-center">
+                  <div role="alert" className="absolute left-0 right-0 mt-1 text-xs text-red-600 bg-red-100 border border-red-200 rounded px-2 py-1 text-center">
                     ⚠️ {validation.message}
                   </div>
                 )}

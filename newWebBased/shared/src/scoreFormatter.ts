@@ -195,6 +195,12 @@ export function clearDisciplineCache(): void {
 // Input helpers
 // ---------------------------------------------------------------------------
 
+export const SCORE_LETTERS_ERROR = 'Buchstaben sind nicht erlaubt.';
+
+export function containsScoreLetters(input: string): boolean {
+  return /\p{L}/u.test(input);
+}
+
 /**
  * Get placeholder text for an input field based on configuration.
  */

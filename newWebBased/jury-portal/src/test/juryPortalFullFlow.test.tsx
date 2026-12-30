@@ -382,6 +382,7 @@ describe('Jury Portal — complete scoring flow', () => {
     const { calls } = mockApi();
     await openScoring();
 
+    fireEvent.click(screen.getByRole('button', { name: 'Geräteübersicht ausklappen' }));
     fireEvent.click(screen.getByRole('button', { name: 'Gerät abschließen' }));
 
     expect(await screen.findByRole('heading', { name: 'Gerät auswählen' })).toBeInTheDocument();

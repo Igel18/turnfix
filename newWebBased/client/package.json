@@ -24,6 +24,8 @@
     "test:pages": "vitest run --config vitest.config.ts src/test/pages/",
     "test:components": "vitest run --config vitest.config.ts src/test/components/",
     "e2e": "playwright test",
+    "e2e:jury:isolated": "npm --prefix ../shared run build && playwright test --config playwright.jury-isolated.config.ts",
+    "e2e:turnfix:isolated": "npm --prefix ../shared run build && playwright test --config playwright.turnfix-isolated.config.ts",
     "e2e:headed": "playwright test --headed",
     "e2e:ui": "playwright test --ui",
     "e2e:debug": "playwright test --debug",

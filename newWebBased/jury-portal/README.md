@@ -36,7 +36,7 @@ The jury portal will be available at:
 2. **Select Judge and Station**: Choose your name and assigned round, apparatus and lane, or continue manually. Outdated assignments are not offered.
 3. **Select Squad**: Pick the squad (Riege) that's currently competing
 4. **Select Device**: Confirm the apparatus/device for scoring
-5. **Score Participants**: Enter scores for each participant in sequence. The selected judge appears in the scoring header; the manual workflow shows no judge.
+5. **Score Participants**: Enter scores for each participant in sequence. The selected judge appears in the scoring header; the manual workflow shows no judge. The header starts compact; use **Details** to show the device rotation and complete the device.
 
 ### API Integration
 

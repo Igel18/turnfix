@@ -13,6 +13,7 @@ import { FormulaInput } from '@/components/FormulaInput';
 import { applyBuiltInFormula, detectFormulaType } from '@/utils/formulaUtils';
 import { normalizeValueForCalculation } from '@/utils/formulaCalculator';
 import { resolveScoringInputMode, BuiltInFormulaInput } from '@turnfix/shared';
+import { containsScoreLetters, SCORE_LETTERS_ERROR } from '@turnfix/shared/dist/scoreFormatter';
 import type { Discipline, DisciplineField } from '@/types/ScoreCapture.types';
 
 const linkedFormulaCache = new Map<number, string>();
@@ -127,6 +128,21 @@ export const ScoreInputCell = memo(({
   const formula = (discipline as any).var_formel as string | undefined;
   const formulaId = (discipline as any).int_formelid as number | null | undefined;
   const [resolvedFormula, setResolvedFormula] = useState<string>(formula || '');
+  const [rejectedInput, setRejectedInput] = useState(false);
+
+  useEffect(() => {
+    setRejectedInput(false);
+  }, [participantId, disciplineId]);
+
+  const hasRejectedInput = rejectedInput || containsScoreLetters(scoreValue);
+  const inputValidation = hasRejectedInput
+    ? { isValid: false, message: SCORE_LETTERS_ERROR }
+    : validation;
+  const handleScoreChange = (value: string) => {
+    const rejected = containsScoreLetters(value);
+    setRejectedInput(rejected);
+    if (!rejected) onScoreChange(participantId, disciplineId, value);
+  };
 
   useEffect(() => {
     let isActive = true;
@@ -265,8 +281,9 @@ export const ScoreInputCell = memo(({
         unit={(discipline as any).var_einheit || ''}
         maxScore={discipline.maxScore}
         placeholder={getScorePlaceholder(decimalPlaces)}
-        onChange={(value) => onScoreChange(participantId, disciplineId, value)}
+        onChange={handleScoreChange}
         onBlur={() => {
+          if (hasRejectedInput) return;
           const normalized = normalizeScoreInput(scoreValue, decimalPlaces);
           if (normalized !== scoreValue) {
             onScoreChange(participantId, disciplineId, normalized);
@@ -274,13 +291,14 @@ export const ScoreInputCell = memo(({
           onSave(participantId, disciplineId, normalized);
         }}
         onEnter={() => {
+          if (hasRejectedInput) return;
           const normalized = normalizeScoreInput(scoreValue, decimalPlaces);
           if (normalized !== scoreValue) {
             onScoreChange(participantId, disciplineId, normalized);
           }
           onSave(participantId, disciplineId, normalized);
         }}
-        validation={validation}
+        validation={inputValidation}
         variant="capture"
         compact={true}
         showFormulaDisplay={false}
@@ -298,8 +316,10 @@ export const ScoreInputCell = memo(({
           type="text"
           inputMode="decimal"
           value={scoreValue}
-          onChange={(e) => onScoreChange(participantId, disciplineId, e.target.value)}
+          onChange={(e) => handleScoreChange(e.target.value)}
+          aria-invalid={!inputValidation.isValid}
           onBlur={(e) => {
+            if (hasRejectedInput) return;
             // Normalize score to show all decimal places
             const normalized = normalizeScoreInput(e.target.value, decimalPlaces);
             if (normalized !== e.target.value) {
@@ -310,6 +330,7 @@ export const ScoreInputCell = memo(({
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               e.preventDefault();
+              if (hasRejectedInput) return;
               // Normalize and save
               const normalized = normalizeScoreInput(e.currentTarget.value, decimalPlaces);
               if (normalized !== e.currentTarget.value) {
@@ -323,16 +344,16 @@ export const ScoreInputCell = memo(({
           data-participant={participantId}
           data-discipline={disciplineId}
           className={`w-20 px-2 py-1 text-sm border rounded focus:ring-2 focus:border-transparent ${
-            validation.isValid
+            inputValidation.isValid
               ? 'border-gray-300 focus:ring-blue-500'
               : 'border-red-300 bg-red-50 focus:ring-red-500'
           }`}
           placeholder={getScorePlaceholder(decimalPlaces)}
-          title={!validation.isValid ? validation.message : ''}
+          title={!inputValidation.isValid ? inputValidation.message : ''}
         />
-        {!validation.isValid && (
-          <div className="absolute -bottom-6 left-0 right-0 text-xs text-red-600 bg-red-100 border border-red-200 rounded px-2 py-1 z-10 whitespace-nowrap">
-            ⚠️ {validation.message}
+        {!inputValidation.isValid && (
+          <div role="alert" className="absolute -bottom-6 left-0 right-0 text-xs text-red-600 bg-red-100 border border-red-200 rounded px-2 py-1 z-10 whitespace-nowrap">
+            ⚠️ {inputValidation.message}
           </div>
         )}
         {discipline.maxScore && discipline.maxScore > 0 && (
@@ -375,6 +396,7 @@ export const ScoreInputCell = memo(({
         showTitle={false}
         compact={false}
         initialValues={initialFieldValues}
+        onRejectedInputChange={setRejectedInput}
         onFieldChange={(fieldId, value) => {
           console.log('🔵 onFieldChange called:', { fieldId, value, wertungenId, participantId });
           
@@ -391,7 +413,7 @@ export const ScoreInputCell = memo(({
           }
         }}
         onCalculationComplete={(result) => {
-          if (result !== null) {
+          if (result !== null && !rejectedInput) {
             const normalized = normalizeScoreInput(result.toString(), decimalPlaces);
             
             // Only update if value actually changed (prevent infinite loop)

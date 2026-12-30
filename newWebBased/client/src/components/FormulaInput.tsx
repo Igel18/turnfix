@@ -12,11 +12,13 @@ import {
 import { useFormulaFields, FormulaField } from '../hooks/useFormulaFields';
 import { getPlaceholder } from '../utils/inputMaskUtils';
 import { detectFormulaType, extractFormulaSymbols } from '@turnfix/shared';
+import { containsScoreLetters, SCORE_LETTERS_ERROR } from '@turnfix/shared/dist/scoreFormatter';
 
 const JURY_INPUT_ENABLED_CLASS = 'text-blue-900 bg-blue-50';
 const JURY_INPUT_DISABLED_CLASS = 'text-gray-400 bg-gray-100 cursor-not-allowed';
 const ACTIVE_FIELD_CLASS = 'border-purple-400 focus:ring-2 focus:ring-purple-500 focus:border-purple-500 text-purple-900';
 const MISSING_FIELD_CLASS = 'border-gray-300 bg-gray-100 text-gray-400 cursor-not-allowed';
+const EMPTY_INITIAL_VALUES: Record<number, string> = {};
 
 export interface FormulaInputProps {
   inputMask?: string;
@@ -32,6 +34,7 @@ export interface FormulaInputProps {
   initialValues?: Record<number, string>; // Field ID -> value mapping
   onFieldsLoaded?: (fields: FormulaField[]) => void;
   onFieldChange?: (fieldId: number, value: string) => void;
+  onRejectedInputChange?: (hasRejectedInput: boolean) => void;
   onCalculationComplete?: (result: number | null) => void;
 }
 
@@ -50,12 +53,14 @@ export const FormulaInput: React.FC<FormulaInputProps> = ({
   className = '',
   compact = false, // Default to full size
   juryStyle = false,
-  initialValues = {},
+  initialValues = EMPTY_INITIAL_VALUES,
   onFieldsLoaded,
   onFieldChange,
+  onRejectedInputChange,
   onCalculationComplete
 }) => {
   const { t } = useTranslation();
+  const [rejectedFields, setRejectedFields] = React.useState<Set<number>>(() => new Set());
 
   const {
     fields,
@@ -79,6 +84,32 @@ export const FormulaInput: React.FC<FormulaInputProps> = ({
 
   const placeholder = inputMask ? getPlaceholder(inputMask) : '';
 
+  React.useEffect(() => {
+    setRejectedFields(new Set());
+    onRejectedInputChange?.(false);
+  }, [disciplineId, effectiveFormula, onRejectedInputChange]);
+
+  const hasRejectedInput = (field: FormulaField) =>
+    rejectedFields.has(field.id) || containsScoreLetters(field.value);
+
+  const handleFieldChange = (fieldId: number, value: string) => {
+    const rejected = containsScoreLetters(value);
+    const next = new Set(rejectedFields);
+    if (rejected) next.add(fieldId);
+    else next.delete(fieldId);
+    setRejectedFields(next);
+    onRejectedInputChange?.(next.size > 0);
+    if (!rejected) updateFieldValue(fieldId, value);
+  };
+
+  const handleFieldBlur = (field: FormulaField) => {
+    if (!hasRejectedInput(field)) normalizeFieldValue(field.id);
+  };
+
+  const fieldError = (field: FormulaField) => hasRejectedInput(field) && (
+    <div role="alert" className="mt-1 text-xs text-red-600">{SCORE_LETTERS_ERROR}</div>
+  );
+
   // ── Jury-portal style: simple vertical field list ──────────────────────────
   if (juryStyle) {
     // Show only as many inputs as there are formula symbols (mirrors jury portal behaviour)
@@ -100,13 +131,15 @@ export const FormulaInput: React.FC<FormulaInputProps> = ({
               type="text"
               inputMode="decimal"
               value={field.value}
-              onChange={(e) => updateFieldValue(field.id, e.target.value)}
-              onBlur={() => normalizeFieldValue(field.id)}
+              onChange={(e) => handleFieldChange(field.id, e.target.value)}
+              onBlur={() => handleFieldBlur(field)}
+              aria-invalid={hasRejectedInput(field)}
               placeholder={'0.' + '0'.repeat(decimalPlaces)}
               disabled={field.isMissingInDb}
               title={field.isMissingInDb ? t('formulaInput.missingField') : undefined}
               className={`w-full text-3xl sm:text-4xl text-center p-2 sm:p-3 border-2 rounded-lg focus:outline-none focus:border-blue-500 font-bold ${field.isMissingInDb ? JURY_INPUT_DISABLED_CLASS : JURY_INPUT_ENABLED_CLASS}`}
             />
+            {fieldError(field)}
           </div>
         ))}
         {!loadingFormula && (
@@ -281,16 +314,20 @@ export const FormulaInput: React.FC<FormulaInputProps> = ({
                             </div>
                           ) : (
                             /* For other fields, show input */
-                            <input
-                              type="text"
-                              value={field.value}
-                              onChange={(e) => updateFieldValue(field.id, e.target.value)}
-                              onBlur={() => normalizeFieldValue(field.id)}
-                              placeholder={inputMask ? placeholder : '0,00'}
-                              disabled={field.isMissingInDb}
-                              title={field.isMissingInDb ? t('formulaInput.missingField') : undefined}
-                              className={`${sizeClasses.inputWidth} ${sizeClasses.inputPadding} ${sizeClasses.inputBorder} rounded-lg text-center font-bold shadow-sm ${field.isMissingInDb ? MISSING_FIELD_CLASS : ACTIVE_FIELD_CLASS}`}
-                            />
+                            <>
+                              <input
+                                type="text"
+                                value={field.value}
+                                onChange={(e) => handleFieldChange(field.id, e.target.value)}
+                                onBlur={() => handleFieldBlur(field)}
+                                aria-invalid={hasRejectedInput(field)}
+                                placeholder={inputMask ? placeholder : '0,00'}
+                                disabled={field.isMissingInDb}
+                                title={field.isMissingInDb ? t('formulaInput.missingField') : undefined}
+                                className={`${sizeClasses.inputWidth} ${sizeClasses.inputPadding} ${sizeClasses.inputBorder} rounded-lg text-center font-bold shadow-sm ${field.isMissingInDb ? MISSING_FIELD_CLASS : ACTIVE_FIELD_CLASS}`}
+                              />
+                              {fieldError(field)}
+                            </>
                           )}
                         </div>
                       );
@@ -330,16 +367,20 @@ export const FormulaInput: React.FC<FormulaInputProps> = ({
                             {displayValue !== '' ? displayValue : '?'}
                           </div>
                         ) : (
-                          <input
-                            type="text"
-                            value={field.value}
-                            onChange={(e) => updateFieldValue(field.id, e.target.value)}
-                            onBlur={() => normalizeFieldValue(field.id)}
-                            placeholder={inputMask ? placeholder : '0,00'}
-                            disabled={field.isMissingInDb}
-                            title={field.isMissingInDb ? t('formulaInput.missingField') : undefined}
-                            className={`${sizeClasses.inputWidth} ${sizeClasses.inputPadding} ${sizeClasses.inputBorder} rounded-lg text-center font-bold shadow-sm ${field.isMissingInDb ? MISSING_FIELD_CLASS : ACTIVE_FIELD_CLASS}`}
-                          />
+                          <>
+                            <input
+                              type="text"
+                              value={field.value}
+                              onChange={(e) => handleFieldChange(field.id, e.target.value)}
+                              onBlur={() => handleFieldBlur(field)}
+                              aria-invalid={hasRejectedInput(field)}
+                              placeholder={inputMask ? placeholder : '0,00'}
+                              disabled={field.isMissingInDb}
+                              title={field.isMissingInDb ? t('formulaInput.missingField') : undefined}
+                              className={`${sizeClasses.inputWidth} ${sizeClasses.inputPadding} ${sizeClasses.inputBorder} rounded-lg text-center font-bold shadow-sm ${field.isMissingInDb ? MISSING_FIELD_CLASS : ACTIVE_FIELD_CLASS}`}
+                            />
+                            {fieldError(field)}
+                          </>
                         )}
                       </div>
                     </React.Fragment>

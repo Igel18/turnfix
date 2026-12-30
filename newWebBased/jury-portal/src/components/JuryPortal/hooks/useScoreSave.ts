@@ -10,6 +10,7 @@ import { getCreateWertungRequest, extractWertungenId } from '../../../utils/scor
 import { validateScore } from '../../../utils/eventUtils';
 import { showSuccessToast } from '../../../utils/toast';
 import { formatScore } from '../../../utils/scoreFormatter';
+import { containsScoreLetters, SCORE_LETTERS_ERROR } from '@turnfix/shared/dist/scoreFormatter';
 import type { Participant, Device, DisciplineField, Competition, JuryStep } from '../JuryPortal.types';
 import { API_BASE_URL } from '../JuryPortal.types';
 
@@ -306,6 +307,10 @@ export function useScoreSave({
    */
   const handleScoreSubmit = useCallback(async () => {
     if (!currentParticipant || score.trim() === '' || !selectedDevice) return;
+    if (containsScoreLetters(score)) {
+      alert(SCORE_LETTERS_ERROR);
+      return;
+    }
     if (currentParticipant.evaluationIssue) {
       alert('Die Wertung ist für diese Riege und dieses Gerät nicht eindeutig zugeordnet. Bitte die Wettkampf- und Riegenzuordnung prüfen.');
       return;

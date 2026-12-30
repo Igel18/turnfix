@@ -7,6 +7,7 @@
 
 import React from 'react';
 import { Trophy } from 'lucide-react';
+import SelectionPage from './SelectionPage';
 
 interface EventSelectionProps {
   events: any[];
@@ -30,9 +31,7 @@ const EventSelection: React.FC<EventSelectionProps> = ({
   onNext,
 }) => {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
-      <div className="max-w-2xl mx-auto">
-        <div className="bg-white rounded-lg shadow-lg p-8">
+    <SelectionPage>
           <div className="text-center mb-8">
             <Trophy className="mx-auto h-16 w-16 text-blue-600 mb-4" />
             <h1 className="text-3xl font-bold text-gray-900 mb-2">Jury Portal</h1>
@@ -41,7 +40,7 @@ const EventSelection: React.FC<EventSelectionProps> = ({
 
           {/* Filter Toggle */}
           <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-            <label className="flex items-center justify-between cursor-pointer">
+            <label className="flex min-h-[44px] items-center justify-between cursor-pointer">
               <div className="flex items-center space-x-3">
                 <input
                   type="checkbox"
@@ -63,8 +62,9 @@ const EventSelection: React.FC<EventSelectionProps> = ({
           </div>
 
           <div className="space-y-4">
-            <label className="block text-lg font-medium text-gray-700">Event auswählen:</label>
+            <label htmlFor="jury-event" className="block text-lg font-medium text-gray-700">Event auswählen:</label>
             <select
+              id="jury-event"
               className="w-full p-4 text-lg border-2 border-gray-300 rounded-lg focus:border-blue-500 focus:outline-none"
               value={selectedEvent || ''}
               onChange={(e) => onEventChange(e.target.value ? parseInt(e.target.value) : null)}
@@ -94,9 +94,7 @@ const EventSelection: React.FC<EventSelectionProps> = ({
               {loading ? 'Lädt...' : 'Weiter zur Riegeneinteilung'}
             </button>
           </div>
-        </div>
-      </div>
-    </div>
+    </SelectionPage>
   );
 };
 

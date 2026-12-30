@@ -110,6 +110,7 @@ export const BuiltInFormulaInput: React.FC<BuiltInFormulaInputProps> = ({
   dataDiscipline,
   inputRef
 }) => {
+  const inputId = React.useId();
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -143,7 +144,7 @@ export const BuiltInFormulaInput: React.FC<BuiltInFormulaInputProps> = ({
 
         {/* X-Input */}
         <div className={validation.isValid ? '' : 'mb-8'}>
-          <label className="block text-sm font-medium text-gray-700 mb-2 text-center">
+          <label htmlFor={inputId} className="block text-sm font-medium text-gray-700 mb-2 text-center">
             {variable}-Wertung
             {unit && (
               <span className="ml-1 text-purple-600">({unit})</span>
@@ -156,10 +157,12 @@ export const BuiltInFormulaInput: React.FC<BuiltInFormulaInputProps> = ({
           </label>
           <div className="relative">
             <input
+              id={inputId}
               ref={inputRef}
               type="text"
               inputMode="decimal"
               value={value}
+              aria-invalid={!validation.isValid}
               onChange={(e) => onChange(e.target.value)}
               onBlur={onBlur}
               onKeyDown={handleKeyDown}
@@ -173,7 +176,7 @@ export const BuiltInFormulaInput: React.FC<BuiltInFormulaInputProps> = ({
               } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
             />
             {!validation.isValid && validation.message && (
-              <div className="absolute left-0 right-0 mt-1 text-xs text-red-600 bg-red-100 border border-red-200 rounded px-2 py-1 text-center z-10">
+              <div role="alert" className="absolute left-0 right-0 mt-1 text-xs text-red-600 bg-red-100 border border-red-200 rounded px-2 py-1 text-center z-10">
                 ⚠️ {validation.message}
               </div>
             )}
@@ -215,6 +218,7 @@ export const BuiltInFormulaInput: React.FC<BuiltInFormulaInputProps> = ({
           type="text"
           inputMode="decimal"
           value={value}
+          aria-invalid={!validation.isValid}
           onChange={(e) => onChange(e.target.value)}
           onBlur={onBlur}
           onKeyDown={handleKeyDown}
@@ -254,7 +258,7 @@ export const BuiltInFormulaInput: React.FC<BuiltInFormulaInputProps> = ({
 
       {/* Validation Error */}
       {!validation.isValid && validation.message && (
-        <div className="absolute -bottom-6 left-0 right-0 text-xs text-red-600 bg-red-100 border border-red-200 rounded px-2 py-1 z-10 whitespace-nowrap">
+        <div role="alert" className="absolute -bottom-6 left-0 right-0 text-xs text-red-600 bg-red-100 border border-red-200 rounded px-2 py-1 z-10 whitespace-nowrap">
           ⚠️ {validation.message}
         </div>
       )}

@@ -11,6 +11,7 @@ import React, { useEffect, useState } from 'react';
 import { FormulaInput } from './FormulaInput';
 import { BuiltInFormulaInput, detectFormulaType, applyBuiltInFormula, resolveScoringInputMode } from '@turnfix/shared';
 import { normalizeValueForCalculation } from '@/utils/formulaCalculator';
+import { containsScoreLetters, SCORE_LETTERS_ERROR } from '@turnfix/shared/dist/scoreFormatter';
 
 const linkedFormulaCache = new Map<number, string>();
 
@@ -32,6 +33,7 @@ const DisciplineConfigTester: React.FC<DisciplineConfigTesterProps> = ({
   disciplineId
 }) => {
   const [testValue, setTestValue] = useState('');
+  const [rejectedInput, setRejectedInput] = useState(false);
   const [resolvedFormula, setResolvedFormula] = useState(formula || '');
 
   useEffect(() => {
@@ -94,8 +96,14 @@ const DisciplineConfigTester: React.FC<DisciplineConfigTesterProps> = ({
           decimalPlaces={calculationType}
           unit={unit}
           placeholder={`Test ${formula}`}
-          onChange={setTestValue}
-          validation={{ isValid: true }}
+          onChange={value => {
+            const rejected = containsScoreLetters(value);
+            setRejectedInput(rejected);
+            if (!rejected) setTestValue(value);
+          }}
+          validation={rejectedInput
+            ? { isValid: false, message: SCORE_LETTERS_ERROR }
+            : { isValid: true }}
           variant="jury"
           showFormulaDisplay={true}
         />

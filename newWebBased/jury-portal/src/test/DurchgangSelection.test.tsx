@@ -80,6 +80,16 @@ describe('DurchgangSelection', () => {
     expect(props.onDurchgangSelect).toHaveBeenCalledWith(props.durchgaenge[1]);
   });
 
+  it('selects a Durchgang using the keyboard', () => {
+    const props = baseProps();
+    render(<DurchgangSelection {...props} />);
+    const card = screen.getByTestId('durchgang-card-2');
+    card.focus();
+    expect(card).toHaveFocus();
+    fireEvent.keyDown(card, { key: 'Enter' });
+    expect(props.onDurchgangSelect).toHaveBeenCalledWith(props.durchgaenge[1]);
+  });
+
   it('calls onBack from the back button', () => {
     const props = baseProps();
     render(<DurchgangSelection {...props} />);

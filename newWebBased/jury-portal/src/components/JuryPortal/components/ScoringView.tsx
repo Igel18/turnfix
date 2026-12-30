@@ -7,7 +7,7 @@
  */
 
 import React from 'react';
-import { Users, Trophy, Check, Hourglass } from 'lucide-react';
+import { Users, Trophy, Check, Hourglass, ChevronDown, ChevronUp } from 'lucide-react';
 import { MISSING_ICON_EMOJI } from '../../../utils/iconUtils';
 // TODO (Tech Debt): StatusBadge removed from participant sidebar because the participant status
 // in tfx_wertungen is NOT device-specific — one participant has one status across all disciplines.
@@ -15,6 +15,7 @@ import { MISSING_ICON_EMOJI } from '../../../utils/iconUtils';
 // @turnfix/shared can be re-added here with the device-scoped status value.
 // import { StatusBadge } from '@turnfix/shared';
 import { normalizeScoreInput, getScorePlaceholder, formatScore } from '../../../utils/scoreFormatter';
+import { containsScoreLetters, SCORE_LETTERS_ERROR } from '@turnfix/shared/dist/scoreFormatter';
 import { getRotationSections } from '../../../utils/rotationHelpers';
 import { 
   applyBuiltInFormula, 
@@ -26,6 +27,7 @@ import {
 } from '@turnfix/shared';
 import type { Participant, Device, Squad, DisciplineField, JuryStatus, RotationDevice } from '../JuryPortal.types';
 import ScoringContextBar from './ScoringContextBar';
+import { activateCardWithKeyboard } from '../../../utils/cardKeyboard';
 
 const hasStoredScore = (value: number | null | undefined): value is number =>
   value !== null && value !== undefined;
@@ -172,35 +174,65 @@ const ScoringHeader: React.FC<ScoringHeaderProps> = ({
   completedDisciplineIds,
   currentDevice,
   currentDisciplineId,
-}) => (
-  <div className="bg-blue-600 text-white px-3 py-3 sm:px-6 sm:py-4 flex-shrink-0">
-    <div className="max-w-7xl mx-auto">
-      <div className="flex items-center justify-between gap-3">
-        <button
-          onClick={onBack}
-          className="shrink-0 text-blue-100 hover:text-white text-sm sm:text-base"
-        >
-          ← Zurück
-        </button>
-        <ScoringContextBar durchgang={durchgang} squadName={squadName} squadColors={squadColors} bahn={bahn} judgeName={judgeName} />
-      </div>
-      <DeviceRotationProgress
-        rotation={rotation}
-        completedDisciplineIds={completedDisciplineIds}
-        currentDevice={currentDevice}
-        currentDisciplineId={currentDisciplineId}
-      />
-      <div className="mt-3 flex justify-end">
-        <button
-          onClick={onDeviceComplete}
-          className="bg-green-600 hover:bg-green-700 px-3 py-1.5 sm:px-4 sm:py-2 rounded text-white font-medium text-xs sm:text-base"
-        >
-          Gerät abschließen
-        </button>
+}) => {
+  const [expanded, setExpanded] = React.useState(false);
+  const detailsId = React.useId();
+  const currentName = currentDevice?.name ?? rotation.find(device => device.disciplineId === currentDisciplineId)?.name;
+
+  return (
+    <div data-testid="scoring-header" className={`scoring-header bg-blue-600 text-white px-3 sm:px-6 flex-shrink-0 ${expanded ? 'py-3 sm:py-4' : 'py-2'}`}>
+      <div className="max-w-7xl mx-auto">
+        <div className={`flex flex-wrap items-center gap-y-1 ${expanded ? 'gap-x-3' : 'gap-x-2'}`}>
+          <button
+            onClick={onBack}
+            className={`min-h-[44px] min-w-[44px] shrink-0 text-blue-100 hover:text-white text-sm ${expanded ? 'sm:text-base' : ''}`}
+          >
+            ← Zurück
+          </button>
+          {!expanded && (
+            <div className="flex min-w-0 max-w-full items-center gap-1 rounded-lg bg-white px-2 py-1 text-blue-900">
+              {currentDevice?.iconPath && (
+                <img src={currentDevice.iconPath} alt="" className="h-6 w-6 shrink-0 object-contain" />
+              )}
+              <div className="min-w-0">
+                <span className="block text-[10px] uppercase leading-tight text-blue-700">Aktuelles Gerät</span>
+                <h1 className="break-words text-sm font-bold leading-tight">{currentName ?? 'Kein Gerät ausgewählt'}</h1>
+              </div>
+            </div>
+          )}
+          <ScoringContextBar durchgang={durchgang} squadName={squadName} squadColors={squadColors} bahn={bahn} judgeName={judgeName} compact={!expanded} />
+          <button
+            type="button"
+            aria-label={expanded ? 'Geräteübersicht einklappen' : 'Geräteübersicht ausklappen'}
+            aria-expanded={expanded}
+            aria-controls={detailsId}
+            onClick={() => setExpanded(value => !value)}
+            className="ml-auto inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded px-2 text-sm font-medium hover:bg-blue-700"
+          >
+            <span>Details</span>
+            {expanded ? <ChevronUp aria-hidden="true" className="h-5 w-5" /> : <ChevronDown aria-hidden="true" className="h-5 w-5" />}
+          </button>
+        </div>
+        <div id={detailsId} hidden={!expanded}>
+          <DeviceRotationProgress
+            rotation={rotation}
+            completedDisciplineIds={completedDisciplineIds}
+            currentDevice={currentDevice}
+            currentDisciplineId={currentDisciplineId}
+          />
+          <div className="mt-3 flex justify-end">
+            <button
+              onClick={onDeviceComplete}
+              className="min-h-[44px] bg-green-600 hover:bg-green-700 px-3 py-1.5 sm:px-4 sm:py-2 rounded text-white font-medium text-xs sm:text-base"
+            >
+              Gerät abschließen
+            </button>
+          </div>
+        </div>
       </div>
     </div>
-  </div>
-);
+  );
+};
 
 interface DeviceRotationProgressProps {
   rotation: RotationDevice[];
@@ -354,7 +386,7 @@ const ParticipantSidebar: React.FC<ParticipantSidebarProps> = ({
   onParticipantSelect,
   onSquadStatusChange,
 }) => (
-  <div className="w-full sm:w-2/5 lg:w-1/3 bg-white border-b sm:border-b-0 sm:border-r border-gray-300 flex flex-col">
+  <div className="w-full max-h-48 sm:max-h-none sm:w-2/5 lg:w-1/3 bg-white border-b sm:border-b-0 sm:border-r border-gray-300 flex flex-col">
     <div className="p-2 sm:p-4 border-b border-gray-200 bg-gray-50 flex-shrink-0">
       <h2 className="text-base sm:text-lg font-semibold text-gray-900">Teilnehmer ({participants.length})</h2>
       {/* Progress Bar */}
@@ -382,8 +414,9 @@ const ParticipantSidebar: React.FC<ParticipantSidebarProps> = ({
 
       {/* Status Selector */}
       <div className="px-2 sm:px-4 py-2 sm:py-3 border-b border-gray-200">
-        <label className="block text-xs font-medium text-gray-700 mb-1">Status</label>
+        <label htmlFor="jury-status" className="block text-xs font-medium text-gray-700 mb-1">Status</label>
         <select
+          id="jury-status"
           value={squadStatusId ?? ''}
           onChange={(e) => {
             const statusId = parseInt(e.target.value, 10);
@@ -391,7 +424,7 @@ const ParticipantSidebar: React.FC<ParticipantSidebarProps> = ({
               onSquadStatusChange(statusId);
             }
           }}
-          className="w-full px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+          className="w-full min-h-[44px] px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
         >
           <option value="">Status wählen</option>
           {statuses.map((status) => (
@@ -415,6 +448,9 @@ const ParticipantSidebar: React.FC<ParticipantSidebarProps> = ({
           {participants.map((participant, index) => (
             <div
               key={participant.id}
+              role="button"
+              tabIndex={0}
+              aria-current={index === currentParticipantIndex ? 'true' : undefined}
               className={`p-3 sm:p-4 cursor-pointer transition-all active:scale-98 ${
                 index === currentParticipantIndex
                   ? 'bg-blue-50 border-l-4 border-blue-600 shadow-sm'
@@ -423,6 +459,7 @@ const ParticipantSidebar: React.FC<ParticipantSidebarProps> = ({
                     : 'hover:bg-gray-50 active:bg-gray-100'
               }`}
               onClick={() => onParticipantSelect(index)}
+              onKeyDown={activateCardWithKeyboard}
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex-1 min-w-0">
@@ -513,6 +550,17 @@ const ScoreInputPanel: React.FC<ScoreInputPanelProps> = ({
 }) => {
   const [resolvedFormula, setResolvedFormula] = React.useState<string>(selectedDevice?.var_formel || '');
   const [formulaLoading, setFormulaLoading] = React.useState(false);
+  const [rejectedInput, setRejectedInput] = React.useState(false);
+
+  React.useEffect(() => {
+    setRejectedInput(false);
+  }, [currentParticipantIndex, selectedDevice?.disciplineId]);
+
+  const handleScoreChange = (value: string) => {
+    const rejected = containsScoreLetters(value);
+    setRejectedInput(rejected);
+    if (!rejected) onScoreChange(value);
+  };
 
   // Focus the score input whenever the active participant changes
   const simpleInputRef = React.useRef<HTMLInputElement>(null);
@@ -583,12 +631,14 @@ const ScoreInputPanel: React.FC<ScoreInputPanelProps> = ({
     formulaId: selectedDevice?.int_formelid || null
   });
 
-  const validation = getScoreValidation(score);
+  const validation = rejectedInput
+    ? { isValid: false, message: SCORE_LETTERS_ERROR }
+    : getScoreValidation(score);
 
   return (
-    <div className="flex-1 flex items-center justify-center bg-gradient-to-br from-gray-50 to-blue-50 p-2 sm:p-4">
+    <div className="flex-1 min-h-0 overflow-y-auto flex flex-col bg-gradient-to-br from-gray-50 to-blue-50 p-2 sm:p-4">
       {currentParticipant ? (
-        <div className="w-full max-w-xl h-full flex items-center justify-center">
+        <div className="w-full max-w-xl mx-auto my-auto">
           <div className="bg-white rounded-lg sm:rounded-xl shadow-lg p-3 sm:p-5">
             {/* Participant Info */}
             <div className="text-center mb-2 sm:mb-3">
@@ -623,6 +673,8 @@ const ScoreInputPanel: React.FC<ScoreInputPanelProps> = ({
                       .filter(f => !f.isEndValue && !f.isStartValue)
                       .map(f => ({ id: f.id, name: f.name }))}
                     disableMissingFields
+                    rejectLetters
+                    onRejectedInputChange={setRejectedInput}
                     initialValues={loadedJuryResults}
                     onScoreChange={(calculatedScore, fieldValues) => {
                       onCalculationComplete(calculatedScore, fieldValues);
@@ -646,9 +698,7 @@ const ScoreInputPanel: React.FC<ScoreInputPanelProps> = ({
                   unit={selectedDevice?.var_einheit || ''}
                   maxScore={selectedDevice?.maxScore}
                   placeholder={getScorePlaceholder(selectedDevice?.int_berechnung || 2)}
-                  onChange={(value) => {
-                    onScoreChange(value);
-                  }}
+                  onChange={handleScoreChange}
                   onBlur={() => {
                     const normalized = normalizeScoreInput(score, selectedDevice?.int_berechnung || 2);
                     if (normalized !== score) {
@@ -663,7 +713,7 @@ const ScoreInputPanel: React.FC<ScoreInputPanelProps> = ({
                 />
               ) : (
                 <div className={validation.isValid ? '' : 'mb-6'}>
-                  <label className="block text-xs font-medium text-gray-700 mb-1 text-center">
+                  <label htmlFor="jury-score" className="block text-xs font-medium text-gray-700 mb-1 text-center">
                     Wertung eingeben
                     {selectedDevice?.maxScore && selectedDevice.maxScore > 0 && (
                       <span className="ml-2 text-blue-600">
@@ -673,11 +723,13 @@ const ScoreInputPanel: React.FC<ScoreInputPanelProps> = ({
                   </label>
                   <div className="relative">
                     <input
+                      id="jury-score"
                       ref={simpleInputRef}
                       type="text"
                       inputMode="decimal"
                       value={score}
-                      onChange={(e) => onScoreChange(e.target.value)}
+                      onChange={(e) => handleScoreChange(e.target.value)}
+                      aria-invalid={!validation.isValid}
                       onBlur={(e) => {
                         const normalized = normalizeScoreInput(e.target.value, selectedDevice?.int_berechnung || 2);
                         if (normalized !== e.target.value) {
@@ -693,7 +745,7 @@ const ScoreInputPanel: React.FC<ScoreInputPanelProps> = ({
                       autoFocus
                     />
                     {!validation.isValid && (
-                      <div className="absolute left-0 right-0 mt-1 text-xs text-red-600 bg-red-100 border border-red-200 rounded px-2 py-1 text-center z-10">
+                      <div role="alert" className="absolute left-0 right-0 mt-1 text-xs text-red-600 bg-red-100 border border-red-200 rounded px-2 py-1 text-center z-10">
                         ⚠️ {validation.message}
                       </div>
                     )}
@@ -705,8 +757,8 @@ const ScoreInputPanel: React.FC<ScoreInputPanelProps> = ({
               <div className="flex flex-col space-y-1.5">
                 <button
                   onClick={onScoreSubmit}
-                  disabled={score.trim() === '' || loading}
-                  className="w-full bg-green-600 text-white py-2 sm:py-3 px-4 rounded-lg text-sm sm:text-lg font-bold hover:bg-green-700 active:bg-green-800 disabled:opacity-50 disabled:cursor-not-allowed shadow-md transition-all transform active:scale-98"
+                  disabled={score.trim() === '' || loading || rejectedInput}
+                  className="w-full min-h-[44px] bg-green-600 text-white py-2 sm:py-3 px-4 rounded-lg text-sm sm:text-lg font-bold hover:bg-green-700 active:bg-green-800 disabled:opacity-50 disabled:cursor-not-allowed shadow-md transition-all transform active:scale-98"
                 >
                   {loading ? '💾 Speichert...' : '✓ Bewertung speichern'}
                 </button>
@@ -720,7 +772,7 @@ const ScoreInputPanel: React.FC<ScoreInputPanelProps> = ({
                       }
                     }}
                     disabled={currentParticipantIndex <= 0}
-                    className="px-2 sm:px-3 py-1.5 sm:py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600 active:bg-gray-700 disabled:opacity-30 disabled:cursor-not-allowed font-medium text-xs"
+                    className="min-h-[44px] px-2 sm:px-3 py-1.5 sm:py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600 active:bg-gray-700 disabled:opacity-30 disabled:cursor-not-allowed font-medium text-xs"
                   >
                     ← Vorheriger
                   </button>
@@ -731,7 +783,7 @@ const ScoreInputPanel: React.FC<ScoreInputPanelProps> = ({
                       }
                     }}
                     disabled={currentParticipantIndex >= participantCount - 1}
-                    className="px-2 sm:px-3 py-1.5 sm:py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600 active:bg-gray-700 disabled:opacity-30 disabled:cursor-not-allowed font-medium text-xs"
+                    className="min-h-[44px] px-2 sm:px-3 py-1.5 sm:py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600 active:bg-gray-700 disabled:opacity-30 disabled:cursor-not-allowed font-medium text-xs"
                   >
                     Nächster →
                   </button>

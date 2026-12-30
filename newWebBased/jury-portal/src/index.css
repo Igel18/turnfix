@@ -16,6 +16,18 @@ body {
   line-height: 1.6;
 }
 
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+[role="button"]:focus-visible {
+  outline: 3px solid #1d4ed8 !important;
+  outline-offset: 2px;
+}
+
+.scoring-header :focus-visible {
+  outline-color: white !important;
+}
+
 /* Jury Portal specific styles */
 .jury-portal {
   min-height: 100vh;

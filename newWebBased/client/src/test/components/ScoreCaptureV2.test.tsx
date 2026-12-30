@@ -207,6 +207,38 @@ describe('ScoringPanel', () => {
     onStatusChange: vi.fn(async () => {}),
   };
 
+  it('rejects letters and blocks Enter and save until corrected', () => {
+    const onScoreChange = vi.fn();
+    const onSave = vi.fn();
+    render(
+      <ScoringPanel
+        participant={makeParticipant()}
+        discipline={mockDiscipline}
+        disciplineFields={[]}
+        score="12"
+        participantCount={1}
+        currentIndex={0}
+        loading={false}
+        onScoreChange={onScoreChange}
+        onFieldChange={vi.fn()}
+        onSave={onSave}
+        onNavigate={vi.fn()}
+        getScoreValidation={() => ({ isValid: true, message: '' })}
+        {...defaultStatusProps}
+      />
+    );
+    const input = screen.getByTestId('score-input');
+    fireEvent.change(input, { target: { value: '12abc' } });
+    expect(onScoreChange).not.toHaveBeenCalled();
+    expect(screen.getByText(/Buchstaben sind nicht erlaubt/)).toBeInTheDocument();
+    expect(screen.getByTestId('save-score-button')).toBeDisabled();
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onSave).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: '12,5' } });
+    expect(onScoreChange).toHaveBeenCalledWith('12,5');
+    expect(screen.getByTestId('save-score-button')).toBeEnabled();
+  });
+
   it('renders empty state when no participant', () => {
     render(
       <ScoringPanel
