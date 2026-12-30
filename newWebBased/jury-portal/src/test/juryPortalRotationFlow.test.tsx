@@ -30,6 +30,7 @@ function mockApi(rotation: unknown[]) {
     calls.push({ url, method, body: requestBody });
     const reply = (payload: unknown) => ({ ok: true, json: async () => payload }) as Response;
 
+    if (url.includes('/judge-assignments/')) return reply({ stations: [] });
     if (method === 'POST' && url.includes('/squad-management/complete')) {
       completedDisciplineIds.add(requestBody.disciplineId);
       return reply({ success: true });

@@ -38,6 +38,7 @@ function mockApi(overrides: Handler = () => undefined) {
     const custom = overrides(url, init);
     if (custom) return reply(custom.body, custom.ok ?? true);
 
+    if (url.includes('/judge-assignments/')) return reply({ stations: [] });
     if (method === 'POST' && url.includes('/scores/save-value')) return reply({ success: true, wertungenId: 55 });
     if (method === 'POST' && url.includes('/squad-management/complete')) return reply({ success: true });
     if (url.includes('/time-planning/bahn-details')) return reply({ bahnen: [] });
@@ -89,6 +90,36 @@ describe('Jury Portal — evaluation identity', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     localStorage.clear();
+  });
+
+  it('uses the selected judge station through the real squad and device views', async () => {
+    mockApi((url) => {
+      if (url.includes('/judge-assignments/')) return { body: { stations: [
+        { round: 1, lane: 1, disciplineId: 100, disciplineName: 'Boden', stale: false,
+          judges: [{ staffId: 7, firstName: 'Alex', lastName: 'Test', club: 'TV' }] },
+      ] } };
+      if (url.includes('/time-planning/durchgaenge')) return { body: { durchgaenge: [
+        { durchgang: 1, startTime: null, competitions: [{ id: 10, name: 'WK', number: '10' }],
+          squads: [{ name: 'Riege 1', participantCount: 2 }] },
+      ] } };
+      if (url.includes('/time-planning/bahn-details')) return { body: { bahnen: [
+        { durchgang: 1, bahn: 1, competitions: [{ id: 10, name: 'WK', number: '10', disciplineIds: [100] }],
+          squads: [{ name: 'Riege 1', participantCount: 2 }] },
+      ] } };
+      return undefined;
+    });
+    render(<JuryPortal />);
+    const select = await screen.findByRole('combobox');
+    await screen.findByRole('option', { name: 'Cup' });
+    fireEvent.change(select, { target: { value: '1' } });
+    const next = await screen.findByRole('button', { name: /Weiter zur Riegeneinteilung/ });
+    await waitFor(() => expect(next).toBeEnabled());
+    fireEvent.click(next);
+    fireEvent.click(await screen.findByRole('button', { name: /Alex Test/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Boden.*Bahn 1/ }));
+    fireEvent.click(await screen.findByRole('heading', { name: 'Riege 1' }));
+    fireEvent.click(await screen.findByRole('heading', { name: 'Boden' }, { timeout: 4000 }));
+    expect(await screen.findByRole('heading', { name: 'Teilnehmer (2)' }, { timeout: 4000 })).toBeInTheDocument();
   });
 
   it('loads and saves the evaluation belonging to the selected squad', async () => {

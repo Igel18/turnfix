@@ -78,7 +78,16 @@ export interface Competition {
   disciplines?: Device[];
 }
 
-export type JuryStep = 'event' | 'durchgang' | 'squad' | 'device' | 'bahn' | 'scoring';
+export type JuryStep = 'event' | 'judge' | 'durchgang' | 'squad' | 'device' | 'bahn' | 'scoring';
+
+export interface JudgeStation {
+  round: number;
+  lane: number;
+  disciplineId: number;
+  disciplineName: string | null;
+  stale: boolean;
+  judges: { staffId: number; firstName: string | null; lastName: string | null; club: string | null }[];
+}
 
 /** Bahn (lane) within a Durchgang as returned by /api/time-planning/bahn-details */
 export interface BahnDetail {

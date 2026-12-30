@@ -7,6 +7,7 @@ const juryRoutes: Array<[string, RegExp]> = [
   ['GET', /^\/api\/competitions\/\d+\/disciplines$/],
   ['GET', /^\/api\/formulas\/\d+$/],
   ['GET', /^\/api\/time-planning\/(active-squads|durchgaenge|bahn-details|squad-rotation)$/],
+  ['GET', /^\/api\/judge-assignments\/\d+$/],
   ['POST', /^\/api\/(squad-management\/complete|scores\/save-value|scores\/create-wertung|jury-results)$/],
   ['PUT', /^\/api\/squad-disciplines\/[^/]+\/\d+\/status$/],
 ];
