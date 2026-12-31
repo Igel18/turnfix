@@ -507,6 +507,7 @@ export default function ScoreCapture() {
           competitionId={competitionId || undefined}
           activeSquad={activeSquad}
           competitions={competitions}
+          statuses={statuses}
           filteredParticipants={filteredParticipants}
           displayDisciplines={displayDisciplines}
           disciplineFields={disciplineFields}

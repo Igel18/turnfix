@@ -5,7 +5,7 @@ const origin = `http://127.0.0.1:${port}`;
 
 export default defineConfig({
   testDir: './e2e/turnfix-isolated',
-  outputDir: './node_modules/.cache/turnfix-isolated-results',
+  outputDir: process.env.TURNFIX_CLIENT_E2E_OUTPUT || './node_modules/.cache/turnfix-isolated-results',
   reporter: 'list',
   workers: 1,
   timeout: 60000,

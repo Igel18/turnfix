@@ -75,6 +75,72 @@ Each event must be reviewed separately. Existing mappings are never overwritten
 and the original files are retained. The same GymNet ID can be assigned to
 multiple events; such duplicates are displayed as warnings.
 
+## Participant apparatus data
+
+Apply the Prisma migrations and generate the Prisma client before using this
+feature. In competition settings, enable **Record exercise level** to show the
+optional exercise selector. Disabling it hides the field without deleting its value.
+In score capture and the jury portal, **Apparatus details** stores a manually
+selected status and exercise notes for each participant and apparatus. This
+status is independent of participant and squad statuses and is not changed by
+saving a score. Concurrent edits are rejected; copy any unsaved text before
+closing and reopening the dialog to reload.
+
+When exercise levels are enabled, the saved level is shown alongside the score.
+**Show exercise** opens a large read-only dialog with the available images,
+scoring headers, description and notes. Choosing or changing the participant's
+level remains a separate action in **Apparatus details**.
+
+### Exercise catalog
+
+In discipline management, open **Exercise catalog** for an apparatus. Create or
+select a program, add its exercise levels with an optional maximum score, and
+upload your own or appropriately licensed PNG, JPEG, GIF or WebP images. In
+competition management, use **Assign exercise programs** to select a program
+per apparatus. The maximum is informational and does not change score validation
+or calculation. Levels without images and apparatus without a program remain
+usable for scoring. A program can be renamed or deleted only until it has ever
+been assigned; deletion also requires that it contains no levels. A level can
+be edited or deleted only until it has ever been selected for a participant.
+Removing a later assignment or participant selection does not unlock it; create
+a new program or level instead. Images can be added or removed separately.
+
+For each level, **Edit exercise information** provides editable general notes,
+error categories and a text description, plus attachments for scoring headers
+and description documents. Upload your own or appropriately licensed PDF, PNG,
+JPEG, GIF or WebP files (up to 50 MiB each). These texts and attachments remain
+editable after the level is used. Concurrent text edits are rejected; copy any
+unsaved draft before closing and reopening the editor. The jury portal can view
+this material but cannot change it; PDFs are downloaded. The material and
+error categories are informational and do not affect scoring or validation.
+
+Existing free-text levels are preserved and are not matched automatically.
+When a competition changes program, existing participant selections remain
+visible with a warning until explicitly changed. If an apparatus is removed
+from a competition and later added again, its program assignment is retained.
+Exercise images and material attachments use the same private storage, size
+limit, cleanup and backup procedure as participant attachments. The jury portal
+can read exercise material but cannot modify the catalog or access participant
+attachments.
+
+The TurnFix interface also supports multiple attachments of any type, up to
+50 MiB each. Files are stored outside the public uploads directory, under
+`private-uploads/apparatus/<database-key>/files` relative to the server's
+working directory, and are returned as downloads. The key depends on the
+database host, port, name and schema, not its credentials. The jury portal
+does not expose attachments.
+Deleting an attachment or its evaluation queues its physical deletion; if the
+file cannot be removed immediately, the server retries while running.
+Scheduled backups include these files and coordinate with attachment changes.
+Restore the matching database dump and `apparatus-attachments` backup directory
+together to the files directory for the target connection. Changing the host,
+port, database name or schema also changes this directory, so move the matching
+files when changing those settings.
+
+The current TurnFix server authentication middleware is bypassed. Restrict
+network access to trusted test environments; attachment endpoints do not
+provide independent user authentication.
+
 ## GymNet discipline mappings
 
 The database stores GymNet `wedDisID` and `wedDisNr` mappings separately;

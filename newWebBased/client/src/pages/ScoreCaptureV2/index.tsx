@@ -34,6 +34,7 @@ import {
   useScoreHandlers,
 } from '@/pages/ScoreCapture/hooks';
 import { fieldScoreKey } from '@/pages/ScoreCapture/utils/scoreKeys';
+import { evaluationForDiscipline } from '@/pages/ScoreCapture/utils/evaluation';
 
 // Components
 import { ParticipantList, ScoringPanel } from './components';
@@ -424,6 +425,9 @@ export default function ScoreCaptureV2() {
   const wertungenIdForPanel = currentOriginalParticipant
     ? participantStatuses[currentOriginalParticipant.id]?.wertungenId
     : undefined;
+  const metadataEvaluation = selectedDiscipline
+    ? evaluationForDiscipline(currentOriginalParticipant, activeSquad, selectedDiscipline.int_disziplinid, competitions, competitionId ?? undefined)
+    : undefined;
 
   // Build the existing field-level scores for the currently selected participant
   // so ScoringPanel can pre-fill LinkedFormulaInput when navigating between participants.
@@ -529,6 +533,7 @@ export default function ScoreCaptureV2() {
               )}
               score={score}
               wertungenId={wertungenIdForPanel}
+              metadataEvaluationId={metadataEvaluation?.kind === 'found' ? metadataEvaluation.evaluation.id : undefined}
               fieldScores={currentFieldScores}
               participantCount={filteredParticipants.length}
               currentIndex={currentIndex}

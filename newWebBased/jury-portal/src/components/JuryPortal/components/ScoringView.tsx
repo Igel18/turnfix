@@ -24,13 +24,39 @@ import {
   resolveScoringInputMode, 
   BuiltInFormulaInput,
   LinkedFormulaInput,
+  ApparatusMetadataEditor,
+  type ApparatusMetadataLabels,
 } from '@turnfix/shared';
 import type { Participant, Device, Squad, DisciplineField, JuryStatus, RotationDevice } from '../JuryPortal.types';
+import { API_BASE_URL } from '../JuryPortal.types';
 import ScoringContextBar from './ScoringContextBar';
 import { activateCardWithKeyboard } from '../../../utils/cardKeyboard';
 
 const hasStoredScore = (value: number | null | undefined): value is number =>
   value !== null && value !== undefined;
+
+const apparatusLabels: ApparatusMetadataLabels = {
+  open: 'Gerätedaten', title: 'Teilnehmer und Gerät', status: 'Gerätestatus',
+  noStatus: 'Kein Gerätestatus', exerciseLevel: 'Übungsstufe', notes: 'Übungsaufzeichnung',
+  noExercise: 'Keine Übungsstufe', noExercises: 'Für dieses Gerät ist keine Übungsstufe hinterlegt.',
+  previousExercise: 'bisherige Zuordnung', previousProgramWarning: 'Diese Übung gehört nicht zum aktuellen Programm', maxScore: 'Maximalpunktzahl',
+  showExercise: 'Übung anzeigen', noExerciseImage: 'Für diese Übung ist kein Bild hinterlegt.',
+  exerciseTitle: 'Übung', retry: 'Erneut laden',
+  materialNotes: 'Allgemeine Hinweise', materialErrors: 'Fehlerkategorien', materialDescription: 'Übungsbeschreibung',
+  materialHeads: 'Wertungsköpfe', materialDocuments: 'Übungsdokumente',
+  materialEmpty: 'Keine weiteren Übungsinformationen hinterlegt.', materialLoading: 'Übungsinformationen werden geladen …',
+  materialLoadError: 'Übungsinformationen konnten nicht geladen werden.', materialFileError: 'Ein Bild konnte nicht geladen werden.',
+  save: 'Speichern', saving: 'Speichert …', close: 'Schließen', loading: 'Gerätedaten werden geladen …',
+  loadError: 'Gerätedaten konnten nicht geladen werden.',
+  saveError: 'Gerätedaten konnten nicht gespeichert werden.',
+  conflict: 'Die Daten oder Wettkampfeinstellungen wurden zwischenzeitlich geändert. Bitte schließen und erneut öffnen.',
+  discard: 'Ungespeicherte Änderungen verwerfen?',
+  attachments: 'Anlagen', upload: 'Datei hinzufügen', deleteAttachment: 'Löschen',
+  deleteConfirm: 'Diese Anlage endgültig löschen?', attachmentError: 'Anlagen konnten nicht verarbeitet werden.',
+  uploadTooLarge: 'Die Datei darf höchstens 50 MiB groß sein.',
+  saveFirst: 'Bitte zuerst die Gerätedaten speichern oder verwerfen.',
+  deletionPending: 'Die Datei wird im Hintergrund gelöscht.',
+};
 
 interface ScoringViewProps {
   // Data
@@ -135,6 +161,7 @@ const ScoringView: React.FC<ScoringViewProps> = ({
           loadedJuryResults={loadedJuryResults}
           score={score}
           loading={loading}
+          statuses={statuses}
           onScoreChange={onScoreChange}
           onCalculationComplete={onCalculationComplete}
           onScoreSubmit={onScoreSubmit}
@@ -526,6 +553,7 @@ interface ScoreInputPanelProps {
   loadedJuryResults: Record<string, number>;
   score: string;
   loading: boolean;
+  statuses: JuryStatus[];
   onScoreChange: (score: string) => void;
   onCalculationComplete: (calculatedScore: number | null, fieldValues: Record<string, number>) => void;
   onScoreSubmit: () => void;
@@ -542,6 +570,7 @@ const ScoreInputPanel: React.FC<ScoreInputPanelProps> = ({
   loadedJuryResults,
   score,
   loading,
+  statuses,
   onScoreChange,
   onCalculationComplete,
   onScoreSubmit,
@@ -647,6 +676,13 @@ const ScoreInputPanel: React.FC<ScoreInputPanelProps> = ({
               </div>
               <h2 className="text-base sm:text-xl font-bold text-gray-900 mb-0.5">{currentParticipant.name}</h2>
               <p className="text-xs sm:text-sm text-gray-600">{currentParticipant.club}</p>
+              {currentParticipant.wertungenId && !currentParticipant.evaluationIssue && selectedDevice?.disciplineId && (
+                <div className="mt-2">
+                  <ApparatusMetadataEditor key={`${currentParticipant.wertungenId}-${selectedDevice.disciplineId}`} evaluationId={currentParticipant.wertungenId}
+                    disciplineId={selectedDevice.disciplineId} apiBaseUrl={API_BASE_URL}
+                    statuses={statuses} labels={apparatusLabels} />
+                </div>
+              )}
             </div>
 
             {/* Score Input Section */}

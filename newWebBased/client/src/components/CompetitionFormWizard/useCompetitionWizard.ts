@@ -51,6 +51,7 @@ export const INITIAL_FORM_DATA: CompetitionFormData = {
   sortAscending: false,
   manualSort: false,
   useApparatusPoints: false,
+  showExerciseLevel: false,
   dropCount: 0,
 };
 
@@ -122,6 +123,7 @@ export function useCompetitionWizard({
         sortAscending: editingCompetition.sortAscending,
         manualSort: editingCompetition.manualSort,
         useApparatusPoints: editingCompetition.useApparatusPoints,
+        showExerciseLevel: editingCompetition.showExerciseLevel,
         dropCount: editingCompetition.dropCount,
       });
     } else {
@@ -199,6 +201,7 @@ export function useCompetitionWizard({
         sortAscending: Boolean(formData.sortAscending),
         manualSort: Boolean(formData.manualSort),
         useApparatusPoints: Boolean(formData.useApparatusPoints),
+        showExerciseLevel: Boolean(formData.showExerciseLevel),
         dropCount: Number(formData.dropCount),
       };
 

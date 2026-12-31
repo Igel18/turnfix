@@ -467,6 +467,17 @@ const CompetitionFormModal: React.FC<CompetitionFormModalProps> = ({
                     </label>
                     <p className="text-xs text-gray-500 ml-6">{t('competitionForm.behavior.useApparatusPoints.description')}</p>
 
+                    <label className="flex items-center">
+                      <input
+                        type="checkbox"
+                        checked={formData.showExerciseLevel}
+                        onChange={(e) => setFormData(prev => ({ ...prev, showExerciseLevel: e.target.checked }))}
+                        className="mr-2 rounded"
+                      />
+                      <span className="text-sm font-medium text-gray-700">{t('competitionForm.behavior.showExerciseLevel.label')}</span>
+                    </label>
+                    <p className="text-xs text-gray-500 ml-6">{t('competitionForm.behavior.showExerciseLevel.description')}</p>
+
                     {/* Age check mode — no DB field, year-only is always the default */}
                     <label className="flex items-center opacity-50 cursor-not-allowed" title={t('competitionForm.behavior.ageCheckByYearOnly.noDbFieldTooltip')}>
                       <input

@@ -15,9 +15,25 @@ async function walkToScoring(page: Page, guided = false) {
   await expect(page.getByRole('heading', { name: 'Teilnehmer (2)' })).toBeVisible();
 }
 
-async function openScoring(page: Page, mode: Mode, guided = false, navigate = true) {
+async function openScoring(page: Page, mode: Mode, guided = false, navigate = true, withMetadata = false, conflict = false, previous: 'legacy' | 'old-program' | null = null, failMetadataOnce = false) {
   const savedScores: Record<string, unknown>[] = [];
   const savedFields: Record<string, unknown>[] = [];
+  const savedMetadata: Record<string, unknown>[] = [];
+  let metadata = {
+    statusId: null as number | null, exerciseLevel: null as string | null,
+    exerciseId: null as number | null, notes: null as string | null, version: 0, showExerciseLevel: true,
+    exerciseOptions: [
+      { id: 101, level: 'P5', maxScore: 10, imageIds: [81] },
+      { id: 102, level: 'P3', maxScore: null, imageIds: [] },
+      { id: 103, level: 'P4', maxScore: null, imageIds: [] },
+    ],
+    selectedExercise: null as null | { id: number; level: string; maxScore: number | null; imageIds: number[]; programName: string; isCurrent: boolean },
+  };
+  if (previous === 'legacy') metadata = { ...metadata, exerciseLevel: 'Freitext P4' };
+  if (previous === 'old-program') metadata = {
+    ...metadata, exerciseId: 99,
+    selectedExercise: { id: 99, level: 'P4', maxScore: 9, imageIds: [], programName: 'P 2019', isCurrent: false },
+  };
   const formula = mode === 'linked' ? 'A + B' : mode === 'builtIn' ? '1*x' : '';
   const discipline = {
     int_disziplinid: 100, var_name: 'Boden', int_berechnung: 2, maxScore: 20,
@@ -38,10 +54,11 @@ async function openScoring(page: Page, mode: Mode, guided = false, navigate = tr
       round: 1, lane: 1, disciplineId: 100, disciplineName: 'Boden', stale: false,
       judges: [{ staffId: 8, firstName: 'Kim', lastName: 'Muster', club: 'TV' }],
     }] : [] };
-    else if (url.pathname === '/api/statuses') response = { statuses: [] };
+    else if (url.pathname === '/api/statuses') response = { statuses: withMetadata ? [{ int_statusid: 7, var_name: 'Bereit', ary_colorcode: '#000000' }] : [] };
     else if (url.pathname === '/api/squad-management' && request.method() === 'GET') response = { squads: [{
       id: 1, name: 'Riege A', participantCount: 2, participants: [
-        { id: 1, firstname: 'Anna', lastname: 'Alt', startNumber: 1, competitions: [{ id: 10 }] },
+        { id: 1, firstname: 'Anna', lastname: 'Alt', startNumber: 1, competitions: [{ id: 10 }],
+          ...(withMetadata ? { evaluations: [{ id: 55, competitionId: 10, squadName: 'Riege A', teamId: null }] } : {}) },
         { id: 2, firstname: 'Berta', lastname: 'Bunt', startNumber: 2, competitions: [{ id: 10 }] },
       ],
     }] };
@@ -69,6 +86,33 @@ async function openScoring(page: Page, mode: Mode, guided = false, navigate = tr
     ] : [];
     else if (url.pathname === '/api/scores') response = { results: savedScores.map((score, index) => ({ ...score, id: 55 + index })) };
     else if (url.pathname === '/api/jury-results' && request.method() === 'GET') response = { results: [] };
+    else if (url.pathname === '/api/apparatus-metadata/55/100' && request.method() === 'GET') {
+      if (failMetadataOnce) {
+        failMetadataOnce = false;
+        return route.fulfill({ status: 500, json: { error: 'Test failure' } });
+      }
+      response = metadata;
+    }
+    else if (url.pathname === '/api/apparatus-metadata/55/100' && request.method() === 'PUT') {
+      const body = request.postDataJSON();
+      savedMetadata.push(body);
+      if (conflict) return route.fulfill({ status: 409, json: { error: 'Conflict' } });
+      metadata = { ...metadata, ...body, version: metadata.version + 1 };
+      response = metadata;
+    }
+    else if (url.pathname === '/api/exercise-catalog/images/81' && request.method() === 'GET') {
+      return route.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/rN8AAAAASUVORK5CYII=', 'base64') });
+    }
+    else if (url.pathname === '/api/exercise-catalog/exercises/101/material' && request.method() === 'GET') response = {
+      version: 1, notes: 'Hinweis für P5', errors: 'Klein: 0,1 Punkte', description: 'Übungsablauf P5',
+      attachments: [
+        { id: 82, kind: 'head', name: 'Wertungskopf.png', contentType: 'image/png' },
+        { id: 83, kind: 'description', name: 'Ablauf.pdf', contentType: 'application/pdf' },
+      ],
+    };
+    else if (url.pathname === '/api/exercise-catalog/material-attachments/82' && request.method() === 'GET') {
+      return route.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/rN8AAAAASUVORK5CYII=', 'base64') });
+    }
     else if (url.pathname === '/api/scores/create-wertung') response = { success: true, wertungenId: 55 };
     else if (url.pathname === '/api/scores/save-value' && request.method() === 'POST') {
       savedScores.push(request.postDataJSON());
@@ -84,8 +128,132 @@ async function openScoring(page: Page, mode: Mode, guided = false, navigate = tr
   await page.addInitScript(() => localStorage.setItem('juryPortal_filterToday', 'false'));
   await page.goto('/jury/');
   if (navigate) await walkToScoring(page, guided);
-  return { savedScores, savedFields };
+  return { savedScores, savedFields, savedMetadata };
 }
+
+test('shows exercise reference texts and attachments read-only in the jury portal', async ({ page }) => {
+  const { savedMetadata } = await openScoring(page, 'simple', false, true, true);
+  await page.getByRole('button', { name: 'Gerätedaten' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Teilnehmer und Gerät' });
+  await dialog.getByLabel('Übungsstufe').selectOption('101');
+  await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect.poll(() => savedMetadata.length).toBe(1);
+  await dialog.getByRole('button', { name: 'Schließen' }).click();
+  await expect(page.getByText('Übungsstufe: P5', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Übung anzeigen' }).click();
+  const exercise = page.getByRole('dialog', { name: 'Übung: P5' });
+  if (page.viewportSize()?.width === 768) {
+    expect((await exercise.boundingBox())?.width).toBeGreaterThan(768 * 0.9);
+  }
+  await expect(exercise.getByText('Hinweis für P5')).toBeVisible();
+  await expect(exercise.getByText('Klein: 0,1 Punkte')).toBeVisible();
+  await expect(exercise.getByText('Übungsablauf P5')).toBeVisible();
+  await expect(exercise.getByRole('img', { name: 'Wertungskopf.png' })).toBeVisible();
+  await expect(exercise.getByRole('link', { name: 'Ablauf.pdf' })).toHaveAttribute('href', '/api/exercise-catalog/material-attachments/83');
+  await expect(exercise.getByRole('button', { name: /löschen/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(exercise).toHaveCount(0);
+  expect(savedMetadata).toHaveLength(1);
+  await page.getByText('Berta Bunt').first().click();
+  await expect(page.getByText('Übungsstufe: P5', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Übung anzeigen' })).toHaveCount(0);
+});
+
+test('reports and retries a failed exercise level lookup', async ({ page }) => {
+  await openScoring(page, 'simple', false, true, true, false, null, true);
+  await expect(page.getByRole('alert')).toContainText('Gerätedaten konnten nicht geladen werden');
+  await page.getByRole('button', { name: 'Erneut laden' }).click();
+  await expect(page.getByText('Übungsstufe: Keine Übungsstufe', { exact: true })).toBeVisible();
+});
+
+test('previewing an unsaved exercise does not change the saved selection', async ({ page }) => {
+  const { savedMetadata } = await openScoring(page, 'simple', false, true, true);
+  await expect(page.getByText('Übungsstufe: Keine Übungsstufe', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Gerätedaten' }).click();
+  const editor = page.getByRole('dialog', { name: 'Teilnehmer und Gerät' });
+  await editor.getByLabel('Übungsstufe').selectOption('101');
+  await editor.getByRole('button', { name: 'Übung anzeigen' }).click();
+  await page.getByRole('dialog', { name: 'Übung: P5' }).getByRole('button', { name: 'Schließen' }).click();
+  page.once('dialog', prompt => prompt.accept());
+  await editor.getByRole('button', { name: 'Schließen' }).click();
+  await expect(page.getByText('Übungsstufe: Keine Übungsstufe', { exact: true })).toBeVisible();
+  expect(savedMetadata).toHaveLength(0);
+});
+
+test('preserves a previous program selection and identifies it as no longer matching', async ({ page }) => {
+  const { savedMetadata } = await openScoring(page, 'simple', false, true, true, false, 'old-program');
+  await page.getByRole('button', { name: 'Gerätedaten' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Teilnehmer und Gerät' });
+  await expect(dialog.getByText('P 2019', { exact: false })).toBeVisible();
+  await expect(dialog.getByText('nicht zum aktuellen Programm', { exact: false })).toBeVisible();
+  await dialog.getByLabel('Übungsaufzeichnung').fill('Notiz');
+  await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect.poll(() => savedMetadata[0]).toMatchObject({ notes: 'Notiz' });
+  expect(savedMetadata[0]).not.toHaveProperty('exerciseId');
+});
+
+test('retains a legacy free text when saving an unrelated apparatus field', async ({ page }) => {
+  const { savedMetadata } = await openScoring(page, 'simple', false, true, true, false, 'legacy');
+  await page.getByRole('button', { name: 'Gerätedaten' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Teilnehmer und Gerät' });
+  await expect(dialog.getByLabel('Übungsstufe')).toHaveValue('legacy');
+  await dialog.getByLabel('Übungsaufzeichnung').fill('Notiz');
+  await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect.poll(() => savedMetadata[0]).toMatchObject({ notes: 'Notiz' });
+  expect(savedMetadata[0]).not.toHaveProperty('exerciseId');
+});
+
+test('selects a catalog exercise and displays its image and maximum', async ({ page }) => {
+  const { savedMetadata, savedScores } = await openScoring(page, 'simple', false, true, true);
+  await page.getByRole('button', { name: 'Gerätedaten' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Teilnehmer und Gerät' });
+  await dialog.getByLabel('Übungsstufe').selectOption('101');
+  await expect(dialog.getByText('Maximalpunktzahl: 10', { exact: false })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Übung anzeigen' }).click();
+  const exercise = page.getByRole('dialog', { name: 'Übung: P5' });
+  await expect(exercise.getByRole('img', { name: /P5/ })).toBeVisible();
+  await exercise.getByRole('button', { name: 'Schließen' }).click();
+  await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect.poll(() => savedMetadata[0]).toMatchObject({ exerciseId: 101 });
+  expect(savedScores).toHaveLength(0);
+  await dialog.getByRole('button', { name: 'Schließen' }).click();
+  await page.getByRole('textbox').fill('12');
+  await page.getByRole('button', { name: /Bewertung speichern/ }).click();
+  await expect.poll(() => savedScores[0]).toMatchObject({ score: 12 });
+});
+
+test('apparatus status, exercise level and notes can be saved before a score without exposing files', async ({ page }) => {
+  const { savedScores, savedMetadata } = await openScoring(page, 'simple', false, true, true);
+  await page.getByRole('button', { name: 'Gerätedaten' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Teilnehmer und Gerät' });
+  await dialog.getByLabel('Gerätestatus').selectOption('7');
+  await dialog.getByLabel('Übungsstufe').selectOption('103');
+  await dialog.getByLabel('Übungsaufzeichnung').fill('Salto');
+  await expect(dialog.getByText('Anlagen', { exact: true })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect.poll(() => savedMetadata[0]).toMatchObject({ version: 0, statusId: 7, exerciseId: 103, notes: 'Salto' });
+  expect(savedScores).toHaveLength(0);
+  await expect(dialog.getByRole('button', { name: 'Speichern', exact: true })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Schließen' }).click();
+  await page.getByRole('button', { name: 'Gerätedaten' }).click();
+  await expect(dialog.getByLabel('Übungsaufzeichnung')).toHaveValue('Salto');
+});
+
+test('a concurrent edit keeps the draft and warns before it is discarded', async ({ page }) => {
+  await openScoring(page, 'simple', false, true, true, true);
+  await page.getByRole('button', { name: 'Gerätedaten' }).click();
+  const editor = page.getByRole('dialog', { name: 'Teilnehmer und Gerät' });
+  await editor.getByLabel('Übungsaufzeichnung').fill('Entwurf');
+  await editor.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(editor.getByRole('alert')).toContainText('zwischenzeitlich geändert');
+  await expect(editor.getByLabel('Übungsaufzeichnung')).toHaveValue('Entwurf');
+  page.once('dialog', prompt => prompt.dismiss());
+  await editor.getByRole('button', { name: 'Schließen' }).click();
+  await expect(editor).toBeVisible();
+  page.once('dialog', prompt => prompt.accept());
+  await editor.getByRole('button', { name: 'Schließen' }).click();
+  await expect(editor).toHaveCount(0);
+});
 
 test('selection and participant navigation work with the keyboard and have visible focus', async ({ page }) => {
   await openScoring(page, 'simple', false, false);

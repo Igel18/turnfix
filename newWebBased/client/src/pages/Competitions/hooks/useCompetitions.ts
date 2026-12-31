@@ -34,6 +34,7 @@ const getInitialFormData = (): CompetitionFormData => ({
   sortAscending: false,
   manualSort: false,
   useApparatusPoints: false,
+  showExerciseLevel: false,
   dropCount: 0
 });
 
@@ -175,6 +176,7 @@ export const useCompetitions = ({ eventId }: UseCompetitionsProps = {}) => {
         sortAscending: Boolean(formData.sortAscending),
         manualSort: Boolean(formData.manualSort),
         useApparatusPoints: Boolean(formData.useApparatusPoints),
+        showExerciseLevel: Boolean(formData.showExerciseLevel),
         dropCount: Number(formData.dropCount)
       };
 
@@ -282,6 +284,7 @@ export const useCompetitions = ({ eventId }: UseCompetitionsProps = {}) => {
       sortAscending: competition.sortAscending || false,
       manualSort: competition.manualSort || false,
       useApparatusPoints: competition.useApparatusPoints || false,
+      showExerciseLevel: competition.showExerciseLevel || false,
       dropCount: competition.dropCount || 0
     });
     setIsModalOpen(true);
