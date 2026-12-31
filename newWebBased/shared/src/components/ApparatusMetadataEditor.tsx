@@ -1,12 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { StatusOption } from '../statusColorUtils';
+import { isExerciseMaterial, type ExerciseMaterial } from '../exerciseMaterial';
 
 interface Metadata {
   statusId: number | null;
   exerciseLevel: string | null;
+  exerciseId: number | null;
+  exerciseOptions: Exercise[];
+  selectedExercise: (Exercise & { programName: string; isCurrent: boolean }) | null;
   notes: string | null;
   version: number;
   showExerciseLevel: boolean;
+}
+
+interface Exercise {
+  id: number;
+  level: string;
+  maxScore: number | null;
+  imageIds: number[];
 }
 
 interface Attachment {
@@ -22,6 +33,22 @@ export interface ApparatusMetadataLabels {
   status: string;
   noStatus: string;
   exerciseLevel: string;
+  noExercise: string;
+  noExercises: string;
+  previousExercise: string;
+  previousProgramWarning: string;
+  maxScore: string;
+  showExercise: string;
+  noExerciseImage: string;
+  materialNotes: string;
+  materialErrors: string;
+  materialDescription: string;
+  materialHeads: string;
+  materialDocuments: string;
+  materialEmpty: string;
+  materialLoading: string;
+  materialLoadError: string;
+  materialFileError: string;
   notes: string;
   save: string;
   saving: string;
@@ -55,8 +82,25 @@ function isMetadata(value: unknown): value is Metadata {
   const row = value as Record<string, unknown>;
   return (row.statusId === null || typeof row.statusId === 'number') &&
     (row.exerciseLevel === null || typeof row.exerciseLevel === 'string') &&
+    (row.exerciseId === null || typeof row.exerciseId === 'number') &&
+    Array.isArray(row.exerciseOptions) && row.exerciseOptions.every(isExercise) &&
+    (row.selectedExercise === null || isSelectedExercise(row.selectedExercise)) &&
     (row.notes === null || typeof row.notes === 'string') &&
     typeof row.version === 'number' && typeof row.showExerciseLevel === 'boolean';
+}
+
+function isSelectedExercise(value: unknown): value is Exercise & { programName: string; isCurrent: boolean } {
+  if (!value || typeof value !== 'object') return false;
+  const row = value as Record<string, unknown>;
+  return typeof row.programName === 'string' && typeof row.isCurrent === 'boolean' && isExercise(value);
+}
+
+function isExercise(value: unknown): value is Exercise {
+  if (!value || typeof value !== 'object') return false;
+  const row = value as Record<string, unknown>;
+  return typeof row.id === 'number' && typeof row.level === 'string' &&
+    (row.maxScore === null || typeof row.maxScore === 'number') &&
+    Array.isArray(row.imageIds) && row.imageIds.every(id => typeof id === 'number');
 }
 
 function isAttachment(value: unknown): value is Attachment {
@@ -78,8 +122,35 @@ export function ApparatusMetadataEditor({ evaluationId, disciplineId, apiBaseUrl
   const [attachmentError, setAttachmentError] = useState('');
   const [attachmentNotice, setAttachmentNotice] = useState('');
   const [loadingAttachments, setLoadingAttachments] = useState(false);
+  const [exerciseChanged, setExerciseChanged] = useState(false);
+  const [showExercise, setShowExercise] = useState(false);
+  const [material, setMaterial] = useState<ExerciseMaterial | null>(null);
+  const [materialLoading, setMaterialLoading] = useState(false);
+  const [materialError, setMaterialError] = useState('');
+  const [materialFileError, setMaterialFileError] = useState(false);
   const url = `${apiBaseUrl}/apparatus-metadata/${evaluationId}/${disciplineId}`;
   const attachmentsUrl = `${apiBaseUrl}/apparatus-attachments/${evaluationId}/${disciplineId}`;
+  const selectedExercise = metadata?.exerciseOptions.find(exercise => exercise.id === metadata.exerciseId)
+    ?? (metadata?.selectedExercise?.id === metadata?.exerciseId ? metadata?.selectedExercise : null);
+
+  useEffect(() => {
+    if (!open || !showExercise || !selectedExercise) return;
+    const controller = new AbortController();
+    setMaterial(null);
+    setMaterialError('');
+    setMaterialFileError(false);
+    setMaterialLoading(true);
+    fetch(`${apiBaseUrl}/exercise-catalog/exercises/${selectedExercise.id}/material`, { signal: controller.signal, cache: 'no-store' })
+      .then(async response => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data: unknown = await response.json();
+        if (!isExerciseMaterial(data)) throw new Error('Invalid exercise material response');
+        setMaterial(data);
+      }).catch(error => {
+        if (!controller.signal.aborted) { console.error('Failed to load exercise material:', error); setMaterialError(labels.materialLoadError); }
+      }).finally(() => { if (!controller.signal.aborted) setMaterialLoading(false); });
+    return () => controller.abort();
+  }, [open, showExercise, selectedExercise?.id, apiBaseUrl, labels.materialLoadError]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -105,6 +176,8 @@ export function ApparatusMetadataEditor({ evaluationId, disciplineId, apiBaseUrl
         if (!isMetadata(data)) throw new Error('Invalid metadata response');
         setMetadata(data);
         setDirty(false);
+        setExerciseChanged(false);
+        setShowExercise(false);
       })
       .catch(error => {
         if (!controller.signal.aborted) {
@@ -155,7 +228,7 @@ export function ApparatusMetadataEditor({ evaluationId, disciplineId, apiBaseUrl
           version: metadata.version,
           statusId: metadata.statusId,
           notes: metadata.notes,
-          ...(metadata.showExerciseLevel ? { exerciseLevel: metadata.exerciseLevel } : {}),
+          ...(metadata.showExerciseLevel && exerciseChanged ? { exerciseId: metadata.exerciseId } : {}),
         }),
       });
       if (response.status === 409) {
@@ -167,6 +240,7 @@ export function ApparatusMetadataEditor({ evaluationId, disciplineId, apiBaseUrl
       if (!isMetadata(data)) throw new Error('Invalid metadata response');
       setMetadata(data);
       setDirty(false);
+      setExerciseChanged(false);
     } catch (error) {
       console.error('Failed to save apparatus metadata:', error);
       setError(labels.saveError);
@@ -245,12 +319,59 @@ export function ApparatusMetadataEditor({ evaluationId, disciplineId, apiBaseUrl
                   </select>
                 </label>
                 {metadata.showExerciseLevel && (
-                  <label className="block text-sm font-medium">
-                    {labels.exerciseLevel}
-                    <input type="text" maxLength={100} value={metadata.exerciseLevel ?? ''} disabled={busy}
-                      onChange={event => { setMetadata({ ...metadata, exerciseLevel: event.target.value }); setDirty(true); }}
-                      className="mt-1 block w-full rounded border border-gray-300 p-2" />
-                  </label>
+                  <div className="space-y-2">
+                    <label className="block text-sm font-medium">
+                      {labels.exerciseLevel}
+                      <select value={metadata.exerciseId ?? (metadata.exerciseLevel ? 'legacy' : '')} disabled={busy}
+                        onChange={event => {
+                          setMetadata({ ...metadata, exerciseId: event.target.value ? Number(event.target.value) : null, exerciseLevel: null });
+                          setExerciseChanged(true);
+                          setShowExercise(false);
+                          setDirty(true);
+                        }} className="mt-1 block w-full rounded border border-gray-300 p-2">
+                        <option value="">{labels.noExercise}</option>
+                        {metadata.exerciseLevel && metadata.exerciseId === null && <option value="legacy" disabled>{metadata.exerciseLevel} ({labels.previousExercise})</option>}
+                        {metadata.selectedExercise && !metadata.selectedExercise.isCurrent &&
+                          <option value={metadata.selectedExercise.id} disabled>{metadata.selectedExercise.level} ({labels.previousExercise})</option>}
+                        {metadata.exerciseOptions.map(exercise => <option key={exercise.id} value={exercise.id}>{exercise.level}</option>)}
+                      </select>
+                    </label>
+                    {metadata.selectedExercise && !metadata.selectedExercise.isCurrent && metadata.exerciseId === metadata.selectedExercise.id &&
+                      <p className="text-sm text-amber-700">{labels.previousProgramWarning}: {metadata.selectedExercise.programName}</p>}
+                    {metadata.exerciseOptions.length === 0 && <p className="text-sm text-gray-600">{labels.noExercises}</p>}
+                    {selectedExercise?.maxScore != null && <p className="text-sm">{labels.maxScore}: {selectedExercise.maxScore}</p>}
+                    {selectedExercise && (
+                      <>
+                        <button type="button" onClick={() => setShowExercise(value => !value)} className="min-h-[44px] rounded border px-3 text-sm">
+                          {labels.showExercise}
+                        </button>
+                        {showExercise && (selectedExercise.imageIds.length
+                          ? selectedExercise.imageIds.map((id, index) => <img key={id} src={`${apiBaseUrl}/exercise-catalog/images/${id}`} alt={`${selectedExercise.level} ${index + 1}`} className="max-w-full" />)
+                          : <p className="text-sm text-gray-600">{labels.noExerciseImage}</p>)}
+                        {showExercise && <>
+                          {materialLoading && <p className="text-sm">{labels.materialLoading}</p>}
+                          {materialError && <p role="alert" className="text-sm text-red-700">{materialError}</p>}
+                          {materialFileError && <p role="alert" className="text-sm text-red-700">{labels.materialFileError}</p>}
+                          {material && <div className="space-y-3">
+                            {material.notes && <section><h3 className="font-semibold">{labels.materialNotes}</h3><p className="whitespace-pre-wrap">{material.notes}</p></section>}
+                            {material.errors && <section><h3 className="font-semibold">{labels.materialErrors}</h3><p className="whitespace-pre-wrap">{material.errors}</p></section>}
+                            {material.description && <section><h3 className="font-semibold">{labels.materialDescription}</h3><p className="whitespace-pre-wrap">{material.description}</p></section>}
+                            {(['head', 'description'] as const).map(kind => {
+                              const files = material.attachments.filter(file => file.kind === kind);
+                              return files.length > 0 && <section key={kind}>
+                                <h3 className="font-semibold">{kind === 'head' ? labels.materialHeads : labels.materialDocuments}</h3>
+                                {files.map(file => <div key={file.id} className="space-y-1">
+                                  <a className="text-blue-700 underline break-all" href={`${apiBaseUrl}/exercise-catalog/material-attachments/${file.id}`} download>{file.name}</a>
+                                  {file.contentType.startsWith('image/') && <img src={`${apiBaseUrl}/exercise-catalog/material-attachments/${file.id}`} alt={file.name} className="max-w-full" onError={() => setMaterialFileError(true)} />}
+                                </div>)}
+                              </section>;
+                            })}
+                            {!material.notes && !material.errors && !material.description && material.attachments.length === 0 && <p className="text-sm text-gray-600">{labels.materialEmpty}</p>}
+                          </div>}
+                        </>}
+                      </>
+                    )}
+                  </div>
                 )}
                 {manageAttachments && metadata && (
                   <section className="mt-4 border-t pt-3">

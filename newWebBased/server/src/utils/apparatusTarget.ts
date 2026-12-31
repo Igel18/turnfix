@@ -9,6 +9,7 @@ export async function findApparatusTarget(evaluationId: number, disciplineId: nu
     where: { int_wertungenid: evaluationId },
     select: {
       int_teilnehmerid: true,
+      int_wettkaempfeid: true,
       tfx_wettkaempfe: {
         select: {
           bol_uebungsstufe: true,
@@ -24,5 +25,5 @@ export async function findApparatusTarget(evaluationId: number, disciplineId: nu
   if (!evaluation?.int_teilnehmerid || !evaluation.tfx_wettkaempfe.tfx_wettkaempfe_x_disziplinen.length) {
     return null;
   }
-  return evaluation.tfx_wettkaempfe;
+  return { ...evaluation.tfx_wettkaempfe, competitionId: evaluation.int_wettkaempfeid };
 }

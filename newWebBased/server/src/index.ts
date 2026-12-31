@@ -107,6 +107,8 @@ import eventStaffRoutes from './routes/eventStaff';
 import judgeAssignmentRoutes from './routes/judgeAssignments';
 import apparatusMetadataRoutes from './routes/apparatusMetadata';
 import apparatusAttachmentRoutes from './routes/apparatusAttachments';
+import exerciseCatalogRoutes from './routes/exerciseCatalog';
+import exerciseMaterialRoutes from './routes/exerciseMaterial';
 import { startAttachmentCleanup } from './utils/apparatusAttachments';
 import resultRoutes from './routes/results';
 import competitionRoutes from './routes/competitions';
@@ -296,6 +298,8 @@ app.use('/api/event-staff', eventStaffRoutes);
 app.use('/api/judge-assignments', judgeAssignmentRoutes);
 app.use('/api/apparatus-metadata', apparatusMetadataRoutes);
 app.use('/api/apparatus-attachments', apparatusAttachmentRoutes);
+app.use('/api/exercise-catalog', exerciseCatalogRoutes);
+app.use('/api/exercise-catalog', exerciseMaterialRoutes);
 app.use('/api/events', eventRoutes); // Re-enabled with simple version
 app.use('/api/areas', areaRoutes);
 app.use('/api/sports', sportRoutes);

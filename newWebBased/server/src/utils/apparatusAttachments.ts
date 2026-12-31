@@ -1,6 +1,7 @@
 import { Prisma, PrismaClient } from '@prisma/client';
-import { createHash } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 import fs from 'fs/promises';
+import multer from 'multer';
 import path from 'path';
 import { getPrismaTarget } from '../lib/prisma';
 
@@ -19,6 +20,39 @@ export function attachmentDirectories(databaseUrl: string = getPrismaTarget().da
 }
 
 export type AttachmentContext = { client: PrismaClient; databaseUrl: string };
+export const maxAttachmentSize = 50 * 1024 * 1024;
+
+export function attachmentOriginalName(originalName: string): string {
+  const decoded = Buffer.from(originalName, 'latin1').toString('utf8');
+  return path.win32.basename(decoded.includes('\ufffd') ? originalName : decoded).replace(/[\x00-\x1f\x7f]/g, '').trim();
+}
+
+export function createAttachmentUpload(context: AttachmentContext) {
+  return multer({
+    storage: multer.diskStorage({
+      destination: (_req, _file, callback) => {
+        const staging = attachmentDirectories(context.databaseUrl).staging;
+        fs.mkdir(staging, { recursive: true }).then(() => callback(null, staging), error => callback(error, ''));
+      },
+      filename: (_req, _file, callback) => {
+        const storageName = randomUUID();
+        context.client.tfx_wertungen_anlagen_loeschungen.create({
+          data: { var_speichername: storageName, dat_faellig: new Date(Date.now() + 24 * 60 * 60 * 1000) },
+        }).then(() => callback(null, storageName), error => callback(error, ''));
+      },
+    }),
+    limits: { fileSize: maxAttachmentSize + 1, files: 1 },
+  });
+}
+
+export async function markAttachmentForCleanup(storageName: string, context: AttachmentContext) {
+  await context.client.tfx_wertungen_anlagen_loeschungen.upsert({
+    where: { var_speichername: storageName },
+    create: { var_speichername: storageName },
+    update: { dat_faellig: new Date() },
+  });
+  await processAttachmentDeletion(storageName, context);
+}
 
 export async function lockAttachmentStorage(tx: Prisma.TransactionClient) {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(746329105206::bigint)`;
@@ -39,7 +73,9 @@ export async function processAttachmentDeletion(storageName: string, context: At
     const pending = await tx.tfx_wertungen_anlagen_loeschungen.findUnique({ where: { var_speichername: storageName } });
     if (!pending || pending.dat_faellig > new Date()) return;
     const active = await tx.tfx_wertungen_anlagen.findUnique({ where: { var_speichername: storageName } });
-    if (!active) {
+    const activeExerciseImage = await tx.tfx_uebungen_bilder.findUnique({ where: { var_speichername: storageName } });
+    const activeExerciseMaterial = await tx.tfx_uebungen_material_anlagen.findUnique({ where: { var_speichername: storageName } });
+    if (!active && !activeExerciseImage && !activeExerciseMaterial) {
       const directories = attachmentDirectories(context.databaseUrl);
       await unlinkIfPresent(path.join(directories.staging, storageName));
       await unlinkIfPresent(path.join(directories.files, storageName));

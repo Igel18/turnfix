@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Users } from 'lucide-react';
+import { BookOpen, Users } from 'lucide-react';
 import { GenderBadge, getGenderColumnHeader } from '../../../components/GenderBadge';
 import { UnifiedActionButtons } from '../../../components/templates/EventManagementTemplate';
 import { SortableTableHeader, useTableSort } from '../../../components/SortableTableHeader';
@@ -10,6 +10,7 @@ interface CompetitionTableProps {
   competitions: Competition[];
   onEdit: (competition: Competition) => void;
   onDelete: (id: number) => void;
+  onPrograms: (competition: Competition) => void;
   getStatusBadge: (status: string) => string;
 }
 
@@ -17,6 +18,7 @@ export const CompetitionTable: React.FC<CompetitionTableProps> = ({
   competitions,
   onEdit,
   onDelete,
+  onPrograms,
   getStatusBadge
 }) => {
   const { t } = useTranslation();
@@ -166,6 +168,7 @@ export const CompetitionTable: React.FC<CompetitionTableProps> = ({
                   </span>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                  <button type="button" onClick={() => onPrograms(competition)} title={t('exerciseCatalog.assignTitle')} aria-label={`${t('exerciseCatalog.assignTitle')} ${competition.name}`} className="p-1 text-blue-600 hover:bg-blue-50 rounded"><BookOpen className="h-4 w-4" /></button>
                   <UnifiedActionButtons
                     onEdit={() => onEdit(competition)}
                     onDelete={() => onDelete(competition.id)}

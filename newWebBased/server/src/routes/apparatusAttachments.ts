@@ -1,4 +1,3 @@
-import { randomUUID } from 'crypto';
 import { Router } from 'express';
 import fs from 'fs/promises';
 import multer from 'multer';
@@ -6,27 +5,9 @@ import path from 'path';
 import { getPrismaTarget } from '../lib/prisma';
 import { authenticateToken } from '../middleware/authBypass';
 import { apparatusId, findApparatusTarget } from '../utils/apparatusTarget';
-import { AttachmentContext, attachmentDirectories, isAttachmentStorageName, lockAttachmentStorage, processAttachmentDeletion } from '../utils/apparatusAttachments';
+import { AttachmentContext, attachmentDirectories, attachmentOriginalName, createAttachmentUpload, isAttachmentStorageName, lockAttachmentStorage, markAttachmentForCleanup, maxAttachmentSize, processAttachmentDeletion } from '../utils/apparatusAttachments';
 
 const router = Router();
-const maxFileSize = 50 * 1024 * 1024;
-function createUpload(context: AttachmentContext) {
-  return multer({
-    storage: multer.diskStorage({
-      destination: (_req, _file, callback) => {
-        const staging = attachmentDirectories(context.databaseUrl).staging;
-        fs.mkdir(staging, { recursive: true }).then(() => callback(null, staging), error => callback(error, ''));
-      },
-      filename: (_req, _file, callback) => {
-        const storageName = randomUUID();
-        context.client.tfx_wertungen_anlagen_loeschungen.create({
-          data: { var_speichername: storageName, dat_faellig: new Date(Date.now() + 24 * 60 * 60 * 1000) },
-        }).then(() => callback(null, storageName), error => callback(error, ''));
-      },
-    }),
-    limits: { fileSize: maxFileSize + 1, files: 1 },
-  });
-}
 
 router.use(authenticateToken);
 
@@ -36,15 +17,6 @@ function parseTarget(params: Record<string, string>) {
   return evaluationId.success && disciplineId.success
     ? { evaluationId: evaluationId.data, disciplineId: disciplineId.data }
     : null;
-}
-
-async function markForCleanup(storageName: string, context: AttachmentContext) {
-  await context.client.tfx_wertungen_anlagen_loeschungen.upsert({
-    where: { var_speichername: storageName },
-    create: { var_speichername: storageName },
-    update: { dat_faellig: new Date() },
-  });
-  await processAttachmentDeletion(storageName, context);
 }
 
 router.get('/:evaluationId/:disciplineId', async (req, res) => {
@@ -87,7 +59,7 @@ router.post('/:evaluationId/:disciplineId', async (req, res) => {
     req.destroy(new Error('Attachment upload timed out'));
   }, 60 * 60 * 1000);
   uploadTimeout.unref();
-  createUpload(context).single('file')(req, res, async uploadError => {
+  createAttachmentUpload(context).single('file')(req, res, async uploadError => {
     clearTimeout(uploadTimeout);
     if (uploadError) {
       console.error('Attachment upload failed:', uploadError);
@@ -99,14 +71,13 @@ router.post('/:evaluationId/:disciplineId', async (req, res) => {
     }
     const file = req.file;
     if (!file) return res.status(400).json({ error: 'A file is required' });
-    if (file.size > maxFileSize) {
-      try { await markForCleanup(file.filename, context); } catch (error) { console.error('Failed to remove oversized upload:', error); }
+    if (file.size > maxAttachmentSize) {
+      try { await markAttachmentForCleanup(file.filename, context); } catch (error) { console.error('Failed to remove oversized upload:', error); }
       return res.status(413).json({ error: 'Attachment exceeds 50 MiB' });
     }
-    const decoded = Buffer.from(file.originalname, 'latin1').toString('utf8');
-    const name = path.win32.basename(decoded.includes('\ufffd') ? file.originalname : decoded).replace(/[\x00-\x1f\x7f]/g, '').trim();
+    const name = attachmentOriginalName(file.originalname);
     if (!name || Array.from(name).length > 255) {
-      try { await markForCleanup(file.filename, context); } catch (error) { console.error('Failed to remove rejected upload:', error); }
+      try { await markAttachmentForCleanup(file.filename, context); } catch (error) { console.error('Failed to remove rejected upload:', error); }
       return res.status(400).json({ error: 'Invalid attachment filename' });
     }
     try {
@@ -135,7 +106,7 @@ router.post('/:evaluationId/:disciplineId', async (req, res) => {
       });
     } catch (error) {
       console.error('Failed to save apparatus attachment:', error);
-      try { await markForCleanup(file.filename, context); } catch (cleanupError) { console.error('Failed to queue upload cleanup:', cleanupError); }
+      try { await markAttachmentForCleanup(file.filename, context); } catch (cleanupError) { console.error('Failed to queue upload cleanup:', cleanupError); }
       return res.status(500).json({ error: 'Failed to save attachment' });
     }
   });

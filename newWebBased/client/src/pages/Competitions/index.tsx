@@ -5,6 +5,8 @@ import { Trophy } from 'lucide-react';
 import { EventManagementTemplate } from '../../components/templates/EventManagementTemplate';
 import CompetitionFormModal from '../../components/CompetitionFormModalNew';
 import CompetitionFormWizard from '../../components/CompetitionFormWizard';
+import CompetitionExercisePrograms from '../../components/CompetitionExercisePrograms';
+import type { Competition } from './Competitions.types';
 import { useEvent } from '../../contexts/EventContext';
 import { useCompetitions } from './hooks/useCompetitions';
 import { CompetitionFilters } from './components/CompetitionFilters';
@@ -59,6 +61,7 @@ const Competitions: React.FC = () => {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [isWizardOpen, setIsWizardOpen] = useState(false);
+  const [programCompetition, setProgramCompetition] = useState<Competition | null>(null);
   const [wizardCompetition, setWizardCompetition] = useState<any | null>(null);
 
   const getStatusBadge = (status: string) => {
@@ -128,6 +131,7 @@ const Competitions: React.FC = () => {
                     competitions={competitions}
                     onEdit={handleEdit}
                     onDelete={handleDelete}
+                    onPrograms={setProgramCompetition}
                     getStatusBadge={getStatusBadge}
                   />
                 )}
@@ -137,6 +141,7 @@ const Competitions: React.FC = () => {
                     competitions={competitions}
                     onEdit={handleEdit}
                     onDelete={handleDelete}
+                    onPrograms={setProgramCompetition}
                     getStatusBadge={getStatusBadge}
                   />
                 )}
@@ -168,6 +173,7 @@ const Competitions: React.FC = () => {
         eventId={eventId}
         onSaved={loadCompetitions}
       />
+      {programCompetition && <CompetitionExercisePrograms competition={programCompetition} onClose={() => setProgramCompetition(null)} />}
     </>
   );
 };

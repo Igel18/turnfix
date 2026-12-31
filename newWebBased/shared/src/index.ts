@@ -20,6 +20,7 @@ export * from './socketConfig';
 export * from './eventDateUtils';
 export * from './scoringInputMode';
 export * from './evaluationSelection';
+export * from './exerciseMaterial';
 export { formatTotalScore, getTotalScoreDecimalPlaces, normalizeTotalScore } from './scoreFormatter';
 
 // React components (separate export to avoid bundler issues)

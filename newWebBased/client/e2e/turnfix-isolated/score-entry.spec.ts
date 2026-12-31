@@ -6,7 +6,12 @@ const origin = `http://127.0.0.1:${Number(process.env.TURNFIX_CLIENT_E2E_PORT ||
 async function openScoring(page: Page, view: 'score-capture' | 'score-capture-v2', mode: Mode, withMetadata = false, delayAttachments = false) {
   const writes: { path: string; body: Record<string, unknown> }[] = [];
   const unexpected: string[] = [];
-  let metadata = { statusId: null as number | null, exerciseLevel: null as string | null, notes: null as string | null, version: 0, showExerciseLevel: true };
+  let metadata = {
+    statusId: null as number | null, exerciseLevel: null as string | null,
+    exerciseId: null as number | null, notes: null as string | null, version: 0, showExerciseLevel: true,
+    exerciseOptions: [{ id: 103, level: 'P4', maxScore: null as number | null, imageIds: [] as number[] }],
+    selectedExercise: null,
+  };
   let attachments: { id: number; name: string; size: number; createdAt: string }[] = [];
   let releaseInitialAttachments!: () => void;
   const initialAttachmentsGate = new Promise<void>(resolve => { releaseInitialAttachments = resolve; });
@@ -115,11 +120,11 @@ for (const view of ['score-capture', 'score-capture-v2'] as const) {
     await page.getByRole('button', { name: 'Gerätedaten' }).click();
     const dialog = page.getByRole('dialog', { name: 'Teilnehmer und Gerät' });
     await dialog.getByLabel('Gerätestatus').selectOption('7');
-    await dialog.getByLabel('Übungsstufe').fill('P4');
+    await dialog.getByLabel('Übungsstufe').selectOption('103');
     await dialog.getByLabel('Übungsaufzeichnung').fill('Salto');
     await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
     await expect.poll(() => writes.find(write => write.path === '/api/apparatus-metadata/55/100')?.body)
-      .toMatchObject({ version: 0, statusId: 7, exerciseLevel: 'P4', notes: 'Salto' });
+      .toMatchObject({ version: 0, statusId: 7, exerciseId: 103, notes: 'Salto' });
     await expect(dialog.getByRole('button', { name: 'Speichern', exact: true })).toBeDisabled();
     await dialog.getByLabel('Datei hinzufügen (max. 50 MiB)').setInputFiles({
       name: 'uebung.txt', mimeType: 'text/plain', buffer: Buffer.from('12345'),

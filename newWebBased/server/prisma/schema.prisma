@@ -82,6 +82,78 @@ model tfx_disziplinen {
   tfx_wertungen_x_disziplinen   tfx_wertungen_x_disziplinen[]
   tfx_wettkaempfe_x_disziplinen tfx_wettkaempfe_x_disziplinen[]
   tfx_kampfrichter_einteilungen tfx_kampfrichter_einteilungen[]
+  tfx_uebungen                  tfx_uebungen[]
+  tfx_wettkampf_uebungsprogramme tfx_wettkampf_uebungsprogramme[]
+}
+
+model tfx_uebungsprogramme {
+  int_uebungsprogrammid         Int                            @id @default(autoincrement())
+  var_name                      String                         @unique @db.VarChar(150)
+  bol_verwendet                 Boolean                        @default(false)
+  tfx_uebungen                  tfx_uebungen[]
+  tfx_wettkampf_uebungsprogramme tfx_wettkampf_uebungsprogramme[]
+}
+
+model tfx_uebungen {
+  int_uebungenid       Int                         @id @default(autoincrement())
+  int_uebungsprogrammid Int
+  int_disziplinenid    Int
+  var_stufe            String                      @db.VarChar(100)
+  rel_maximalpunktzahl Decimal?                    @db.Decimal(8, 3)
+  bol_verwendet        Boolean                     @default(false)
+  txt_hinweise         String?
+  txt_fehlerkategorien String?
+  txt_uebungsbeschreibung String?
+  int_materialversion  Int                         @default(0)
+  tfx_uebungsprogramme tfx_uebungsprogramme        @relation(fields: [int_uebungsprogrammid], references: [int_uebungsprogrammid], onDelete: Restrict, onUpdate: Restrict, map: "tfx_ueb_programm_fkey")
+  tfx_disziplinen      tfx_disziplinen             @relation(fields: [int_disziplinenid], references: [int_disziplinenid], onDelete: Restrict, onUpdate: Restrict, map: "tfx_ueb_disziplin_fkey")
+  tfx_uebungen_bilder  tfx_uebungen_bilder[]
+  tfx_uebungen_material_anlagen tfx_uebungen_material_anlagen[]
+  tfx_wertungen_geraete tfx_wertungen_geraete[]
+
+  @@unique([int_uebungsprogrammid, int_disziplinenid, var_stufe], map: "tfx_ueb_programm_disziplin_stufe_key")
+  @@index([int_disziplinenid], map: "tfx_ueb_disziplin_idx")
+}
+
+model tfx_uebungen_material_anlagen {
+  int_uebungen_material_anlagenid Int          @id @default(autoincrement())
+  int_uebungenid                  Int
+  var_typ                         String       @db.VarChar(20)
+  var_dateiname                   String       @db.VarChar(255)
+  var_speichername                String       @unique @db.VarChar(36)
+  var_inhaltstyp                  String       @db.VarChar(20)
+  int_groesse                     Int
+  dat_erstellt                    DateTime     @default(now()) @db.Timestamptz(6)
+  tfx_uebungen                    tfx_uebungen @relation(fields: [int_uebungenid], references: [int_uebungenid], onDelete: Cascade, onUpdate: Restrict, map: "tfx_uma_uebung_fkey")
+
+  @@index([int_uebungenid], map: "tfx_uma_uebung_idx")
+}
+
+model tfx_uebungen_bilder {
+  int_uebungen_bilderid Int           @id @default(autoincrement())
+  int_uebungenid        Int
+  var_dateiname         String        @db.VarChar(255)
+  var_speichername      String        @unique @db.VarChar(36)
+  var_inhaltstyp        String        @db.VarChar(20)
+  int_groesse           Int
+  dat_erstellt          DateTime      @default(now()) @db.Timestamptz(6)
+  tfx_uebungen          tfx_uebungen  @relation(fields: [int_uebungenid], references: [int_uebungenid], onDelete: Cascade, onUpdate: Restrict, map: "tfx_ueb_bild_uebung_fkey")
+
+  @@index([int_uebungenid], map: "tfx_ueb_bild_uebung_idx")
+}
+
+model tfx_wettkampf_uebungsprogramme {
+  int_wettkampf_uebungsprogrammid Int                  @id @default(autoincrement())
+  int_wettkaempfeid               Int
+  int_disziplinenid               Int
+  int_uebungsprogrammid           Int
+  tfx_wettkaempfe                 tfx_wettkaempfe      @relation(fields: [int_wettkaempfeid], references: [int_wettkaempfeid], onDelete: Cascade, onUpdate: Restrict, map: "tfx_wup_wettkampf_fkey")
+  tfx_disziplinen                 tfx_disziplinen      @relation(fields: [int_disziplinenid], references: [int_disziplinenid], onDelete: Restrict, onUpdate: Restrict, map: "tfx_wup_disziplin_fkey")
+  tfx_uebungsprogramme            tfx_uebungsprogramme @relation(fields: [int_uebungsprogrammid], references: [int_uebungsprogrammid], onDelete: Restrict, onUpdate: Restrict, map: "tfx_wup_programm_fkey")
+
+  @@unique([int_wettkaempfeid, int_disziplinenid], map: "tfx_wup_wettkampf_disziplin_key")
+  @@index([int_disziplinenid], map: "tfx_wup_disziplin_idx")
+  @@index([int_uebungsprogrammid], map: "tfx_wup_programm_idx")
 }
 
 model tfx_disziplinen_import_ids {
@@ -532,16 +604,19 @@ model tfx_wertungen_geraete {
   int_disziplinenid       Int
   int_statusid            Int?
   var_uebungsstufe        String?                     @db.VarChar(100)
+  int_uebungenid          Int?
   txt_uebungsaufzeichnung String?
   int_version             Int                         @default(1)
   tfx_wertungen           tfx_wertungen               @relation(fields: [int_wertungenid], references: [int_wertungenid], onDelete: Cascade, onUpdate: Restrict, map: "tfx_wg_wertung_fkey")
   tfx_disziplinen         tfx_disziplinen             @relation(fields: [int_disziplinenid], references: [int_disziplinenid], onDelete: Restrict, onUpdate: Restrict, map: "tfx_wg_disziplin_fkey")
   tfx_status              tfx_status?                 @relation(fields: [int_statusid], references: [int_statusid], onDelete: Restrict, onUpdate: Restrict, map: "tfx_wg_status_fkey")
+  tfx_uebungen            tfx_uebungen?               @relation(fields: [int_uebungenid], references: [int_uebungenid], onDelete: Restrict, onUpdate: Restrict, map: "tfx_wg_uebung_fkey")
   tfx_wertungen_anlagen   tfx_wertungen_anlagen[]
 
   @@unique([int_wertungenid, int_disziplinenid], map: "tfx_wg_wertung_disziplin_key")
   @@index([int_disziplinenid], map: "tfx_wg_disziplin_idx")
   @@index([int_statusid], map: "tfx_wg_status_idx")
+  @@index([int_uebungenid], map: "tfx_wg_uebung_idx")
 }
 
 model tfx_wertungen_anlagen {
@@ -612,6 +687,7 @@ model tfx_wettkaempfe {
   tfx_bereiche                  tfx_bereiche                    @relation(fields: [int_bereicheid], references: [int_bereicheid], onUpdate: Restrict, map: "fky_bereicheid")
   tfx_veranstaltungen           tfx_veranstaltungen             @relation(fields: [int_veranstaltungenid], references: [int_veranstaltungenid], onDelete: Cascade, onUpdate: Restrict, map: "fky_veranstaltungenid")
   tfx_wettkaempfe_x_disziplinen tfx_wettkaempfe_x_disziplinen[]
+  tfx_wettkampf_uebungsprogramme tfx_wettkampf_uebungsprogramme[]
 }
 
 model tfx_wettkaempfe_dispos {

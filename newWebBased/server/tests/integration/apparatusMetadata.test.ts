@@ -85,8 +85,9 @@ describe('participant apparatus data', () => {
 
   it('stores manual apparatus data independently and rejects stale updates', async () => {
     const url = `/metadata/${evaluation}/${firstDiscipline}`;
-    expect((await request(app).get(url).expect(200)).body).toEqual({
+    expect((await request(app).get(url).expect(200)).body).toMatchObject({
       statusId: null, exerciseLevel: null, notes: null, version: 0, showExerciseLevel: false,
+      exerciseId: null, exerciseOptions: [], selectedExercise: null,
     });
     await request(app).get(`/metadata/${evaluation}/${otherDiscipline}`).expect(404);
     await request(app).put(url).send({ version: 0, statusId: 2147483647 }).expect(400);

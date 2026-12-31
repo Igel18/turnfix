@@ -19,6 +19,20 @@ describe('Render jury access', () => {
   });
 
   describe('jury API allowlist', () => {
+    it('permits only reading exercise materials and their files', () => {
+      assert.equal(isAllowedApiRequest('GET', '/api/exercise-catalog/exercises/7/material'), true);
+      assert.equal(isAllowedApiRequest('GET', '/api/exercise-catalog/material-attachments/81?download=1'), true);
+      assert.equal(isAllowedApiRequest('PUT', '/api/exercise-catalog/exercises/7/material'), false);
+      assert.equal(isAllowedApiRequest('POST', '/api/exercise-catalog/exercises/7/material-attachments'), false);
+      assert.equal(isAllowedApiRequest('DELETE', '/api/exercise-catalog/material-attachments/81'), false);
+      assert.equal(isAllowedApiRequest('GET', '/api/exercise-catalog/material-attachments/abc'), false);
+    });
+    it('permits reading exercise images but not changing the catalog', () => {
+      assert.equal(isAllowedApiRequest('GET', '/api/exercise-catalog/images/81'), true);
+      assert.equal(isAllowedApiRequest('DELETE', '/api/exercise-catalog/images/81'), false);
+      assert.equal(isAllowedApiRequest('POST', '/api/exercise-catalog/exercises/7/images'), false);
+      assert.equal(isAllowedApiRequest('GET', '/api/exercise-catalog/programs'), false);
+    });
     it('permits metadata but never attachment operations', () => {
       assert.equal(isAllowedApiRequest('GET', '/api/apparatus-metadata/7/8'), true);
       assert.equal(isAllowedApiRequest('PUT', '/api/apparatus-metadata/7/8'), true);

@@ -38,6 +38,13 @@ const hasStoredScore = (value: number | null | undefined): value is number =>
 const apparatusLabels: ApparatusMetadataLabels = {
   open: 'Gerätedaten', title: 'Teilnehmer und Gerät', status: 'Gerätestatus',
   noStatus: 'Kein Gerätestatus', exerciseLevel: 'Übungsstufe', notes: 'Übungsaufzeichnung',
+  noExercise: 'Keine Übungsstufe', noExercises: 'Für dieses Gerät ist keine Übungsstufe hinterlegt.',
+  previousExercise: 'bisherige Zuordnung', previousProgramWarning: 'Diese Übung gehört nicht zum aktuellen Programm', maxScore: 'Maximalpunktzahl',
+  showExercise: 'Übung anzeigen', noExerciseImage: 'Für diese Übung ist kein Bild hinterlegt.',
+  materialNotes: 'Allgemeine Hinweise', materialErrors: 'Fehlerkategorien', materialDescription: 'Übungsbeschreibung',
+  materialHeads: 'Wertungsköpfe', materialDocuments: 'Übungsdokumente',
+  materialEmpty: 'Keine weiteren Übungsinformationen hinterlegt.', materialLoading: 'Übungsinformationen werden geladen …',
+  materialLoadError: 'Übungsinformationen konnten nicht geladen werden.', materialFileError: 'Ein Bild konnte nicht geladen werden.',
   save: 'Speichern', saving: 'Speichert …', close: 'Schließen', loading: 'Gerätedaten werden geladen …',
   loadError: 'Gerätedaten konnten nicht geladen werden.',
   saveError: 'Gerätedaten konnten nicht gespeichert werden.',

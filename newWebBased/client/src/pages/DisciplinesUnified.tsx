@@ -7,10 +7,12 @@ import { GenderBadge, getGenderColumnHeader } from '../components/GenderBadge';
 import DisciplineFormModal from '../components/DisciplineFormModal';
 import DisciplineFormWizard from '../components/DisciplineFormWizard';
 import GymnetDisciplineMappingModal from '../components/GymnetDisciplineMappingModal';
+import ExerciseCatalogModal from '../components/ExerciseCatalogModal';
 import type { EditingDiscipline } from '../components/DisciplineFormWizard/useDisciplineWizard';
 import { UnifiedConfirmModal } from '../components/UnifiedModal';
 import { 
   CogIcon, 
+  BookOpenIcon,
   LinkIcon,
   PencilIcon, 
   TrashIcon
@@ -99,6 +101,7 @@ const DisciplinesUnified: React.FC = () => {
   const [wizardDiscipline, setWizardDiscipline] = useState<EditingDiscipline | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
   const [mappingDiscipline, setMappingDiscipline] = useState<Discipline | null>(null);
+  const [exerciseDiscipline, setExerciseDiscipline] = useState<Discipline | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   
   // Sorting state
@@ -564,6 +567,9 @@ const DisciplinesUnified: React.FC = () => {
         </td>
         <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
           <div className="flex space-x-2">
+            <button onClick={() => setExerciseDiscipline(discipline)} className="text-blue-600 hover:bg-blue-50 p-1 rounded-md" title={t('exerciseCatalog.title')} aria-label={`${t('exerciseCatalog.title')} ${discipline.name}`}>
+              <BookOpenIcon className="h-4 w-4" />
+            </button>
             <button onClick={() => setMappingDiscipline(discipline)} className="text-blue-600 hover:bg-blue-50 p-1 rounded-md" title={t('disciplines.gymnet.action')} aria-label={t('disciplines.gymnet.actionFor', { name: discipline.name })}>
               <LinkIcon className="h-4 w-4" />
             </button>
@@ -627,6 +633,9 @@ const DisciplinesUnified: React.FC = () => {
             </div>
           </div>
           <div className="flex space-x-1">
+            <button onClick={() => setExerciseDiscipline(discipline)} className="text-blue-600 hover:bg-blue-50 p-1 rounded-md" title={t('exerciseCatalog.title')} aria-label={`${t('exerciseCatalog.title')} ${discipline.name}`}>
+              <BookOpenIcon className="h-4 w-4" />
+            </button>
             <button onClick={() => setMappingDiscipline(discipline)} className="text-blue-600 hover:bg-blue-50 p-1 rounded-md" title={t('disciplines.gymnet.action')} aria-label={t('disciplines.gymnet.actionFor', { name: discipline.name })}>
               <LinkIcon className="h-4 w-4" />
             </button>
@@ -821,6 +830,7 @@ const DisciplinesUnified: React.FC = () => {
       />
 
       <GymnetDisciplineMappingModal discipline={mappingDiscipline} onClose={() => setMappingDiscipline(null)} />
+      {exerciseDiscipline && <ExerciseCatalogModal discipline={exerciseDiscipline} onClose={() => setExerciseDiscipline(null)} />}
 
       <UnifiedConfirmModal
         isOpen={pendingDeleteId !== null}

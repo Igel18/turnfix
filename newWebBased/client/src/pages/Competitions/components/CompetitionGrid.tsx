@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Users, Trophy } from 'lucide-react';
+import { BookOpen, Users, Trophy } from 'lucide-react';
 import { GenderBadge } from '../../../components/GenderBadge';
 import { UnifiedActionButtons } from '../../../components/templates/EventManagementTemplate';
 import { Competition } from '../Competitions.types';
@@ -9,6 +9,7 @@ interface CompetitionGridProps {
   competitions: Competition[];
   onEdit: (competition: Competition) => void;
   onDelete: (id: number) => void;
+  onPrograms: (competition: Competition) => void;
   getStatusBadge: (status: string) => string;
 }
 
@@ -16,6 +17,7 @@ export const CompetitionGrid: React.FC<CompetitionGridProps> = ({
   competitions,
   onEdit,
   onDelete,
+  onPrograms,
   getStatusBadge
 }) => {
   const { t } = useTranslation();
@@ -82,12 +84,15 @@ export const CompetitionGrid: React.FC<CompetitionGridProps> = ({
                   {competition.ageFrom}-{competition.ageTo} {t('competitions.fields.years')}
                 </span>
               </div>
+              <div className="flex items-center">
+              <button type="button" onClick={() => onPrograms(competition)} title={t('exerciseCatalog.assignTitle')} aria-label={`${t('exerciseCatalog.assignTitle')} ${competition.name}`} className="p-1 text-blue-600 hover:bg-blue-50 rounded"><BookOpen className="h-4 w-4" /></button>
               <UnifiedActionButtons
                 onEdit={() => onEdit(competition)}
                 onDelete={() => onDelete(competition.id)}
                 editTitle={t('competitions.actions.edit')}
                 deleteTitle={t('competitions.actions.delete')}
               />
+              </div>
             </div>
           </div>
         </div>
