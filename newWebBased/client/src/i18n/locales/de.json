@@ -6,6 +6,30 @@
   "assignment": {
     "selectFirst": "Bitte zuerst einen Eintrag auswählen"
   },
+  "apparatusMetadata": {
+    "open": "Gerätedaten",
+    "title": "Teilnehmer und Gerät",
+    "status": "Gerätestatus",
+    "noStatus": "Kein Gerätestatus",
+    "exerciseLevel": "Übungsstufe",
+    "notes": "Übungsaufzeichnung",
+    "save": "Speichern",
+    "saving": "Speichert …",
+    "close": "Schließen",
+    "loading": "Gerätedaten werden geladen …",
+    "loadError": "Gerätedaten konnten nicht geladen werden.",
+    "saveError": "Gerätedaten konnten nicht gespeichert werden.",
+    "conflict": "Die Daten oder Wettkampfeinstellungen wurden zwischenzeitlich geändert. Bitte schließen und erneut öffnen.",
+    "discard": "Ungespeicherte Änderungen verwerfen?",
+    "attachments": "Anlagen",
+    "upload": "Datei hinzufügen (max. 50 MiB)",
+    "deleteAttachment": "Löschen",
+    "deleteConfirm": "Diese Anlage endgültig löschen?",
+    "attachmentError": "Die Anlagen konnten nicht verarbeitet werden. Bitte erneut versuchen.",
+    "uploadTooLarge": "Die Datei darf höchstens 50 MiB groß sein.",
+    "saveFirst": "Bitte zuerst die Gerätedaten speichern oder verwerfen.",
+    "deletionPending": "Die Datei wird im Hintergrund gelöscht."
+  },
   "labelDesign": {
     "title": "Etikettendesigns",
     "description": "Zuerst das Etikettenformat wählen. Anschließend Felder hinzufügen und auf der Vorschau verschieben. Format und Design können beim Drucken unabhängig gewählt werden.",
@@ -2677,6 +2701,10 @@
       "useApparatusPoints": {
         "label": "Gerätepunkte verwenden",
         "description": "Gerätespezifische Punktwertung aktivieren"
+      },
+      "showExerciseLevel": {
+        "label": "Übungsstufe erfassen",
+        "description": "Übungsstufe je Teilnehmer und Gerät anzeigen"
       },
       "ageCheckByYearOnly": {
         "label": "Jahrgangsprüfung (Standard)",

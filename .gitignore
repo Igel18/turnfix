@@ -4,6 +4,7 @@
 node_modules/
 dist/
 build/
+private-uploads/
 *.env
 *.env.local
 *.log

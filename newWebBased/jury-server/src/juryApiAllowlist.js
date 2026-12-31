@@ -21,6 +21,8 @@ const ALLOWED_API_PATTERNS = [
   { method: 'GET',  pattern: /^\/api\/time-planning\/bahn-details(\?.*)?$/ },
   { method: 'GET',  pattern: /^\/api\/time-planning\/squad-rotation(\?.*)?$/ },
   { method: 'GET',  pattern: /^\/api\/judge-assignments\/\d+(\?.*)?$/ },
+  { method: 'GET',  pattern: /^\/api\/apparatus-metadata\/\d+\/\d+(\?.*)?$/ },
+  { method: 'PUT',  pattern: /^\/api\/apparatus-metadata\/\d+\/\d+$/ },
 ];
 
 export function isAllowedApiRequest(method, url) {

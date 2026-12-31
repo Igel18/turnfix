@@ -16,7 +16,9 @@ import {
   detectFormulaType,
   normalizeValueForCalculation,
   extractFormulaSymbols,
+  ApparatusMetadataEditor,
 } from '@turnfix/shared';
+import { useApparatusMetadataLabels } from '@/components/scoreCapture/useApparatusMetadataLabels';
 import { normalizeScoreInput, getScorePlaceholder } from '@/utils/scoreFormatter';
 import { containsScoreLetters, SCORE_LETTERS_ERROR } from '@turnfix/shared/dist/scoreFormatter';
 import type { Discipline, DisciplineField, Status } from '@/types/ScoreCapture.types';
@@ -32,6 +34,7 @@ export interface ScoringPanelProps {
   score: string;
   /** wertungenId needed for loading jury results in linkedFormula mode */
   wertungenId?: number;
+  metadataEvaluationId?: number;
   /**
    * Existing per-field scores for the current participant, keyed by field ID.
    * Used to pre-fill LinkedFormulaInput when navigating between participants.
@@ -64,6 +67,7 @@ export const ScoringPanel: React.FC<ScoringPanelProps> = ({
   disciplineFields,
   score,
   wertungenId: _wertungenId,
+  metadataEvaluationId,
   fieldScores = {},
   participantCount,
   currentIndex,
@@ -74,12 +78,12 @@ export const ScoringPanel: React.FC<ScoringPanelProps> = ({
   onSave,
   onNavigate,
   getScoreValidation,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  statuses: _statuses,
+  statuses,
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   onStatusChange: _onStatusChange,
 }) => {
   const { t } = useTranslation();
+  const apparatusLabels = useApparatusMetadataLabels();
 
   // Resolve linked formula (with caching)
   const [resolvedFormula, setResolvedFormula] = useState<string>(
@@ -222,11 +226,14 @@ export const ScoringPanel: React.FC<ScoringPanelProps> = ({
           <h2 className="text-lg sm:text-xl font-bold text-gray-900">{participant.name}</h2>
           <p className="text-sm text-gray-600">{participant.clubName}</p>
 
-          {/* STATUS SELECTOR — hidden, tech debt
-               @see TECH_DEBT_STATUS_NOT_DEVICE_SPECIFIC in @turnfix/shared/statusColorUtils
-               tfx_wertungen.statusId is NOT per-device; showing it here is misleading.
-               Re-enable once the DB carries a per-device status column.
-          */}
+          {metadataEvaluationId && discipline?.int_disziplinid && (
+            <div className="mt-2">
+              <ApparatusMetadataEditor evaluationId={metadataEvaluationId} disciplineId={discipline.int_disziplinid}
+                apiBaseUrl="/api" statuses={statuses.map(status => ({
+                  id: status.int_statusid, name: status.var_name, colorCode: status.ary_colorcode,
+                }))} labels={apparatusLabels} manageAttachments />
+            </div>
+          )}
         </div>
 
         {/* Discipline formula display */}

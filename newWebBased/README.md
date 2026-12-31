@@ -75,6 +75,35 @@ Each event must be reviewed separately. Existing mappings are never overwritten
 and the original files are retained. The same GymNet ID can be assigned to
 multiple events; such duplicates are displayed as warnings.
 
+## Participant apparatus data
+
+Apply the Prisma migrations and generate the Prisma client before using this
+feature. In competition settings, enable **Record exercise level** to show the
+optional text field. Disabling it hides the field without deleting its value.
+In score capture and the jury portal, **Apparatus details** stores a manually
+selected status and exercise notes for each participant and apparatus. This
+status is independent of participant and squad statuses and is not changed by
+saving a score. Concurrent edits are rejected; copy any unsaved text before
+closing and reopening the dialog to reload.
+
+The TurnFix interface also supports multiple attachments of any type, up to
+50 MiB each. Files are stored outside the public uploads directory, under
+`private-uploads/apparatus/<database-key>/files` relative to the server's
+working directory, and are returned as downloads. The key depends on the
+database host, port, name and schema, not its credentials. The jury portal
+does not expose attachments.
+Deleting an attachment or its evaluation queues its physical deletion; if the
+file cannot be removed immediately, the server retries while running.
+Scheduled backups include these files and coordinate with attachment changes.
+Restore the matching database dump and `apparatus-attachments` backup directory
+together to the files directory for the target connection. Changing the host,
+port, database name or schema also changes this directory, so move the matching
+files when changing those settings.
+
+The current TurnFix server authentication middleware is bypassed. Restrict
+network access to trusted test environments; attachment endpoints do not
+provide independent user authentication.
+
 ## GymNet discipline mappings
 
 The database stores GymNet `wedDisID` and `wedDisNr` mappings separately;

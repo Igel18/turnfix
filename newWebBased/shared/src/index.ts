@@ -27,6 +27,7 @@ export { BuiltInFormulaInput, type BuiltInFormulaInputProps } from './components
 export { LinkedFormulaInput, type LinkedFormulaInputProps, type LinkedFormulaFieldDef } from './components/LinkedFormulaInput';
 export { StatusBadge, type StatusBadgeProps } from './components/StatusBadge';
 export { StatusDropdown, type StatusDropdownProps } from './components/StatusDropdown';
+export { ApparatusMetadataEditor, type ApparatusMetadataEditorProps, type ApparatusMetadataLabels } from './components/ApparatusMetadataEditor';
 
 // Status color utilities & types
 export { getStatusColor, STATUS_TABLE_STYLES, TECH_DEBT_STATUS_NOT_DEVICE_SPECIFIC, type StatusOption } from './statusColorUtils';

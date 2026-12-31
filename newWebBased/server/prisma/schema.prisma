@@ -78,6 +78,7 @@ model tfx_disziplinen {
   tfx_riegen_x_disziplinen      tfx_riegen_x_disziplinen[]
   tfx_startreihenfolge          tfx_startreihenfolge[]
   tfx_wertungen_details         tfx_wertungen_details[]
+  tfx_wertungen_geraete         tfx_wertungen_geraete[]
   tfx_wertungen_x_disziplinen   tfx_wertungen_x_disziplinen[]
   tfx_wettkaempfe_x_disziplinen tfx_wettkaempfe_x_disziplinen[]
   tfx_kampfrichter_einteilungen tfx_kampfrichter_einteilungen[]
@@ -320,6 +321,7 @@ model tfx_status {
   bol_karte                Boolean?                   @default(true)
   tfx_riegen_x_disziplinen tfx_riegen_x_disziplinen[]
   tfx_wertungen            tfx_wertungen[]
+  tfx_wertungen_geraete    tfx_wertungen_geraete[]
 }
 
 model tfx_teilnehmer {
@@ -520,7 +522,45 @@ model tfx_wertungen {
   tfx_teilnehmer              tfx_teilnehmer?               @relation(fields: [int_teilnehmerid], references: [int_teilnehmerid], onDelete: Restrict, onUpdate: Restrict, map: "fky_teilnehmerid")
   tfx_wettkaempfe             tfx_wettkaempfe               @relation(fields: [int_wettkaempfeid], references: [int_wettkaempfeid], onDelete: Cascade, onUpdate: Restrict, map: "fky_wettkaempfeid")
   tfx_wertungen_details       tfx_wertungen_details[]
+  tfx_wertungen_geraete       tfx_wertungen_geraete[]
   tfx_wertungen_x_disziplinen tfx_wertungen_x_disziplinen[]
+}
+
+model tfx_wertungen_geraete {
+  int_wertungen_geraeteid Int                         @id @default(autoincrement())
+  int_wertungenid         Int
+  int_disziplinenid       Int
+  int_statusid            Int?
+  var_uebungsstufe        String?                     @db.VarChar(100)
+  txt_uebungsaufzeichnung String?
+  int_version             Int                         @default(1)
+  tfx_wertungen           tfx_wertungen               @relation(fields: [int_wertungenid], references: [int_wertungenid], onDelete: Cascade, onUpdate: Restrict, map: "tfx_wg_wertung_fkey")
+  tfx_disziplinen         tfx_disziplinen             @relation(fields: [int_disziplinenid], references: [int_disziplinenid], onDelete: Restrict, onUpdate: Restrict, map: "tfx_wg_disziplin_fkey")
+  tfx_status              tfx_status?                 @relation(fields: [int_statusid], references: [int_statusid], onDelete: Restrict, onUpdate: Restrict, map: "tfx_wg_status_fkey")
+  tfx_wertungen_anlagen   tfx_wertungen_anlagen[]
+
+  @@unique([int_wertungenid, int_disziplinenid], map: "tfx_wg_wertung_disziplin_key")
+  @@index([int_disziplinenid], map: "tfx_wg_disziplin_idx")
+  @@index([int_statusid], map: "tfx_wg_status_idx")
+}
+
+model tfx_wertungen_anlagen {
+  int_wertungen_anlagenid Int                    @id @default(autoincrement())
+  int_wertungen_geraeteid Int
+  var_dateiname           String                 @db.VarChar(255)
+  var_speichername        String                 @unique @db.VarChar(36)
+  int_groesse             Int
+  dat_erstellt            DateTime               @default(now()) @db.Timestamptz(6)
+  tfx_wertungen_geraete   tfx_wertungen_geraete @relation(fields: [int_wertungen_geraeteid], references: [int_wertungen_geraeteid], onDelete: Cascade, onUpdate: Restrict, map: "tfx_wa_geraet_fkey")
+
+  @@index([int_wertungen_geraeteid], map: "tfx_wa_geraet_idx")
+}
+
+model tfx_wertungen_anlagen_loeschungen {
+  int_wertungen_anlagen_loeschungenid Int      @id @default(autoincrement())
+  var_speichername                   String   @unique @db.VarChar(36)
+  dat_erstellt                       DateTime @default(now()) @db.Timestamptz(6)
+  dat_faellig                        DateTime @default(now()) @db.Timestamptz(6)
 }
 
 model tfx_wertungen_details {
@@ -565,6 +605,7 @@ model tfx_wettkaempfe {
   bol_sortasc                   Boolean?                        @default(false)
   bol_mansort                   Boolean?                        @default(false)
   bol_gerpkt                    Boolean?                        @default(false)
+  bol_uebungsstufe              Boolean                         @default(false)
   int_anz_streich               Int?                            @default(0) @db.SmallInt
   tfx_mannschaften              tfx_mannschaften[]
   tfx_wertungen                 tfx_wertungen[]

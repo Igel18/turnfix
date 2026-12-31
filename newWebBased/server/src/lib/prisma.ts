@@ -4,16 +4,24 @@ import { PrismaClient } from '@prisma/client'
 // exhausting your database connection limit.
 // Learn more: https://pris.ly/d/help/next-js-best-practices
 
-const globalForPrisma = global as unknown as { prisma: PrismaClient }
+const globalForPrisma = global as unknown as { prisma: PrismaClient; prismaDatabaseUrl?: string }
 
-function createPrismaClient(): PrismaClient {
+function createPrismaClient(databaseUrl?: string): PrismaClient {
   return new PrismaClient({
     log: process.env.DEBUG === 'true' ? ['query', 'error', 'warn'] : ['error'],
+    ...(databaseUrl ? { datasources: { db: { url: databaseUrl } } } : {}),
   })
 }
 
 if (!globalForPrisma.prisma) {
-  globalForPrisma.prisma = createPrismaClient()
+  globalForPrisma.prismaDatabaseUrl = process.env.DATABASE_URL
+  globalForPrisma.prisma = createPrismaClient(globalForPrisma.prismaDatabaseUrl)
+}
+
+export function getPrismaTarget(): { client: PrismaClient; databaseUrl: string } {
+  const databaseUrl = globalForPrisma.prismaDatabaseUrl
+  if (!databaseUrl) throw new Error('DATABASE_URL is not configured for the current Prisma client')
+  return { client: globalForPrisma.prisma, databaseUrl }
 }
 
 /**
@@ -41,6 +49,7 @@ export const prisma: PrismaClient = new Proxy({} as PrismaClient, {
  */
 export async function reconnectPrisma(): Promise<void> {
   console.log('🔄 Reconnecting Prisma to new DATABASE_URL …')
+  const databaseUrl = process.env.DATABASE_URL
   try {
     await globalForPrisma.prisma.$disconnect()
   } catch (err) {
@@ -48,11 +57,12 @@ export async function reconnectPrisma(): Promise<void> {
   }
 
   // Create a fresh client that reads the updated process.env.DATABASE_URL
-  const newClient = createPrismaClient()
+  const newClient = createPrismaClient(databaseUrl)
   await newClient.$connect()
 
   // Swap the global reference — the Proxy will immediately delegate to it
   globalForPrisma.prisma = newClient
+  globalForPrisma.prismaDatabaseUrl = databaseUrl
   console.log('✅ Prisma reconnected to:', process.env.DATABASE_URL?.replace(/:([^@]+)@/, ':****@'))
 
   // Verify the connection by querying the current database name

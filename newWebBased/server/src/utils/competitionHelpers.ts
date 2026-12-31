@@ -58,6 +58,7 @@ export interface CompetitionRecord {
   bol_sortasc: boolean | null;
   bol_mansort: boolean | null;
   bol_gerpkt: boolean | null;
+  bol_uebungsstufe: boolean;
   int_anz_streich: number | null;
   tim_startzeit: Date | null;
   tim_einturnen: Date | null;
@@ -265,6 +266,7 @@ export function transformCompetitionListItem(comp: CompetitionRecord, bereich: B
     sortAscending: comp.bol_sortasc || false,
     manualSort: comp.bol_mansort || false,
     useApparatusPoints: comp.bol_gerpkt || false,
+    showExerciseLevel: comp.bol_uebungsstufe,
     dropCount: comp.int_anz_streich || 0,
 
     status: getCompetitionStatus(eventDate),
@@ -325,6 +327,7 @@ export function transformCompetitionDetail(comp: CompetitionRecord, bereich: Ber
     sortAscending: comp.bol_sortasc || false,
     manualSort: comp.bol_mansort || false,
     useApparatusPoints: comp.bol_gerpkt || false,
+    showExerciseLevel: comp.bol_uebungsstufe,
     dropCount: comp.int_anz_streich || 0,
 
     status: getCompetitionStatus(eventDate),
@@ -391,6 +394,7 @@ export function buildUpdateData(
   if (validatedData.sortAscending !== undefined) updateData.bol_sortasc = validatedData.sortAscending;
   if (validatedData.manualSort !== undefined) updateData.bol_mansort = validatedData.manualSort;
   if (validatedData.useApparatusPoints !== undefined) updateData.bol_gerpkt = validatedData.useApparatusPoints;
+  if (validatedData.showExerciseLevel !== undefined) updateData.bol_uebungsstufe = validatedData.showExerciseLevel;
   if (validatedData.dropCount !== undefined) updateData.int_anz_streich = validatedData.dropCount;
 
   // Age → birth-year
@@ -448,6 +452,7 @@ export function buildUpdateResponse(
     sortAscending: validatedData.sortAscending ?? updatedCompetition.bol_sortasc ?? false,
     manualSort: validatedData.manualSort ?? updatedCompetition.bol_mansort ?? false,
     useApparatusPoints: validatedData.useApparatusPoints ?? updatedCompetition.bol_gerpkt ?? false,
+    showExerciseLevel: validatedData.showExerciseLevel ?? updatedCompetition.bol_uebungsstufe ?? false,
     dropCount: validatedData.dropCount ?? updatedCompetition.int_anz_streich ?? 0,
 
     status: 'upcoming',

@@ -54,6 +54,10 @@ describe('Squad migration', () => {
         ['tfx_veranstaltungen_mitarbeiter_manuelle_aufgaben', 'tfx_staff_manual_task_staff_fkey'],
         ['tfx_veranstaltungen_mitarbeiter_manuelle_aufgaben', 'tfx_staff_manual_task_type_fkey'],
         ['tfx_vereine_import_ids', 'tfx_vereine_import_ids_club_fkey'],
+        ['tfx_wertungen_anlagen', 'tfx_wa_geraet_fkey'],
+        ['tfx_wertungen_geraete', 'tfx_wg_disziplin_fkey'],
+        ['tfx_wertungen_geraete', 'tfx_wg_status_fkey'],
+        ['tfx_wertungen_geraete', 'tfx_wg_wertung_fkey'],
       ].map(([table, constraint]) => `ALTER TABLE "${table}" DROP CONSTRAINT "${constraint}";`).sort();
       const statements = diff.split(/\r?\n/).map(line => line.trim())
         .filter(line => line && !line.startsWith('--')).sort();

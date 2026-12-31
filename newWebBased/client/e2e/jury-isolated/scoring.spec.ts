@@ -15,9 +15,11 @@ async function walkToScoring(page: Page, guided = false) {
   await expect(page.getByRole('heading', { name: 'Teilnehmer (2)' })).toBeVisible();
 }
 
-async function openScoring(page: Page, mode: Mode, guided = false, navigate = true) {
+async function openScoring(page: Page, mode: Mode, guided = false, navigate = true, withMetadata = false, conflict = false) {
   const savedScores: Record<string, unknown>[] = [];
   const savedFields: Record<string, unknown>[] = [];
+  const savedMetadata: Record<string, unknown>[] = [];
+  let metadata = { statusId: null as number | null, exerciseLevel: null as string | null, notes: null as string | null, version: 0, showExerciseLevel: true };
   const formula = mode === 'linked' ? 'A + B' : mode === 'builtIn' ? '1*x' : '';
   const discipline = {
     int_disziplinid: 100, var_name: 'Boden', int_berechnung: 2, maxScore: 20,
@@ -38,10 +40,11 @@ async function openScoring(page: Page, mode: Mode, guided = false, navigate = tr
       round: 1, lane: 1, disciplineId: 100, disciplineName: 'Boden', stale: false,
       judges: [{ staffId: 8, firstName: 'Kim', lastName: 'Muster', club: 'TV' }],
     }] : [] };
-    else if (url.pathname === '/api/statuses') response = { statuses: [] };
+    else if (url.pathname === '/api/statuses') response = { statuses: withMetadata ? [{ int_statusid: 7, var_name: 'Bereit', ary_colorcode: '#000000' }] : [] };
     else if (url.pathname === '/api/squad-management' && request.method() === 'GET') response = { squads: [{
       id: 1, name: 'Riege A', participantCount: 2, participants: [
-        { id: 1, firstname: 'Anna', lastname: 'Alt', startNumber: 1, competitions: [{ id: 10 }] },
+        { id: 1, firstname: 'Anna', lastname: 'Alt', startNumber: 1, competitions: [{ id: 10 }],
+          ...(withMetadata ? { evaluations: [{ id: 55, competitionId: 10, squadName: 'Riege A', teamId: null }] } : {}) },
         { id: 2, firstname: 'Berta', lastname: 'Bunt', startNumber: 2, competitions: [{ id: 10 }] },
       ],
     }] };
@@ -69,6 +72,14 @@ async function openScoring(page: Page, mode: Mode, guided = false, navigate = tr
     ] : [];
     else if (url.pathname === '/api/scores') response = { results: savedScores.map((score, index) => ({ ...score, id: 55 + index })) };
     else if (url.pathname === '/api/jury-results' && request.method() === 'GET') response = { results: [] };
+    else if (url.pathname === '/api/apparatus-metadata/55/100' && request.method() === 'GET') response = metadata;
+    else if (url.pathname === '/api/apparatus-metadata/55/100' && request.method() === 'PUT') {
+      const body = request.postDataJSON();
+      savedMetadata.push(body);
+      if (conflict) return route.fulfill({ status: 409, json: { error: 'Conflict' } });
+      metadata = { ...metadata, ...body, version: metadata.version + 1 };
+      response = metadata;
+    }
     else if (url.pathname === '/api/scores/create-wertung') response = { success: true, wertungenId: 55 };
     else if (url.pathname === '/api/scores/save-value' && request.method() === 'POST') {
       savedScores.push(request.postDataJSON());
@@ -84,8 +95,41 @@ async function openScoring(page: Page, mode: Mode, guided = false, navigate = tr
   await page.addInitScript(() => localStorage.setItem('juryPortal_filterToday', 'false'));
   await page.goto('/jury/');
   if (navigate) await walkToScoring(page, guided);
-  return { savedScores, savedFields };
+  return { savedScores, savedFields, savedMetadata };
 }
+
+test('apparatus status, exercise level and notes can be saved before a score without exposing files', async ({ page }) => {
+  const { savedScores, savedMetadata } = await openScoring(page, 'simple', false, true, true);
+  await page.getByRole('button', { name: 'Gerätedaten' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Teilnehmer und Gerät' });
+  await dialog.getByLabel('Gerätestatus').selectOption('7');
+  await dialog.getByLabel('Übungsstufe').fill('P4');
+  await dialog.getByLabel('Übungsaufzeichnung').fill('Salto');
+  await expect(dialog.getByText('Anlagen', { exact: true })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect.poll(() => savedMetadata[0]).toMatchObject({ version: 0, statusId: 7, exerciseLevel: 'P4', notes: 'Salto' });
+  expect(savedScores).toHaveLength(0);
+  await expect(dialog.getByRole('button', { name: 'Speichern', exact: true })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Schließen' }).click();
+  await page.getByRole('button', { name: 'Gerätedaten' }).click();
+  await expect(dialog.getByLabel('Übungsaufzeichnung')).toHaveValue('Salto');
+});
+
+test('a concurrent edit keeps the draft and warns before it is discarded', async ({ page }) => {
+  await openScoring(page, 'simple', false, true, true, true);
+  await page.getByRole('button', { name: 'Gerätedaten' }).click();
+  const editor = page.getByRole('dialog', { name: 'Teilnehmer und Gerät' });
+  await editor.getByLabel('Übungsaufzeichnung').fill('Entwurf');
+  await editor.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(editor.getByRole('alert')).toContainText('zwischenzeitlich geändert');
+  await expect(editor.getByLabel('Übungsaufzeichnung')).toHaveValue('Entwurf');
+  page.once('dialog', prompt => prompt.dismiss());
+  await editor.getByRole('button', { name: 'Schließen' }).click();
+  await expect(editor).toBeVisible();
+  page.once('dialog', prompt => prompt.accept());
+  await editor.getByRole('button', { name: 'Schließen' }).click();
+  await expect(editor).toHaveCount(0);
+});
 
 test('selection and participant navigation work with the keyboard and have visible focus', async ({ page }) => {
   await openScoring(page, 'simple', false, false);

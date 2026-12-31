@@ -56,6 +56,7 @@ const makeFormData = (overrides: Partial<CompetitionFormData> = {}): Competition
   sortAscending: false,
   manualSort: false,
   useApparatusPoints: false,
+  showExerciseLevel: false,
   dropCount: 0,
   ...overrides,
 });

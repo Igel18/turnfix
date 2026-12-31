@@ -42,6 +42,7 @@ export interface Competition {
   sortAscending: boolean;
   manualSort: boolean;
   useApparatusPoints: boolean;
+  showExerciseLevel: boolean;
   dropCount: number;
 }
 
@@ -72,6 +73,7 @@ export interface CompetitionFormData {
   sortAscending: boolean;           // bol_sortasc - Sort ascending
   manualSort: boolean;              // bol_mansort - Manual sort
   useApparatusPoints: boolean;      // bol_gerpkt - Use apparatus points
+  showExerciseLevel: boolean;
   dropCount: number;                // int_anz_streich - Number of scores to drop
 }
 

@@ -5,7 +5,7 @@ const origin = `http://127.0.0.1:${port}`;
 
 export default defineConfig({
   testDir: './e2e/jury-isolated',
-  outputDir: './node_modules/.cache/jury-isolated-results',
+  outputDir: process.env.TURNFIX_JURY_E2E_OUTPUT || './node_modules/.cache/jury-isolated-results',
   reporter: 'list',
   workers: 1,
   use: { ...devices['Desktop Chrome'], baseURL: origin, locale: 'de-DE', serviceWorkers: 'block' },

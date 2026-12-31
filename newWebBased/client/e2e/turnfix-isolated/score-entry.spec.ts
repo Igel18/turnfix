@@ -3,9 +3,13 @@ import { test, expect, type Page } from '@playwright/test';
 type Mode = 'simple' | 'builtIn' | 'linked';
 const origin = `http://127.0.0.1:${Number(process.env.TURNFIX_CLIENT_E2E_PORT || 41750)}`;
 
-async function openScoring(page: Page, view: 'score-capture' | 'score-capture-v2', mode: Mode) {
+async function openScoring(page: Page, view: 'score-capture' | 'score-capture-v2', mode: Mode, withMetadata = false, delayAttachments = false) {
   const writes: { path: string; body: Record<string, unknown> }[] = [];
   const unexpected: string[] = [];
+  let metadata = { statusId: null as number | null, exerciseLevel: null as string | null, notes: null as string | null, version: 0, showExerciseLevel: true };
+  let attachments: { id: number; name: string; size: number; createdAt: string }[] = [];
+  let releaseInitialAttachments!: () => void;
+  const initialAttachmentsGate = new Promise<void>(resolve => { releaseInitialAttachments = resolve; });
   const formula = mode === 'linked' ? 'A + B' : mode === 'builtIn' ? '1*x' : '';
   const discipline = {
     int_disziplinid: 100, var_name: 'Boden', int_berechnung: 2, maxScore: 20,
@@ -29,6 +33,7 @@ async function openScoring(page: Page, view: 'score-capture' | 'score-capture-v2
     if (url.pathname === '/api/event-participants') response = { participants: [{
       id: 1, firstname: 'Anna', lastname: 'Alt', club: 'TV Test', startNumber: 1,
       squad_name: 'Riege A', assignedCompetitions: [10],
+      ...(withMetadata ? { evaluations: [{ id: 55, competitionId: 10, squadName: 'Riege A', teamId: null }] } : {}),
     }] };
     else if (url.pathname === '/api/squad-management') response = { squads: [{ name: 'Riege A', participant_count: 1 }] };
     else if (url.pathname === '/api/competitions') response = [{ id: 10, name: 'WK', disciplines: [{ int_disziplinid: 100 }] }];
@@ -38,10 +43,31 @@ async function openScoring(page: Page, view: 'score-capture' | 'score-capture-v2
     else if (url.pathname === '/api/formulas/5') response = { var_formel: formula };
     else if (url.pathname === '/api/scores') response = { results: [] };
     else if (url.pathname === '/api/jury-results') response = { results: [] };
-    else if (url.pathname === '/api/statuses') response = { statuses: [] };
+    else if (url.pathname === '/api/statuses') response = { statuses: withMetadata ? [{ int_statusid: 7, var_name: 'Bereit', ary_colorcode: '#000000' }] : [] };
     else if (url.pathname === '/api/squad-disciplines') response = { squadDisciplines: [] };
     else if (url.pathname === '/api/participant-status') response = { participants: [] };
     else if (url.pathname === '/api/system/version') response = { build: { gitHash: 'test' } };
+    else if (url.pathname === '/api/apparatus-metadata/55/100' && request.method() === 'GET') response = metadata;
+    else if (url.pathname === '/api/apparatus-metadata/55/100' && request.method() === 'PUT') {
+      const body = request.postDataJSON();
+      writes.push({ path: url.pathname, body });
+      metadata = { ...metadata, ...body, version: metadata.version + 1 };
+      response = metadata;
+    } else if (url.pathname === '/api/apparatus-attachments/55/100' && request.method() === 'GET') {
+      response = attachments;
+      if (delayAttachments) {
+        delayAttachments = false;
+        await initialAttachmentsGate;
+      }
+    }
+    else if (url.pathname === '/api/apparatus-attachments/55/100' && request.method() === 'POST') {
+      attachments = [{ id: 4, name: 'uebung.txt', size: 5, createdAt: '2026-01-01T00:00:00Z' }];
+      if (metadata.version === 0) metadata.version = 1;
+      response = attachments[0];
+    } else if (url.pathname === '/api/apparatus-attachments/55/100/4' && request.method() === 'DELETE') {
+      attachments = [];
+      return route.fulfill({ status: 204 });
+    }
     else if (request.method() === 'POST' && ['/api/scores/save-value', '/api/jury-results/save-field-score'].includes(url.pathname)) {
       writes.push({ path: url.pathname, body: request.postDataJSON() });
       response = { success: true, wertungenId: 55, data: { id: 1 } };
@@ -64,10 +90,50 @@ async function openScoring(page: Page, view: 'score-capture' | 'score-capture-v2
       ? page.getByText('D-Note', { exact: true }).locator('..').getByRole('textbox')
       : page.locator('input[data-participant="1"][data-discipline="100"]');
   await expect(input).toBeVisible({ timeout: 30000 });
-  return { input, writes, unexpected };
+  return { input, writes, unexpected, releaseInitialAttachments };
 }
 
+test('waits for the initial attachment list before accepting uploads', async ({ page }) => {
+  const { releaseInitialAttachments } = await openScoring(page, 'score-capture', 'simple', true, true);
+  try {
+    await page.getByRole('button', { name: 'Gerätedaten' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Teilnehmer und Gerät' });
+    const upload = dialog.getByLabel('Datei hinzufügen (max. 50 MiB)');
+    await expect(upload).toBeDisabled();
+    releaseInitialAttachments();
+    await expect(upload).toBeEnabled();
+    await upload.setInputFiles({ name: 'uebung.txt', mimeType: 'text/plain', buffer: Buffer.from('12345') });
+    await expect(dialog.getByRole('link', { name: 'uebung.txt' })).toBeVisible();
+  } finally {
+    releaseInitialAttachments();
+  }
+});
+
 for (const view of ['score-capture', 'score-capture-v2'] as const) {
+  test(`${view}: edits apparatus data and manages attachments`, async ({ page }) => {
+    const { writes, unexpected } = await openScoring(page, view, 'simple', true);
+    await page.getByRole('button', { name: 'Gerätedaten' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Teilnehmer und Gerät' });
+    await dialog.getByLabel('Gerätestatus').selectOption('7');
+    await dialog.getByLabel('Übungsstufe').fill('P4');
+    await dialog.getByLabel('Übungsaufzeichnung').fill('Salto');
+    await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+    await expect.poll(() => writes.find(write => write.path === '/api/apparatus-metadata/55/100')?.body)
+      .toMatchObject({ version: 0, statusId: 7, exerciseLevel: 'P4', notes: 'Salto' });
+    await expect(dialog.getByRole('button', { name: 'Speichern', exact: true })).toBeDisabled();
+    await dialog.getByLabel('Datei hinzufügen (max. 50 MiB)').setInputFiles({
+      name: 'uebung.txt', mimeType: 'text/plain', buffer: Buffer.from('12345'),
+    });
+    await expect(dialog.getByRole('link', { name: 'uebung.txt' })).toHaveAttribute('href', '/api/apparatus-attachments/55/100/4');
+    page.once('dialog', prompt => prompt.accept());
+    await dialog.getByRole('button', { name: 'Löschen' }).click();
+    await expect(dialog.getByRole('link', { name: 'uebung.txt' })).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Schließen' }).click();
+    await page.getByRole('button', { name: 'Gerätedaten' }).click();
+    await expect(dialog.getByLabel('Übungsaufzeichnung')).toHaveValue('Salto');
+    expect(unexpected).toEqual([]);
+  });
+
   for (const mode of ['simple', 'builtIn'] as const) {
     test(`${view} ${mode}: blocks rejected input on blur and Enter`, async ({ page }) => {
       const { input, writes, unexpected } = await openScoring(page, view, mode);

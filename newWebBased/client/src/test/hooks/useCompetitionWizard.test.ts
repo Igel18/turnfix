@@ -82,6 +82,7 @@ const makeCompetition = (overrides: Partial<Competition> = {}): Competition => (
   sortAscending: false,
   manualSort: false,
   useApparatusPoints: false,
+  showExerciseLevel: false,
   dropCount: 0,
   participantCount: 0,
   status: 'upcoming',
@@ -311,6 +312,19 @@ describe('useCompetitionWizard – reset on open', () => {
 
 describe('useCompetitionWizard – handleSave', () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it('loads and saves the exercise-level setting', async () => {
+    const { apiPut } = await import('@/utils/api');
+    const competition = makeCompetition({ showExerciseLevel: true });
+    const { result } = renderHook(() => useCompetitionWizard({
+      ...baseProps, isOpen: true, editingCompetition: competition,
+    }));
+    await act(async () => {});
+    expect(result.current.formData.showExerciseLevel).toBe(true);
+    act(() => result.current.setFormData(data => ({ ...data, showExerciseLevel: false })));
+    await act(async () => { await result.current.handleSave(); });
+    expect(apiPut).toHaveBeenCalledWith('/competitions/5', expect.objectContaining({ showExerciseLevel: false }));
+  });
 
   it('calls apiPost on create mode', async () => {
     const { apiPost } = await import('@/utils/api');

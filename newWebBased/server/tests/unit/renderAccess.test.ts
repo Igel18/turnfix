@@ -58,6 +58,9 @@ describe('Render demo access', () => {
     juryApp.get('/api/judge-assignments/:eventId', (_req, res) => res.sendStatus(200));
     juryApp.post('/api/judge-assignments/:eventId', (_req, res) => res.sendStatus(200));
     juryApp.get('/api/judge-assignments/:eventId/:assignmentId', (_req, res) => res.sendStatus(200));
+    juryApp.get('/api/apparatus-metadata/:evaluationId/:disciplineId', (_req, res) => res.sendStatus(200));
+    juryApp.put('/api/apparatus-metadata/:evaluationId/:disciplineId', (_req, res) => res.sendStatus(200));
+    juryApp.get('/api/apparatus-attachments/:id', (_req, res) => res.sendStatus(200));
     juryApp.post('/api/scores/create-wertung', (_req, res) => res.sendStatus(200));
     juryApp.post('/api/events', (_req, res) => res.sendStatus(200));
     juryApp.put('/api/squad-disciplines/:squad/:device/status', (_req, res) => res.sendStatus(200));
@@ -66,6 +69,9 @@ describe('Render demo access', () => {
     await request(juryApp).get('/api/judge-assignments/7').set(auth).expect(200);
     await request(juryApp).post('/api/judge-assignments/7').set(auth).expect(403);
     await request(juryApp).get('/api/judge-assignments/7/8').set(auth).expect(403);
+    await request(juryApp).get('/api/apparatus-metadata/7/8').set(auth).expect(200);
+    await request(juryApp).put('/api/apparatus-metadata/7/8').set(auth).expect(200);
+    await request(juryApp).get('/api/apparatus-attachments/7').set(auth).expect(403);
     await request(juryApp).post('/api/scores/create-wertung').set(auth).expect(200);
     await request(juryApp).put('/api/squad-disciplines/Blau/1/status?eventId=7').set(auth).expect(200);
     await request(juryApp).post('/api/events').set(auth).expect(403);

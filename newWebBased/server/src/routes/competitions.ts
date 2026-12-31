@@ -74,6 +74,7 @@ const createCompetitionSchema = z.object({
   sortAscending: z.boolean().optional(),
   manualSort: z.boolean().optional(),
   useApparatusPoints: z.boolean().optional(),
+  showExerciseLevel: z.boolean().optional(),
   dropCount: z.number().min(0).max(5).optional()
 });
 
@@ -316,10 +317,10 @@ router.post('/', authenticateToken, async (req: AuthRequest, res) => {
         bol_streichwertung, bol_ak_anzeigen, bol_wahlwettkampf,
         int_durchgang, int_bahn, bol_info_anzeigen, bol_kp,
         bol_sortasc, bol_mansort, bol_gerpkt, int_anz_streich,
-        tim_startzeit, tim_einturnen
+        tim_startzeit, tim_einturnen, bol_uebungsstufe
       ) VALUES (
         $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
-        $13, $14, $15, $16, $17, $18, $19, $20, $21, $22
+        $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23
       ) RETURNING int_wettkaempfeid
     `,
       validatedData.eventId,
@@ -343,7 +344,8 @@ router.post('/', authenticateToken, async (req: AuthRequest, res) => {
       validatedData.useApparatusPoints || false,
       validatedData.dropCount || 0,
       parseTimeInput(normalizeNullableTime(validatedData.startTime), normalizeNullableTime(validatedData.startDate)),
-      parseTimeInput(normalizeNullableTime(validatedData.warmupTime), normalizeNullableTime(validatedData.warmupDate))
+      parseTimeInput(normalizeNullableTime(validatedData.warmupTime), normalizeNullableTime(validatedData.warmupDate)),
+      validatedData.showExerciseLevel ?? false
     ) as any[];
 
     const competitionId = insertedCompetition[0].int_wettkaempfeid;
@@ -390,6 +392,7 @@ router.post('/', authenticateToken, async (req: AuthRequest, res) => {
       sortAscending: validatedData.sortAscending || false,
       manualSort: validatedData.manualSort || false,
       useApparatusPoints: validatedData.useApparatusPoints || false,
+      showExerciseLevel: validatedData.showExerciseLevel ?? false,
       dropCount: validatedData.dropCount || 0,
       status: 'active',
       participantCount: 0,

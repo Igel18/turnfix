@@ -72,6 +72,33 @@ describe('lib/prisma', () => {
     expect(mockConnect).toHaveBeenCalled();
   });
 
+  it('retains the original client and database URL for in-flight work after a switch', async () => {
+    const originalUrl = process.env.DATABASE_URL;
+    const { getPrismaTarget, reconnectPrisma } = require('../../src/lib/prisma');
+    const { PrismaClient } = require('@prisma/client');
+    const firstUrl = 'postgresql://test:test@localhost:5432/first';
+    const secondUrl = 'postgresql://test:test@localhost:5432/second';
+    try {
+      process.env.DATABASE_URL = firstUrl;
+      await reconnectPrisma();
+      const first = getPrismaTarget();
+      process.env.DATABASE_URL = secondUrl;
+      expect(getPrismaTarget()).toEqual(first);
+      await reconnectPrisma();
+      const second = getPrismaTarget();
+      expect(second.databaseUrl).toBe(secondUrl);
+      expect(second.client).not.toBe(first.client);
+      expect(first.databaseUrl).toBe(firstUrl);
+      expect(PrismaClient).toHaveBeenLastCalledWith(expect.objectContaining({
+        datasources: { db: { url: secondUrl } },
+      }));
+    } finally {
+      if (originalUrl === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = originalUrl;
+      await reconnectPrisma();
+    }
+  });
+
   it('reconnectPrisma handles disconnect errors gracefully', async () => {
     mockDisconnect.mockRejectedValueOnce(new Error('Connection already closed'));
     const { reconnectPrisma } = require('../../src/lib/prisma');

@@ -15,8 +15,10 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { GenderBadge } from '@/components/GenderBadge'
 import { ScoreInputCell } from './ScoreInputCell'
+import { ApparatusMetadataEditor } from '@turnfix/shared'
+import { useApparatusMetadataLabels } from '@/components/scoreCapture/useApparatusMetadataLabels'
 import { evaluationForDiscipline } from '../utils/evaluation'
-import type { Participant, Discipline, DisciplineField, Competition } from '@/types/ScoreCapture.types'
+import type { Participant, Discipline, DisciplineField, Competition, Status } from '@/types/ScoreCapture.types'
 
 const INITIAL_VISIBLE_ROWS = 40
 const LOAD_MORE_STEP = 40
@@ -28,6 +30,7 @@ interface ScoreTableProps {
   competitionId?: string
   activeSquad?: string
   competitions?: Competition[]
+  statuses: Status[]
   filteredParticipants: Participant[]
   displayDisciplines: Discipline[]
   disciplineFields: DisciplineField[]
@@ -54,6 +57,7 @@ export const ScoreTable = ({
   competitionId,
   activeSquad,
   competitions = [],
+  statuses,
   filteredParticipants,
   displayDisciplines,
   disciplineFields: _disciplineFields, // intentionally unused for now
@@ -68,6 +72,7 @@ export const ScoreTable = ({
   getScorePlaceholder,
 }: ScoreTableProps) => {
   const { t } = useTranslation()
+  const apparatusLabels = useApparatusMetadataLabels()
   const [visibleRows, setVisibleRows] = useState(INITIAL_VISIBLE_ROWS)
   const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null)
 
@@ -230,6 +235,14 @@ export const ScoreTable = ({
                         getScorePlaceholder={getScorePlaceholder}
                         validation={validation}
                       />
+                      )}
+                      {evaluation?.kind === EVALUATION_FOUND && discipline.int_disziplinid && (
+                        <div className="mt-1">
+                          <ApparatusMetadataEditor evaluationId={evaluation.evaluation.id} disciplineId={discipline.int_disziplinid}
+                            apiBaseUrl="/api" statuses={statuses.map(status => ({
+                              id: status.int_statusid, name: status.var_name, colorCode: status.ary_colorcode,
+                            }))} labels={apparatusLabels} manageAttachments />
+                        </div>
                       )}
                     </td>
                   )

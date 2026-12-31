@@ -8,8 +8,10 @@ const juryRoutes: Array<[string, RegExp]> = [
   ['GET', /^\/api\/formulas\/\d+$/],
   ['GET', /^\/api\/time-planning\/(active-squads|durchgaenge|bahn-details|squad-rotation)$/],
   ['GET', /^\/api\/judge-assignments\/\d+$/],
+  ['GET', /^\/api\/apparatus-metadata\/\d+\/\d+$/],
   ['POST', /^\/api\/(squad-management\/complete|scores\/save-value|scores\/create-wertung|jury-results)$/],
   ['PUT', /^\/api\/squad-disciplines\/[^/]+\/\d+\/status$/],
+  ['PUT', /^\/api\/apparatus-metadata\/\d+\/\d+$/],
 ];
 
 export function createRenderAccess(user: string | undefined, password: string | undefined, url: string | undefined, juryToken?: string, juryUrl?: string) {

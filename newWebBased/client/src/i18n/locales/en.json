@@ -6,6 +6,30 @@
   "assignment": {
     "selectFirst": "Select an item first"
   },
+  "apparatusMetadata": {
+    "open": "Apparatus details",
+    "title": "Participant and apparatus",
+    "status": "Apparatus status",
+    "noStatus": "No apparatus status",
+    "exerciseLevel": "Exercise level",
+    "notes": "Exercise notes",
+    "save": "Save",
+    "saving": "Saving …",
+    "close": "Close",
+    "loading": "Loading apparatus details …",
+    "loadError": "Could not load apparatus details.",
+    "saveError": "Could not save apparatus details.",
+    "conflict": "The data or competition settings have changed. Close and reopen to reload.",
+    "discard": "Discard unsaved changes?",
+    "attachments": "Attachments",
+    "upload": "Add file (max. 50 MiB)",
+    "deleteAttachment": "Delete",
+    "deleteConfirm": "Permanently delete this attachment?",
+    "attachmentError": "Could not process attachments. Please try again.",
+    "uploadTooLarge": "The file must not exceed 50 MiB.",
+    "saveFirst": "Save or discard apparatus details first.",
+    "deletionPending": "The file will be deleted in the background."
+  },
   "labelDesign": {
     "title": "Label designs",
     "description": "First choose the label format. Then add fields and move them on the preview. Format and design can be selected independently when printing.",
@@ -2644,6 +2668,10 @@
       "useApparatusPoints": {
         "label": "Use Apparatus Points",
         "description": "Enable apparatus-specific point scoring"
+      },
+      "showExerciseLevel": {
+        "label": "Record exercise level",
+        "description": "Show exercise level for each participant and apparatus"
       },
       "ageCheckByYearOnly": {
         "label": "Birth year check (default)",

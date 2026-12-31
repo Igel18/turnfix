@@ -19,6 +19,13 @@ describe('Render jury access', () => {
   });
 
   describe('jury API allowlist', () => {
+    it('permits metadata but never attachment operations', () => {
+      assert.equal(isAllowedApiRequest('GET', '/api/apparatus-metadata/7/8'), true);
+      assert.equal(isAllowedApiRequest('PUT', '/api/apparatus-metadata/7/8'), true);
+      assert.equal(isAllowedApiRequest('POST', '/api/apparatus-metadata/7/8'), false);
+      assert.equal(isAllowedApiRequest('GET', '/api/apparatus-metadata/7/8/attachments'), false);
+      assert.equal(isAllowedApiRequest('GET', '/api/apparatus-attachments/7'), false);
+    });
     it('allows only reading an event judge assignment collection', () => {
       assert.equal(isAllowedApiRequest('GET', '/api/judge-assignments/7'), true);
       assert.equal(isAllowedApiRequest('GET', '/api/judge-assignments/7?x=1'), true);

@@ -512,6 +512,7 @@ function StepSettings({ wizard }: { wizard: ReturnType<typeof useCompetitionWiza
           {boolField('sortAscending', 'competitionForm.behavior.sortAscending.label', 'competitionForm.behavior.sortAscending.description')}
           {boolField('manualSort', 'competitionForm.behavior.manualSort.label', 'competitionForm.behavior.manualSort.description')}
           {boolField('useApparatusPoints', 'competitionForm.behavior.useApparatusPoints.label', 'competitionForm.behavior.useApparatusPoints.description')}
+          {boolField('showExerciseLevel', 'competitionForm.behavior.showExerciseLevel.label', 'competitionForm.behavior.showExerciseLevel.description')}
           <div className="space-y-0.5 opacity-50 cursor-not-allowed">
             <label className="flex items-center gap-2">
               <input type="checkbox" checked readOnly disabled className="rounded border-gray-300 cursor-not-allowed" />
