@@ -39,6 +39,7 @@ export interface ApparatusMetadataLabels {
   previousProgramWarning: string;
   maxScore: string;
   showExercise: string;
+  exerciseTitle: string;
   noExerciseImage: string;
   materialNotes: string;
   materialErrors: string;
@@ -55,6 +56,7 @@ export interface ApparatusMetadataLabels {
   close: string;
   loading: string;
   loadError: string;
+  retry: string;
   saveError: string;
   conflict: string;
   discard: string;
@@ -110,8 +112,80 @@ function isAttachment(value: unknown): value is Attachment {
     typeof row.size === 'number' && typeof row.createdAt === 'string';
 }
 
+function ExerciseDialog({ exercise, apiBaseUrl, labels, onClose }: {
+  exercise: Exercise;
+  apiBaseUrl: string;
+  labels: ApparatusMetadataLabels;
+  onClose: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = React.useId();
+  const [material, setMaterial] = useState<ExerciseMaterial | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [fileError, setFileError] = useState(false);
+
+  useEffect(() => {
+    dialog.current?.showModal();
+    const controller = new AbortController();
+    fetch(`${apiBaseUrl}/exercise-catalog/exercises/${exercise.id}/material`, { signal: controller.signal, cache: 'no-store' })
+      .then(async response => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data: unknown = await response.json();
+        if (!isExerciseMaterial(data)) throw new Error('Invalid exercise material response');
+        if (!controller.signal.aborted) setMaterial(data);
+      }).catch(error => {
+        if (!controller.signal.aborted) { console.error('Failed to load exercise material:', error); setError(labels.materialLoadError); }
+      }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [apiBaseUrl, exercise.id, labels.materialLoadError]);
+
+  const renderFiles = (kind: 'head' | 'description', title: string) => {
+    const files = material?.attachments.filter(file => file.kind === kind) ?? [];
+    return files.length > 0 && <section className="space-y-2">
+      <h3 className="text-lg font-semibold">{title}</h3>
+      {files.map(file => <div key={file.id} className="space-y-1">
+        <a className="text-blue-700 underline break-all" href={`${apiBaseUrl}/exercise-catalog/material-attachments/${file.id}`} download>{file.name}</a>
+        {file.contentType.startsWith('image/') && <img src={`${apiBaseUrl}/exercise-catalog/material-attachments/${file.id}`} alt={file.name} className="max-w-full" onError={() => setFileError(true)} />}
+      </div>)}
+    </section>;
+  };
+
+  return <dialog ref={dialog} aria-labelledby={titleId} onCancel={event => { event.preventDefault(); onClose(); }}
+    className="w-[calc(100%-1rem)] max-w-6xl max-h-[95vh] rounded-xl p-0 shadow-xl backdrop:bg-black/50">
+    <div className="max-h-[95vh] overflow-y-auto">
+      <header className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b bg-white p-4">
+        <div>
+          <h2 id={titleId} className="text-xl font-bold">{labels.exerciseTitle}: {exercise.level}</h2>
+          {exercise.maxScore != null && <p className="text-sm">{labels.maxScore}: {exercise.maxScore}</p>}
+        </div>
+        <button type="button" onClick={onClose} className="min-h-[44px] rounded border px-3">{labels.close}</button>
+      </header>
+      <div className="space-y-5 p-4 sm:p-6">
+        {exercise.imageIds.length > 0 && <section className="space-y-2">
+          {exercise.imageIds.map((id, index) => <img key={id} src={`${apiBaseUrl}/exercise-catalog/images/${id}`}
+            alt={`${exercise.level} ${index + 1}`} className="max-w-full" onError={() => setFileError(true)} />)}
+        </section>}
+        {loading && <p>{labels.materialLoading}</p>}
+        {error && <p role="alert" className="text-red-700">{error}</p>}
+        {fileError && <p role="alert" className="text-red-700">{labels.materialFileError}</p>}
+        {material && <div className="space-y-5">
+          {renderFiles('head', labels.materialHeads)}
+          {material.description && <section><h3 className="text-lg font-semibold">{labels.materialDescription}</h3><p className="whitespace-pre-wrap">{material.description}</p></section>}
+          {material.notes && <section><h3 className="text-lg font-semibold">{labels.materialNotes}</h3><p className="whitespace-pre-wrap">{material.notes}</p></section>}
+          {material.errors && <section><h3 className="text-lg font-semibold">{labels.materialErrors}</h3><p className="whitespace-pre-wrap">{material.errors}</p></section>}
+          {renderFiles('description', labels.materialDocuments)}
+          {!material.notes && !material.errors && !material.description && material.attachments.length === 0 && exercise.imageIds.length === 0 &&
+            <p className="text-sm text-gray-600">{labels.materialEmpty}</p>}
+        </div>}
+      </div>
+    </div>
+  </dialog>;
+}
+
 export function ApparatusMetadataEditor({ evaluationId, disciplineId, apiBaseUrl, statuses, labels, manageAttachments = false }: ApparatusMetadataEditorProps) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const summaryRef = useRef<HTMLDivElement>(null);
   const titleId = React.useId();
   const [open, setOpen] = useState(false);
   const [metadata, setMetadata] = useState<Metadata | null>(null);
@@ -123,34 +197,46 @@ export function ApparatusMetadataEditor({ evaluationId, disciplineId, apiBaseUrl
   const [attachmentNotice, setAttachmentNotice] = useState('');
   const [loadingAttachments, setLoadingAttachments] = useState(false);
   const [exerciseChanged, setExerciseChanged] = useState(false);
-  const [showExercise, setShowExercise] = useState(false);
-  const [material, setMaterial] = useState<ExerciseMaterial | null>(null);
-  const [materialLoading, setMaterialLoading] = useState(false);
-  const [materialError, setMaterialError] = useState('');
-  const [materialFileError, setMaterialFileError] = useState(false);
+  const [viewExercise, setViewExercise] = useState<Exercise | null>(null);
+  const [visible, setVisible] = useState(false);
+  const [summary, setSummary] = useState<{ url: string; data: Metadata } | null>(null);
+  const [summaryError, setSummaryError] = useState('');
+  const [summaryRetry, setSummaryRetry] = useState(0);
   const url = `${apiBaseUrl}/apparatus-metadata/${evaluationId}/${disciplineId}`;
   const attachmentsUrl = `${apiBaseUrl}/apparatus-attachments/${evaluationId}/${disciplineId}`;
   const selectedExercise = metadata?.exerciseOptions.find(exercise => exercise.id === metadata.exerciseId)
     ?? (metadata?.selectedExercise?.id === metadata?.exerciseId ? metadata?.selectedExercise : null);
 
+  const saved = !summaryError && summary?.url === url ? summary.data : null;
+  const savedExercise = saved?.exerciseOptions.find(exercise => exercise.id === saved.exerciseId)
+    ?? (saved?.selectedExercise?.id === saved?.exerciseId ? saved?.selectedExercise : null);
+
   useEffect(() => {
-    if (!open || !showExercise || !selectedExercise) return;
+    const element = summaryRef.current;
+    if (!element) return;
+    if (typeof IntersectionObserver === 'undefined') { setVisible(true); return; }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) { setVisible(true); observer.disconnect(); }
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!visible || open) return;
     const controller = new AbortController();
-    setMaterial(null);
-    setMaterialError('');
-    setMaterialFileError(false);
-    setMaterialLoading(true);
-    fetch(`${apiBaseUrl}/exercise-catalog/exercises/${selectedExercise.id}/material`, { signal: controller.signal, cache: 'no-store' })
+    setSummaryError('');
+    fetch(url, { signal: controller.signal, cache: 'no-store' })
       .then(async response => {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data: unknown = await response.json();
-        if (!isExerciseMaterial(data)) throw new Error('Invalid exercise material response');
-        setMaterial(data);
+        if (!isMetadata(data)) throw new Error('Invalid metadata response');
+        if (!controller.signal.aborted) setSummary({ url, data });
       }).catch(error => {
-        if (!controller.signal.aborted) { console.error('Failed to load exercise material:', error); setMaterialError(labels.materialLoadError); }
-      }).finally(() => { if (!controller.signal.aborted) setMaterialLoading(false); });
+        if (!controller.signal.aborted) { console.error('Failed to load apparatus metadata:', error); setSummaryError(labels.loadError); }
+      });
     return () => controller.abort();
-  }, [open, showExercise, selectedExercise?.id, apiBaseUrl, labels.materialLoadError]);
+  }, [visible, open, url, labels.loadError, summaryRetry]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -175,9 +261,10 @@ export function ApparatusMetadataEditor({ evaluationId, disciplineId, apiBaseUrl
         const data: unknown = await response.json();
         if (!isMetadata(data)) throw new Error('Invalid metadata response');
         setMetadata(data);
+        setSummary({ url, data });
+        setSummaryError('');
         setDirty(false);
         setExerciseChanged(false);
-        setShowExercise(false);
       })
       .catch(error => {
         if (!controller.signal.aborted) {
@@ -239,6 +326,8 @@ export function ApparatusMetadataEditor({ evaluationId, disciplineId, apiBaseUrl
       const data: unknown = await response.json();
       if (!isMetadata(data)) throw new Error('Invalid metadata response');
       setMetadata(data);
+      setSummary({ url, data });
+      setSummaryError('');
       setDirty(false);
       setExerciseChanged(false);
     } catch (error) {
@@ -269,6 +358,8 @@ export function ApparatusMetadataEditor({ evaluationId, disciplineId, apiBaseUrl
       const data: unknown = await metadataResponse.json();
       if (!isMetadata(data)) throw new Error('Invalid metadata response');
       setMetadata(data);
+      setSummary({ url, data });
+      setSummaryError('');
     } catch (error) {
       console.error('Failed to upload attachment:', error);
       setAttachmentError(labels.attachmentError);
@@ -296,10 +387,16 @@ export function ApparatusMetadataEditor({ evaluationId, disciplineId, apiBaseUrl
   };
 
   return (
-    <>
+    <div ref={summaryRef}>
       <button type="button" onClick={() => setOpen(true)} className="min-h-[44px] rounded border border-blue-300 px-3 py-1 text-sm text-blue-800 hover:bg-blue-50">
         {labels.open}
       </button>
+      {summaryError && <p role="alert" className="text-sm text-red-700">{summaryError} <button type="button" className="underline" onClick={() => setSummaryRetry(value => value + 1)}>{labels.retry}</button></p>}
+      {saved?.showExerciseLevel && <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-sm">
+        <span>{labels.exerciseLevel}: {savedExercise?.level ?? saved.exerciseLevel ?? labels.noExercise}</span>
+        {savedExercise && <button type="button" onClick={() => setViewExercise(savedExercise)}
+          className="min-h-[44px] rounded border px-3 text-blue-800">{labels.showExercise}</button>}
+      </div>}
       {open && (
         <dialog ref={dialog} aria-labelledby={titleId} onCancel={event => { event.preventDefault(); close(); }} className="w-full max-w-lg rounded-xl p-0 shadow-xl backdrop:bg-black/50">
           <div className="max-h-[90vh] overflow-y-auto p-5">
@@ -326,7 +423,6 @@ export function ApparatusMetadataEditor({ evaluationId, disciplineId, apiBaseUrl
                         onChange={event => {
                           setMetadata({ ...metadata, exerciseId: event.target.value ? Number(event.target.value) : null, exerciseLevel: null });
                           setExerciseChanged(true);
-                          setShowExercise(false);
                           setDirty(true);
                         }} className="mt-1 block w-full rounded border border-gray-300 p-2">
                         <option value="">{labels.noExercise}</option>
@@ -340,37 +436,7 @@ export function ApparatusMetadataEditor({ evaluationId, disciplineId, apiBaseUrl
                       <p className="text-sm text-amber-700">{labels.previousProgramWarning}: {metadata.selectedExercise.programName}</p>}
                     {metadata.exerciseOptions.length === 0 && <p className="text-sm text-gray-600">{labels.noExercises}</p>}
                     {selectedExercise?.maxScore != null && <p className="text-sm">{labels.maxScore}: {selectedExercise.maxScore}</p>}
-                    {selectedExercise && (
-                      <>
-                        <button type="button" onClick={() => setShowExercise(value => !value)} className="min-h-[44px] rounded border px-3 text-sm">
-                          {labels.showExercise}
-                        </button>
-                        {showExercise && (selectedExercise.imageIds.length
-                          ? selectedExercise.imageIds.map((id, index) => <img key={id} src={`${apiBaseUrl}/exercise-catalog/images/${id}`} alt={`${selectedExercise.level} ${index + 1}`} className="max-w-full" />)
-                          : <p className="text-sm text-gray-600">{labels.noExerciseImage}</p>)}
-                        {showExercise && <>
-                          {materialLoading && <p className="text-sm">{labels.materialLoading}</p>}
-                          {materialError && <p role="alert" className="text-sm text-red-700">{materialError}</p>}
-                          {materialFileError && <p role="alert" className="text-sm text-red-700">{labels.materialFileError}</p>}
-                          {material && <div className="space-y-3">
-                            {material.notes && <section><h3 className="font-semibold">{labels.materialNotes}</h3><p className="whitespace-pre-wrap">{material.notes}</p></section>}
-                            {material.errors && <section><h3 className="font-semibold">{labels.materialErrors}</h3><p className="whitespace-pre-wrap">{material.errors}</p></section>}
-                            {material.description && <section><h3 className="font-semibold">{labels.materialDescription}</h3><p className="whitespace-pre-wrap">{material.description}</p></section>}
-                            {(['head', 'description'] as const).map(kind => {
-                              const files = material.attachments.filter(file => file.kind === kind);
-                              return files.length > 0 && <section key={kind}>
-                                <h3 className="font-semibold">{kind === 'head' ? labels.materialHeads : labels.materialDocuments}</h3>
-                                {files.map(file => <div key={file.id} className="space-y-1">
-                                  <a className="text-blue-700 underline break-all" href={`${apiBaseUrl}/exercise-catalog/material-attachments/${file.id}`} download>{file.name}</a>
-                                  {file.contentType.startsWith('image/') && <img src={`${apiBaseUrl}/exercise-catalog/material-attachments/${file.id}`} alt={file.name} className="max-w-full" onError={() => setMaterialFileError(true)} />}
-                                </div>)}
-                              </section>;
-                            })}
-                            {!material.notes && !material.errors && !material.description && material.attachments.length === 0 && <p className="text-sm text-gray-600">{labels.materialEmpty}</p>}
-                          </div>}
-                        </>}
-                      </>
-                    )}
+                    {selectedExercise && <button type="button" onClick={() => setViewExercise(selectedExercise)} className="min-h-[44px] rounded border px-3 text-sm">{labels.showExercise}</button>}
                   </div>
                 )}
                 {manageAttachments && metadata && (
@@ -417,6 +483,7 @@ export function ApparatusMetadataEditor({ evaluationId, disciplineId, apiBaseUrl
           </div>
         </dialog>
       )}
-    </>
+      {viewExercise && <ExerciseDialog exercise={viewExercise} apiBaseUrl={apiBaseUrl} labels={labels} onClose={() => setViewExercise(null)} />}
+    </div>
   );
 }

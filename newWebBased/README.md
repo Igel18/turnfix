@@ -86,6 +86,11 @@ status is independent of participant and squad statuses and is not changed by
 saving a score. Concurrent edits are rejected; copy any unsaved text before
 closing and reopening the dialog to reload.
 
+When exercise levels are enabled, the saved level is shown alongside the score.
+**Show exercise** opens a large read-only dialog with the available images,
+scoring headers, description and notes. Choosing or changing the participant's
+level remains a separate action in **Apparatus details**.
+
 ### Exercise catalog
 
 In discipline management, open **Exercise catalog** for an apparatus. Create or

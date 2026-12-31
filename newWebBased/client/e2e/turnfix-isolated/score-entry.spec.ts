@@ -58,6 +58,8 @@ async function openScoring(page: Page, view: 'score-capture' | 'score-capture-v2
       writes.push({ path: url.pathname, body });
       metadata = { ...metadata, ...body, version: metadata.version + 1 };
       response = metadata;
+    } else if (url.pathname === '/api/exercise-catalog/exercises/103/material') {
+      response = { version: 0, notes: 'Hinweis für P4', errors: 'Fehler P4', description: 'Ablauf P4', attachments: [] };
     } else if (url.pathname === '/api/apparatus-attachments/55/100' && request.method() === 'GET') {
       response = attachments;
       if (delayAttachments) {
@@ -134,6 +136,12 @@ for (const view of ['score-capture', 'score-capture-v2'] as const) {
     await dialog.getByRole('button', { name: 'Löschen' }).click();
     await expect(dialog.getByRole('link', { name: 'uebung.txt' })).toHaveCount(0);
     await dialog.getByRole('button', { name: 'Schließen' }).click();
+    await expect(page.getByText('Übungsstufe: P4', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Übung anzeigen' }).click();
+    const exercise = page.getByRole('dialog', { name: 'Übung: P4' });
+    await expect(exercise.getByText('Fehler P4')).toBeVisible();
+    await exercise.getByRole('button', { name: 'Schließen' }).click();
+    expect(writes.filter(write => write.path === '/api/apparatus-metadata/55/100')).toHaveLength(1);
     await page.getByRole('button', { name: 'Gerätedaten' }).click();
     await expect(dialog.getByLabel('Übungsaufzeichnung')).toHaveValue('Salto');
     expect(unexpected).toEqual([]);

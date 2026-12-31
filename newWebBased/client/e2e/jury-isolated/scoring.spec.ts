@@ -15,7 +15,7 @@ async function walkToScoring(page: Page, guided = false) {
   await expect(page.getByRole('heading', { name: 'Teilnehmer (2)' })).toBeVisible();
 }
 
-async function openScoring(page: Page, mode: Mode, guided = false, navigate = true, withMetadata = false, conflict = false, previous: 'legacy' | 'old-program' | null = null) {
+async function openScoring(page: Page, mode: Mode, guided = false, navigate = true, withMetadata = false, conflict = false, previous: 'legacy' | 'old-program' | null = null, failMetadataOnce = false) {
   const savedScores: Record<string, unknown>[] = [];
   const savedFields: Record<string, unknown>[] = [];
   const savedMetadata: Record<string, unknown>[] = [];
@@ -86,7 +86,13 @@ async function openScoring(page: Page, mode: Mode, guided = false, navigate = tr
     ] : [];
     else if (url.pathname === '/api/scores') response = { results: savedScores.map((score, index) => ({ ...score, id: 55 + index })) };
     else if (url.pathname === '/api/jury-results' && request.method() === 'GET') response = { results: [] };
-    else if (url.pathname === '/api/apparatus-metadata/55/100' && request.method() === 'GET') response = metadata;
+    else if (url.pathname === '/api/apparatus-metadata/55/100' && request.method() === 'GET') {
+      if (failMetadataOnce) {
+        failMetadataOnce = false;
+        return route.fulfill({ status: 500, json: { error: 'Test failure' } });
+      }
+      response = metadata;
+    }
     else if (url.pathname === '/api/apparatus-metadata/55/100' && request.method() === 'PUT') {
       const body = request.postDataJSON();
       savedMetadata.push(body);
@@ -126,17 +132,52 @@ async function openScoring(page: Page, mode: Mode, guided = false, navigate = tr
 }
 
 test('shows exercise reference texts and attachments read-only in the jury portal', async ({ page }) => {
-  await openScoring(page, 'simple', false, true, true);
+  const { savedMetadata } = await openScoring(page, 'simple', false, true, true);
   await page.getByRole('button', { name: 'Gerätedaten' }).click();
   const dialog = page.getByRole('dialog', { name: 'Teilnehmer und Gerät' });
   await dialog.getByLabel('Übungsstufe').selectOption('101');
-  await dialog.getByRole('button', { name: 'Übung anzeigen' }).click();
-  await expect(dialog.getByText('Hinweis für P5')).toBeVisible();
-  await expect(dialog.getByText('Klein: 0,1 Punkte')).toBeVisible();
-  await expect(dialog.getByText('Übungsablauf P5')).toBeVisible();
-  await expect(dialog.getByRole('img', { name: 'Wertungskopf.png' })).toBeVisible();
-  await expect(dialog.getByRole('link', { name: 'Ablauf.pdf' })).toHaveAttribute('href', '/api/exercise-catalog/material-attachments/83');
-  await expect(dialog.getByRole('button', { name: /Wertungskopf.*löschen/ })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect.poll(() => savedMetadata.length).toBe(1);
+  await dialog.getByRole('button', { name: 'Schließen' }).click();
+  await expect(page.getByText('Übungsstufe: P5', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Übung anzeigen' }).click();
+  const exercise = page.getByRole('dialog', { name: 'Übung: P5' });
+  if (page.viewportSize()?.width === 768) {
+    expect((await exercise.boundingBox())?.width).toBeGreaterThan(768 * 0.9);
+  }
+  await expect(exercise.getByText('Hinweis für P5')).toBeVisible();
+  await expect(exercise.getByText('Klein: 0,1 Punkte')).toBeVisible();
+  await expect(exercise.getByText('Übungsablauf P5')).toBeVisible();
+  await expect(exercise.getByRole('img', { name: 'Wertungskopf.png' })).toBeVisible();
+  await expect(exercise.getByRole('link', { name: 'Ablauf.pdf' })).toHaveAttribute('href', '/api/exercise-catalog/material-attachments/83');
+  await expect(exercise.getByRole('button', { name: /löschen/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(exercise).toHaveCount(0);
+  expect(savedMetadata).toHaveLength(1);
+  await page.getByText('Berta Bunt').first().click();
+  await expect(page.getByText('Übungsstufe: P5', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Übung anzeigen' })).toHaveCount(0);
+});
+
+test('reports and retries a failed exercise level lookup', async ({ page }) => {
+  await openScoring(page, 'simple', false, true, true, false, null, true);
+  await expect(page.getByRole('alert')).toContainText('Gerätedaten konnten nicht geladen werden');
+  await page.getByRole('button', { name: 'Erneut laden' }).click();
+  await expect(page.getByText('Übungsstufe: Keine Übungsstufe', { exact: true })).toBeVisible();
+});
+
+test('previewing an unsaved exercise does not change the saved selection', async ({ page }) => {
+  const { savedMetadata } = await openScoring(page, 'simple', false, true, true);
+  await expect(page.getByText('Übungsstufe: Keine Übungsstufe', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Gerätedaten' }).click();
+  const editor = page.getByRole('dialog', { name: 'Teilnehmer und Gerät' });
+  await editor.getByLabel('Übungsstufe').selectOption('101');
+  await editor.getByRole('button', { name: 'Übung anzeigen' }).click();
+  await page.getByRole('dialog', { name: 'Übung: P5' }).getByRole('button', { name: 'Schließen' }).click();
+  page.once('dialog', prompt => prompt.accept());
+  await editor.getByRole('button', { name: 'Schließen' }).click();
+  await expect(page.getByText('Übungsstufe: Keine Übungsstufe', { exact: true })).toBeVisible();
+  expect(savedMetadata).toHaveLength(0);
 });
 
 test('preserves a previous program selection and identifies it as no longer matching', async ({ page }) => {
@@ -169,7 +210,9 @@ test('selects a catalog exercise and displays its image and maximum', async ({ p
   await dialog.getByLabel('Übungsstufe').selectOption('101');
   await expect(dialog.getByText('Maximalpunktzahl: 10', { exact: false })).toBeVisible();
   await dialog.getByRole('button', { name: 'Übung anzeigen' }).click();
-  await expect(dialog.getByRole('img', { name: /P5/ })).toBeVisible();
+  const exercise = page.getByRole('dialog', { name: 'Übung: P5' });
+  await expect(exercise.getByRole('img', { name: /P5/ })).toBeVisible();
+  await exercise.getByRole('button', { name: 'Schließen' }).click();
   await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect.poll(() => savedMetadata[0]).toMatchObject({ exerciseId: 101 });
   expect(savedScores).toHaveLength(0);

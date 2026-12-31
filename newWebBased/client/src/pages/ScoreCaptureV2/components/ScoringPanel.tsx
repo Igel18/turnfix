@@ -228,7 +228,7 @@ export const ScoringPanel: React.FC<ScoringPanelProps> = ({
 
           {metadataEvaluationId && discipline?.int_disziplinid && (
             <div className="mt-2">
-              <ApparatusMetadataEditor evaluationId={metadataEvaluationId} disciplineId={discipline.int_disziplinid}
+              <ApparatusMetadataEditor key={`${metadataEvaluationId}-${discipline.int_disziplinid}`} evaluationId={metadataEvaluationId} disciplineId={discipline.int_disziplinid}
                 apiBaseUrl="/api" statuses={statuses.map(status => ({
                   id: status.int_statusid, name: status.var_name, colorCode: status.ary_colorcode,
                 }))} labels={apparatusLabels} manageAttachments />

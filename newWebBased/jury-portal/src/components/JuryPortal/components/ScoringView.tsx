@@ -41,6 +41,7 @@ const apparatusLabels: ApparatusMetadataLabels = {
   noExercise: 'Keine Übungsstufe', noExercises: 'Für dieses Gerät ist keine Übungsstufe hinterlegt.',
   previousExercise: 'bisherige Zuordnung', previousProgramWarning: 'Diese Übung gehört nicht zum aktuellen Programm', maxScore: 'Maximalpunktzahl',
   showExercise: 'Übung anzeigen', noExerciseImage: 'Für diese Übung ist kein Bild hinterlegt.',
+  exerciseTitle: 'Übung', retry: 'Erneut laden',
   materialNotes: 'Allgemeine Hinweise', materialErrors: 'Fehlerkategorien', materialDescription: 'Übungsbeschreibung',
   materialHeads: 'Wertungsköpfe', materialDocuments: 'Übungsdokumente',
   materialEmpty: 'Keine weiteren Übungsinformationen hinterlegt.', materialLoading: 'Übungsinformationen werden geladen …',
@@ -677,7 +678,7 @@ const ScoreInputPanel: React.FC<ScoreInputPanelProps> = ({
               <p className="text-xs sm:text-sm text-gray-600">{currentParticipant.club}</p>
               {currentParticipant.wertungenId && !currentParticipant.evaluationIssue && selectedDevice?.disciplineId && (
                 <div className="mt-2">
-                  <ApparatusMetadataEditor evaluationId={currentParticipant.wertungenId}
+                  <ApparatusMetadataEditor key={`${currentParticipant.wertungenId}-${selectedDevice.disciplineId}`} evaluationId={currentParticipant.wertungenId}
                     disciplineId={selectedDevice.disciplineId} apiBaseUrl={API_BASE_URL}
                     statuses={statuses} labels={apparatusLabels} />
                 </div>
