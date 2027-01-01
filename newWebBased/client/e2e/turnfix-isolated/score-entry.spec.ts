@@ -59,7 +59,7 @@ async function openScoring(page: Page, view: 'score-capture' | 'score-capture-v2
       metadata = { ...metadata, ...body, version: metadata.version + 1 };
       response = metadata;
     } else if (url.pathname === '/api/exercise-catalog/exercises/103/material') {
-      response = { version: 0, notes: 'Hinweis für P4', errors: 'Fehler P4', description: 'Ablauf P4', attachments: [] };
+      response = { version: 0, notes: 'Hinweis für P4', errors: 'Fehler P4', description: 'Ablauf P4', elements: [], attachments: [] };
     } else if (url.pathname === '/api/apparatus-attachments/55/100' && request.method() === 'GET') {
       response = attachments;
       if (delayAttachments) {

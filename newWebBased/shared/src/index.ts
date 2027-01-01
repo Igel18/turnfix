@@ -21,6 +21,7 @@ export * from './eventDateUtils';
 export * from './scoringInputMode';
 export * from './evaluationSelection';
 export * from './exerciseMaterial';
+export { ExerciseElementTable, type ExerciseElementTableLabels } from './components/ExerciseElementTable';
 export { formatTotalScore, getTotalScoreDecimalPlaces, normalizeTotalScore } from './scoreFormatter';
 
 // React components (separate export to avoid bundler issues)

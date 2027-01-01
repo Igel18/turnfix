@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { StatusOption } from '../statusColorUtils';
 import { isExerciseMaterial, type ExerciseMaterial } from '../exerciseMaterial';
+import { ExerciseElementTable, type ExerciseElementTableLabels } from './ExerciseElementTable';
 
 interface Metadata {
   statusId: number | null;
@@ -27,7 +28,7 @@ interface Attachment {
   createdAt: string;
 }
 
-export interface ApparatusMetadataLabels {
+export interface ApparatusMetadataLabels extends ExerciseElementTableLabels {
   open: string;
   title: string;
   status: string;
@@ -171,11 +172,15 @@ function ExerciseDialog({ exercise, apiBaseUrl, labels, onClose }: {
         {fileError && <p role="alert" className="text-red-700">{labels.materialFileError}</p>}
         {material && <div className="space-y-5">
           {renderFiles('head', labels.materialHeads)}
-          {material.description && <section><h3 className="text-lg font-semibold">{labels.materialDescription}</h3><p className="whitespace-pre-wrap">{material.description}</p></section>}
+          {(material.description || material.elements.length > 0) && <section className="space-y-2">
+            <h3 className="text-lg font-semibold">{labels.materialDescription}</h3>
+            {material.elements.length > 0 && <ExerciseElementTable elements={material.elements} labels={labels} />}
+            {material.description && <p className="whitespace-pre-wrap">{material.description}</p>}
+          </section>}
           {material.notes && <section><h3 className="text-lg font-semibold">{labels.materialNotes}</h3><p className="whitespace-pre-wrap">{material.notes}</p></section>}
           {material.errors && <section><h3 className="text-lg font-semibold">{labels.materialErrors}</h3><p className="whitespace-pre-wrap">{material.errors}</p></section>}
           {renderFiles('description', labels.materialDocuments)}
-          {!material.notes && !material.errors && !material.description && material.attachments.length === 0 && exercise.imageIds.length === 0 &&
+          {!material.notes && !material.errors && !material.description && material.elements.length === 0 && material.attachments.length === 0 && exercise.imageIds.length === 0 &&
             <p className="text-sm text-gray-600">{labels.materialEmpty}</p>}
         </div>}
       </div>

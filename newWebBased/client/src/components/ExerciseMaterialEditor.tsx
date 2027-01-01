@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isExerciseMaterial, type ExerciseMaterial } from '@turnfix/shared';
 import { UnifiedConfirmModal } from './UnifiedModal';
+import ExerciseElementsEditor from './ExerciseElementsEditor';
 
 type Props = { exerciseId: number; onDirtyChange: (dirty: boolean) => void; onBusyChange?: (busy: boolean) => void };
 type TextField = 'notes' | 'errors' | 'description';
@@ -43,7 +44,7 @@ export default function ExerciseMaterialEditor({ exerciseId, onDirtyChange, onBu
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
 
-  const change = (field: TextField, value: string) => {
+  const change = <F extends TextField | 'elements'>(field: F, value: ExerciseMaterial[F]) => {
     if (!data) return;
     setData({ ...data, [field]: value });
     setDirty(true);
@@ -55,7 +56,7 @@ export default function ExerciseMaterialEditor({ exerciseId, onDirtyChange, onBu
     try {
       const response = await fetch(`${base}/material`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ version: data.version, notes: data.notes, errors: data.errors, description: data.description }),
+        body: JSON.stringify({ version: data.version, notes: data.notes, errors: data.errors, description: data.description, elements: data.elements }),
       });
       if (response.status === 409) { setError(t('exerciseMaterial.conflict')); return; }
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -106,6 +107,7 @@ export default function ExerciseMaterialEditor({ exerciseId, onDirtyChange, onBu
     {notice && <p role="status" className="text-sm text-amber-700">{notice}</p>}
     {!data && busy && <p>{t('exerciseMaterial.loading')}</p>}
     {data && <>
+      <ExerciseElementsEditor elements={data.elements} disabled={busy} onChange={elements => change('elements', elements)} />
       {(['notes', 'errors', 'description'] as const).map(field => <label key={field} className="block text-sm">
         {t(`exerciseMaterial.${field}`)}
         <textarea className="block w-full border rounded p-2" rows={3} maxLength={100000} disabled={busy} value={data[field] ?? ''} onChange={event => change(field, event.target.value)} />

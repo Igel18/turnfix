@@ -11,7 +11,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('exercise material editor', () => {
   it('saves reference texts and uploads a head to a used exercise', async () => {
-    let material = { version: 0, notes: null as string | null, errors: null as string | null, description: null as string | null, attachments: [] };
+    let material = { version: 0, notes: null as string | null, errors: null as string | null, description: null as string | null, elements: [], attachments: [] };
     const fetchMock = vi.fn(async (url: string, options?: RequestInit) => {
       if (url === '/api/exercise-catalog/exercises/10/material' && options?.method === 'PUT') {
         material = { ...material, ...JSON.parse(String(options.body)), version: 1 };
@@ -29,7 +29,7 @@ describe('exercise material editor', () => {
     await user.type(screen.getByLabelText('exerciseMaterial.description'), 'Ablauf');
     await user.click(screen.getByRole('button', { name: 'exerciseMaterial.save' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/exercise-catalog/exercises/10/material', expect.objectContaining({
-      method: 'PUT', body: JSON.stringify({ version: 0, notes: 'Hinweis', errors: 'Klein 0,1', description: 'Ablauf' }),
+      method: 'PUT', body: JSON.stringify({ version: 0, notes: 'Hinweis', errors: 'Klein 0,1', description: 'Ablauf', elements: [] }),
     })));
     await user.upload(screen.getByLabelText('exerciseMaterial.uploadHead'), new File(['%PDF-1.4'], 'kopf.pdf', { type: 'application/pdf' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/exercise-catalog/exercises/10/material-attachments', expect.objectContaining({ method: 'POST' })));
@@ -38,7 +38,7 @@ describe('exercise material editor', () => {
   it('retains the unsaved draft and blocks uploads after a version conflict', async () => {
     vi.stubGlobal('fetch', vi.fn(async (_url: string, options?: RequestInit) => options?.method === 'PUT'
       ? { ok: false, status: 409 }
-      : { ok: true, json: async () => ({ version: 1, notes: null, errors: null, description: null, attachments: [] }) }));
+      : { ok: true, json: async () => ({ version: 1, notes: null, errors: null, description: null, elements: [], attachments: [] }) }));
     const onDirtyChange = vi.fn();
     const user = userEvent.setup();
     render(<ExerciseMaterialEditor exerciseId={10} onDirtyChange={onDirtyChange} />);

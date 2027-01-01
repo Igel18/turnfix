@@ -4,8 +4,8 @@ test('creates a program and exercise for a discipline and assigns it to a compet
   const origin = `http://127.0.0.1:${Number(process.env.TURNFIX_CLIENT_E2E_PORT || 41750)}`;
   const programs: { id: number; name: string; used: boolean }[] = [];
   const exercises: { id: number; disciplineId: number; level: string; maxScore: number | null; used: boolean; images: { id: number; name: string }[] }[] = [];
-  let material: { version: number; notes: string | null; errors: string | null; description: string | null; attachments: { id: number; kind: string; name: string; contentType: string }[] } = {
-    version: 0, notes: null, errors: null, description: null, attachments: [],
+  let material: { version: number; notes: string | null; errors: string | null; description: string | null; elements: unknown[]; attachments: { id: number; kind: string; name: string; contentType: string }[] } = {
+    version: 0, notes: null, errors: null, description: null, elements: [], attachments: [],
   };
   let assigned: number | null = null;
   await page.routeWebSocket('**/socket.io/**', socket => socket.close());
@@ -106,6 +106,15 @@ test('creates a program and exercise for a discipline and assigns it to a compet
   await expect(level.getByLabel('Allgemeine Hinweise')).toHaveValue('Eigener Hinweis');
   await level.getByLabel('Fehlerkategorien').fill('Eigene Fehlerkategorien');
   await level.getByLabel('Übungsbeschreibung').fill('Eigener Ablauf');
+  await level.getByRole('button', { name: 'Element hinzufügen' }).click();
+  await level.getByLabel('Übungsinhalt 1').fill('Aufschwung vorlings in den Stütz');
+  await level.getByLabel('Übungsinhalt 1').selectText();
+  await level.getByRole('button', { name: 'Fett 1' }).click();
+  await level.getByLabel('Wert D 1.1').fill('0.5');
+  await level.getByLabel('Fehlerhinweise 1.1.1').fill('Gebeugte Arme');
+  await level.getByLabel('Mittlerer Abzug 1.1.1').check();
+  await level.getByRole('button', { name: 'Vorschau' }).click();
+  await expect(level.getByText('Summe D: 0,5')).toBeVisible();
   await level.getByRole('button', { name: 'Übungsinformationen speichern' }).click();
   await expect.poll(() => material.description).toBe('Eigener Ablauf');
   const pdf = { name: 'kopf.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') };
