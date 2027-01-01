@@ -30,6 +30,7 @@ const menuItems = [
 
 const databaseMenuItems = [
   { name: 'Manage Disciplines', href: '/disciplines', icon: CircleStackIcon },
+  { name: 'Exercise Catalog', href: '/exercise-catalog', icon: CircleStackIcon },
   { name: 'Clubs', href: '/clubs', icon: BuildingOfficeIcon },
   { name: 'Participants', href: '/participants', icon: UserGroupIcon },
   { name: 'Regions', href: '/regions', icon: HomeIcon },
@@ -66,6 +67,7 @@ export function Layout() {
       'Results': 'navigation.results',
       'Database Management': 'navigation.databaseManagement',
       'Manage Disciplines': 'navigation.manageDisciplines',
+      'Exercise Catalog': 'navigation.exerciseCatalog',
       'Clubs': 'navigation.clubs',
       'Participants': 'navigation.participants',
       'Regions': 'navigation.regions',

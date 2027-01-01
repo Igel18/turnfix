@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isExerciseMaterial, type ExerciseMaterial } from '@turnfix/shared';
+import { UnifiedConfirmModal } from './UnifiedModal';
 
 type Props = { exerciseId: number; onDirtyChange: (dirty: boolean) => void; onBusyChange?: (busy: boolean) => void };
 type TextField = 'notes' | 'errors' | 'description';
@@ -12,8 +13,11 @@ export default function ExerciseMaterialEditor({ exerciseId, onDirtyChange, onBu
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [fileToDelete, setFileToDelete] = useState<number | null>(null);
   const base = `/api/exercise-catalog/exercises/${exerciseId}`;
-  const setWorking = (value: boolean) => { setBusy(value); onBusyChange?.(value); };
+
+  // An open confirmation also blocks the surrounding dialog from closing
+  useEffect(() => { onBusyChange?.(busy || fileToDelete !== null); }, [busy, fileToDelete]);
 
   const load = async (signal?: AbortSignal) => {
     const response = await fetch(`${base}/material`, { signal, cache: 'no-store' });
@@ -25,10 +29,10 @@ export default function ExerciseMaterialEditor({ exerciseId, onDirtyChange, onBu
 
   useEffect(() => {
     const controller = new AbortController();
-    setWorking(true);
+    setBusy(true);
     load(controller.signal).catch(err => {
       if (!controller.signal.aborted) { console.error(err); setError(t('exerciseMaterial.loadError')); }
-    }).finally(() => { if (!controller.signal.aborted) setWorking(false); });
+    }).finally(() => { if (!controller.signal.aborted) setBusy(false); });
     return () => { controller.abort(); onBusyChange?.(false); };
   }, [exerciseId]);
 
@@ -47,7 +51,7 @@ export default function ExerciseMaterialEditor({ exerciseId, onDirtyChange, onBu
   };
   const save = async () => {
     if (!data || !dirty || busy) return;
-    setWorking(true); setError(''); setNotice('');
+    setBusy(true); setError(''); setNotice('');
     try {
       const response = await fetch(`${base}/material`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
@@ -63,12 +67,12 @@ export default function ExerciseMaterialEditor({ exerciseId, onDirtyChange, onBu
     } catch (err) {
       console.error(err);
       setError(t('exerciseMaterial.saveError'));
-    } finally { setWorking(false); }
+    } finally { setBusy(false); }
   };
   const upload = async (kind: 'head' | 'description', file: File) => {
     if (busy || dirty) return;
     if (file.size > 50 * 1024 * 1024) { setError(t('exerciseMaterial.tooLarge')); return; }
-    setWorking(true); setError(''); setNotice('');
+    setBusy(true); setError(''); setNotice('');
     try {
       const body = new FormData();
       body.append('kind', kind);
@@ -81,11 +85,11 @@ export default function ExerciseMaterialEditor({ exerciseId, onDirtyChange, onBu
     } catch (err) {
       console.error(err);
       setError(t('exerciseMaterial.fileOperationError'));
-    } finally { setWorking(false); }
+    } finally { setBusy(false); }
   };
   const remove = async (id: number) => {
-    if (busy || dirty || !window.confirm(t('exerciseMaterial.deleteConfirm'))) return;
-    setWorking(true); setError(''); setNotice('');
+    if (busy || dirty) return;
+    setBusy(true); setError(''); setNotice('');
     try {
       const response = await fetch(`/api/exercise-catalog/material-attachments/${id}`, { method: 'DELETE' });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -94,7 +98,7 @@ export default function ExerciseMaterialEditor({ exerciseId, onDirtyChange, onBu
     } catch (err) {
       console.error(err);
       setError(t('exerciseMaterial.fileOperationError'));
-    } finally { setWorking(false); }
+    } finally { setBusy(false); }
   };
 
   return <section className="space-y-3 border-t pt-3">
@@ -113,7 +117,7 @@ export default function ExerciseMaterialEditor({ exerciseId, onDirtyChange, onBu
         {data.attachments.filter(file => file.kind === kind).map(file => <div key={file.id} className="space-y-1">
           <a className="text-blue-700 underline break-all" href={`/api/exercise-catalog/material-attachments/${file.id}`} download>{file.name}</a>
           {file.contentType.startsWith('image/') && <img className="max-w-48 max-h-40 object-contain" src={`/api/exercise-catalog/material-attachments/${file.id}`} alt={file.name} onError={() => setError(t('exerciseMaterial.fileError'))} />}
-          <button type="button" disabled={busy || dirty} className="block text-red-700 underline disabled:opacity-50" onClick={() => void remove(file.id)}>{t('exerciseMaterial.deleteFile')} {file.name}</button>
+          <button type="button" disabled={busy || dirty} className="block text-red-700 underline disabled:opacity-50" onClick={() => setFileToDelete(file.id)}>{t('exerciseMaterial.deleteFile')} {file.name}</button>
         </div>)}
         <label className="block text-sm">{t(kind === 'head' ? 'exerciseMaterial.uploadHead' : 'exerciseMaterial.uploadDocument')}
           <input type="file" className="block" accept="application/pdf,image/png,image/jpeg,image/gif,image/webp" disabled={busy || dirty} onChange={event => {
@@ -124,5 +128,14 @@ export default function ExerciseMaterialEditor({ exerciseId, onDirtyChange, onBu
         </label>
       </div>)}
     </>}
+    <UnifiedConfirmModal
+      isOpen={fileToDelete !== null}
+      onClose={() => setFileToDelete(null)}
+      onConfirm={() => void remove(fileToDelete!)}
+      title={t('exerciseMaterial.deleteFile')}
+      message={t('exerciseMaterial.deleteConfirm')}
+      confirmLabel={t('common.delete')}
+      confirmStyle="danger"
+    />
   </section>;
 }

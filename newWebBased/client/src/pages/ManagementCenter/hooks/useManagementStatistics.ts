@@ -10,7 +10,7 @@ import { INITIAL_STATISTICS, type Statistics } from '../ManagementCenter.constan
 async function loadLabelCount(url: string): Promise<number | undefined> {
   try {
     const data: unknown = await apiGet(url)
-    if (!Array.isArray(data)) throw new Error('Invalid label list response')
+    if (!Array.isArray(data)) throw new Error('Invalid list response')
     return data.length
   } catch (error) {
     console.error(`Error fetching ${url}:`, error)
@@ -70,11 +70,12 @@ export function useManagementStatistics(): Statistics {
           '/documents/count',
         ]
 
-        const [additionalResults, totalLabelFormats, totalLabelDesigns, totalStaffTaskTypes] = await Promise.all([
+        const [additionalResults, totalLabelFormats, totalLabelDesigns, totalStaffTaskTypes, totalExercises] = await Promise.all([
           Promise.all(additionalApis.map(url => apiGet(url).catch(() => ({ pagination: { total: 0 }, count: 0 })))),
           loadLabelCount('/configuration/label-templates'),
           loadLabelCount('/configuration/label-designs'),
           loadStaffTaskTypeCount(),
+          loadLabelCount('/exercise-catalog/exercises'),
         ])
 
         const [
@@ -95,6 +96,7 @@ export function useManagementStatistics(): Statistics {
           totalLocations:         venuesData?.count               || 0,
           totalPersons:           personsData?.count              || 0,
           totalStaffTaskTypes,
+          totalExercises,
           totalSports:            sportsData?.count               || 0,
           totalFormulas:          formulasData?.count             || 0,
           totalDisciplineGroups:  disciplineGroupsData?.count     || 0,

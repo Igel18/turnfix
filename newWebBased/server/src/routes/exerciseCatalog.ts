@@ -87,6 +87,26 @@ router.delete('/programs/:programId', async (req, res) => {
   } catch (error) { return handleError(res, error); }
 });
 
+router.get('/exercises', async (_req, res) => {
+  try {
+    const exercises = await prisma.tfx_uebungen.findMany({
+      include: {
+        tfx_uebungen_bilder: { select: { int_uebungen_bilderid: true, var_dateiname: true }, orderBy: { int_uebungen_bilderid: 'asc' } },
+        tfx_uebungen_material_anlagen: { select: { int_uebungen_material_anlagenid: true } },
+      },
+      orderBy: [{ int_uebungsprogrammid: 'asc' }, { int_disziplinenid: 'asc' }, { var_stufe: 'asc' }],
+    });
+    return res.json(exercises.map(exercise => ({
+      id: exercise.int_uebungenid, programId: exercise.int_uebungsprogrammid, disciplineId: exercise.int_disziplinenid,
+      level: exercise.var_stufe, used: exercise.bol_verwendet,
+      maxScore: exercise.rel_maximalpunktzahl === null ? null : Number(exercise.rel_maximalpunktzahl),
+      images: exercise.tfx_uebungen_bilder.map(image => ({ id: image.int_uebungen_bilderid, name: image.var_dateiname })),
+      hasTexts: [exercise.txt_hinweise, exercise.txt_fehlerkategorien, exercise.txt_uebungsbeschreibung].some(text => !!text?.trim()),
+      attachmentCount: exercise.tfx_uebungen_material_anlagen.length,
+    })));
+  } catch (error) { return handleError(res, error); }
+});
+
 router.get('/programs/:programId/exercises', async (req, res) => {
   const programId = apparatusId.safeParse(req.params.programId);
   if (!programId.success) return res.status(400).json({ error: 'Invalid program ID' });

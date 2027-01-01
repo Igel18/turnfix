@@ -93,9 +93,11 @@ level remains a separate action in **Apparatus details**.
 
 ### Exercise catalog
 
-In discipline management, open **Exercise catalog** for an apparatus. Create or
-select a program, add its exercise levels with an optional maximum score, and
-upload your own or appropriately licensed PNG, JPEG, GIF or WebP images. In
+Open **Exercise catalog** in the management center (master data) or the menu. The
+book icon of an apparatus in discipline management opens the same page filtered
+by that apparatus. Add programs under **Manage programs**, then add exercise
+levels per program and apparatus with an optional maximum score. After saving a
+level, upload your own or appropriately licensed PNG, JPEG, GIF or WebP images. In
 competition management, use **Assign exercise programs** to select a program
 per apparatus. The maximum is informational and does not change score validation
 or calculation. Levels without images and apparatus without a program remain
@@ -105,7 +107,7 @@ be edited or deleted only until it has ever been selected for a participant.
 Removing a later assignment or participant selection does not unlock it; create
 a new program or level instead. Images can be added or removed separately.
 
-For each level, **Edit exercise information** provides editable general notes,
+The level dialog contains the editable general notes,
 error categories and a text description, plus attachments for scoring headers
 and description documents. Upload your own or appropriately licensed PDF, PNG,
 JPEG, GIF or WebP files (up to 50 MiB each). These texts and attachments remain
