@@ -23,6 +23,11 @@ describe('exercise catalog', () => {
   let evaluation: number;
   let program: number;
   let exercise: number;
+  const created: Record<'sportIds' | 'areaIds' | 'eventIds' | 'countryIds' | 'associationIds' | 'regionIds' | 'clubIds' |
+    'participantIds' | 'statusIds' | 'disciplineIds' | 'competitionIds', number[]> = {
+    sportIds: [], areaIds: [], eventIds: [], countryIds: [], associationIds: [], regionIds: [], clubIds: [],
+    participantIds: [], statusIds: [], disciplineIds: [], competitionIds: [],
+  };
 
   beforeAll(async () => {
     const url = process.env.TEST_DATABASE_URL;
@@ -43,15 +48,44 @@ describe('exercise catalog', () => {
       data: { int_veranstaltungenid: event.int_veranstaltungenid, int_bereicheid: area.int_bereicheid, yer_von: 2000, bol_uebungsstufe: true },
     })).int_wettkaempfeid;
     await prisma.tfx_wettkaempfe_x_disziplinen.create({ data: { int_wettkaempfeid: competition, int_disziplinenid: discipline } });
+    Object.assign(created, {
+      sportIds: [sport.int_sportid], areaIds: [area.int_bereicheid], eventIds: [event.int_veranstaltungenid],
+      countryIds: [country.int_laenderid], associationIds: [association.int_verbaendeid], regionIds: [region.int_gaueid],
+      clubIds: [club.int_vereineid], participantIds: [participant.int_teilnehmerid], statusIds: [status.int_statusid],
+      disciplineIds: [discipline], competitionIds: [competition],
+    });
     evaluation = (await prisma.tfx_wertungen.create({
       data: { int_wettkaempfeid: competition, int_teilnehmerid: participant.int_teilnehmerid, int_statusid: status.int_statusid },
     })).int_wertungenid;
   });
 
+  // Suites share one database and some insert disciplines with fixed low IDs, so nothing may be left behind.
   afterAll(async () => {
-    await prisma.$disconnect();
-    process.chdir(originalCwd);
-    if (temporaryRoot) await fs.rm(temporaryRoot, { recursive: true, force: true });
+    try {
+      const { competitionIds, disciplineIds } = created;
+      const evaluations = { int_wettkaempfeid: { in: competitionIds } };
+      await prisma.tfx_wertungen_geraete.deleteMany({ where: { tfx_wertungen: evaluations } });
+      await prisma.tfx_wertungen.deleteMany({ where: evaluations });
+      await prisma.tfx_wettkampf_uebungsprogramme.deleteMany({ where: evaluations });
+      await prisma.tfx_uebungen.deleteMany({ where: { int_disziplinenid: { in: disciplineIds } } });
+      await prisma.tfx_uebungsprogramme.deleteMany();
+      await prisma.tfx_wettkaempfe_x_disziplinen.deleteMany({ where: evaluations });
+      await prisma.tfx_wettkaempfe.deleteMany({ where: evaluations });
+      await prisma.tfx_veranstaltungen.deleteMany({ where: { int_veranstaltungenid: { in: created.eventIds } } });
+      await prisma.tfx_teilnehmer.deleteMany({ where: { int_teilnehmerid: { in: created.participantIds } } });
+      await prisma.tfx_status.deleteMany({ where: { int_statusid: { in: created.statusIds } } });
+      await prisma.tfx_disziplinen.deleteMany({ where: { int_disziplinenid: { in: disciplineIds } } });
+      await prisma.tfx_sport.deleteMany({ where: { int_sportid: { in: created.sportIds } } });
+      await prisma.tfx_bereiche.deleteMany({ where: { int_bereicheid: { in: created.areaIds } } });
+      await prisma.tfx_vereine.deleteMany({ where: { int_vereineid: { in: created.clubIds } } });
+      await prisma.tfx_gaue.deleteMany({ where: { int_gaueid: { in: created.regionIds } } });
+      await prisma.tfx_verbaende.deleteMany({ where: { int_verbaendeid: { in: created.associationIds } } });
+      await prisma.tfx_laender.deleteMany({ where: { int_laenderid: { in: created.countryIds } } });
+    } finally {
+      await prisma.$disconnect();
+      process.chdir(originalCwd);
+      if (temporaryRoot) await fs.rm(temporaryRoot, { recursive: true, force: true });
+    }
   });
 
   it('creates a program and a level with an optional maximum and assigns it to a competition apparatus', async () => {
