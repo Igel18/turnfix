@@ -59,17 +59,23 @@ router.put('/exercises/:exerciseId/material', async (req, res) => {
   if (!id.success || !body.success) return res.status(400).json({ error: 'Invalid exercise material' });
   try {
     const { client } = getPrismaTarget();
-    const updated = await client.tfx_uebungen.updateMany({
-      where: { int_uebungenid: id.data, int_materialversion: body.data.version },
-      data: {
-        txt_hinweise: body.data.notes, txt_fehlerkategorien: body.data.errors,
-        txt_uebungsbeschreibung: body.data.description, int_materialversion: { increment: 1 },
-      },
+    const outcome = await client.$transaction(async tx => {
+      // relationMode "prisma" does not guarantee an atomic version check in updateMany, so lock the row first.
+      await tx.$queryRaw`SELECT "int_uebungenid" FROM "tfx_uebungen" WHERE "int_uebungenid" = ${id.data} FOR UPDATE`;
+      const exercise = await tx.tfx_uebungen.findUnique({ where: { int_uebungenid: id.data }, select: { int_materialversion: true } });
+      if (!exercise) return 'missing';
+      if (exercise.int_materialversion !== body.data.version) return 'stale';
+      await tx.tfx_uebungen.update({
+        where: { int_uebungenid: id.data },
+        data: {
+          txt_hinweise: body.data.notes, txt_fehlerkategorien: body.data.errors,
+          txt_uebungsbeschreibung: body.data.description, int_materialversion: { increment: 1 },
+        },
+      });
+      return 'saved';
     });
-    if (!updated.count) {
-      const exists = await client.tfx_uebungen.findUnique({ where: { int_uebungenid: id.data }, select: { int_uebungenid: true } });
-      return exists ? res.status(409).json({ error: 'Exercise material was changed' }) : res.status(404).json({ error: 'Exercise not found' });
-    }
+    if (outcome === 'missing') return res.status(404).json({ error: 'Exercise not found' });
+    if (outcome === 'stale') return res.status(409).json({ error: 'Exercise material was changed' });
     const data = await material(id.data);
     return data ? res.json(data) : res.status(404).json({ error: 'Exercise not found' });
   } catch (error) {
