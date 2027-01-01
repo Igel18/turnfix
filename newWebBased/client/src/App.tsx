@@ -28,6 +28,7 @@ import ScoreCapture from '@/pages/ScoreCapture'
 import Competitions from '@/pages/Competitions'
 import Areas from '@/pages/Areas'
 import DisciplinesUnified from '@/pages/DisciplinesUnified'
+import ExerciseCatalogUnified from '@/pages/ExerciseCatalogUnified'
 import DisciplineFieldsUnified from '@/pages/DisciplineFieldsUnified'
 import SquadManagement from '@/pages/SquadManagement'
 import { SquadStatusManagement } from '@/pages/SquadStatusManagement'
@@ -111,6 +112,7 @@ function App() {
             <Route path="/medallienspiegel" element={<Medallienspiegel />} />
             <Route path="/areas" element={<Areas />} />
             <Route path="/disciplines" element={<DisciplinesUnified />} />
+            <Route path="/exercise-catalog" element={<ExerciseCatalogUnified />} />
             <Route path="/discipline-fields" element={<DisciplineFieldsUnified />} />
             <Route path="/sports" element={<SportsUnified />} />
             <Route path="/formulas" element={<FormulasUnified />} />

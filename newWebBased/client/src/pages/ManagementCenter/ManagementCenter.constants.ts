@@ -4,6 +4,7 @@
  */
 
 import {
+  BookOpenIcon,
   CalendarDaysIcon,
   BuildingOfficeIcon,
   UserGroupIcon,
@@ -57,6 +58,7 @@ export interface Statistics {
   totalFormulas: number
   totalDisciplineGroups: number
   totalDisciplineFields: number
+  totalExercises?: number
   totalCertificateLayouts: number
   totalLabelFormats?: number
   totalLabelDesigns?: number
@@ -94,6 +96,7 @@ export const getDatabaseManagementActions = (statistics: Statistics): DbActionIt
   { name: 'Manage Athletes', description: 'Add and manage athletes in the database', href: '/participants', icon: UserGroupIcon, color: 'bg-purple-500', count: statistics.totalAthletes, countLabel: 'Athletes' },
   { name: 'Manage Areas', description: 'Manage gender categories and areas', href: '/areas', icon: RectangleGroupIcon, color: 'bg-rose-500', count: statistics.totalAreas, countLabel: 'Areas' },
   { name: 'Manage Disciplines', description: 'Configure gymnastics disciplines and apparatus', href: '/disciplines', icon: CogIcon, color: 'bg-amber-500', count: statistics.totalDisciplines, countLabel: 'Disciplines' },
+  { name: 'Exercise Catalog', description: 'Manage exercise programs and levels', href: '/exercise-catalog', icon: BookOpenIcon, color: 'bg-lime-600', count: statistics.totalExercises, countLabel: 'Exercises' },
   { name: 'Manage Locations', description: 'Manage competition venues and locations', href: '/locations', icon: MapIcon, color: 'bg-red-500', count: statistics.totalLocations, countLabel: 'Locations' },
   { name: 'Manage Persons', description: 'Manage contact persons and individuals', href: '/persons', icon: UserIcon, color: 'bg-orange-500', count: statistics.totalPersons, countLabel: 'Persons' },
   { name: 'Staff Task Types', description: 'Manage staff task types and statistics categories', href: '/staff-task-types', icon: ClipboardDocumentListIcon, color: 'bg-orange-500', count: statistics.totalStaffTaskTypes },

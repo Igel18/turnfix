@@ -33,8 +33,13 @@ test('creates a program and exercise for a discipline and assigns it to a compet
     } else if (url.pathname === '/api/exercise-catalog/programs/1' && request.method() === 'PUT') {
       programs[0].name = String(request.postDataJSON().name);
       return route.fulfill({ status: 204 });
-    } else if (url.pathname === '/api/exercise-catalog/programs/1/exercises' && request.method() === 'GET') response = exercises;
-    else if (url.pathname === '/api/exercise-catalog/programs/1/exercises' && request.method() === 'POST') {
+    } else if (url.pathname === '/api/exercise-catalog/exercises' && request.method() === 'GET') {
+      response = exercises.map(exercise => ({
+        ...exercise, programId: 1,
+        hasTexts: [material.notes, material.errors, material.description].some(Boolean),
+        attachmentCount: material.attachments.length,
+      }));
+    } else if (url.pathname === '/api/exercise-catalog/programs/1/exercises' && request.method() === 'POST') {
       exercises.push({ id: 11, ...request.postDataJSON(), images: [], used: false });
       response = { id: 11 };
     } else if (url.pathname === '/api/exercise-catalog/exercises/11' && request.method() === 'PUT') {
@@ -65,53 +70,77 @@ test('creates a program and exercise for a discipline and assigns it to a compet
   await page.addInitScript(() => localStorage.setItem('turnfix-selected-event', JSON.stringify({ int_eventid: 1, var_eventname: 'Test-Cup' })));
   await page.goto('/disciplines');
   await page.getByRole('button', { name: 'Übungskatalog Boden' }).click();
-  const catalog = page.getByRole('dialog', { name: 'Übungskatalog: Boden' });
-  await catalog.getByLabel('Neues Programm').fill('P 2019');
-  await catalog.getByRole('button', { name: 'Programm anlegen' }).click();
-  await expect(catalog.getByRole('combobox', { name: 'Programm', exact: true })).toHaveValue('1');
-  await catalog.getByLabel('Übungsstufe').fill('P5');
-  await catalog.getByLabel('Maximalpunktzahl (optional)').fill('10');
-  await catalog.getByRole('button', { name: 'Übungsstufe anlegen' }).click();
-  await expect(catalog.getByRole('heading', { name: /P5/ })).toBeVisible();
+  await expect(page).toHaveURL(/\/exercise-catalog\?disciplineId=7$/);
+  await expect(page.getByRole('heading', { name: 'Übungskatalog', level: 1 })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Programme verwalten' }).click();
+  const programDialog = page.getByRole('dialog', { name: 'Programme verwalten' });
+  await programDialog.getByLabel('Neues Programm').fill('P 2019');
+  await programDialog.getByRole('button', { name: 'Programm anlegen' }).click();
+  await expect(programDialog.getByLabel('Programmname ändern P 2019')).toHaveValue('P 2019');
+  await page.keyboard.press('Escape');
+  await expect(programDialog).toBeHidden();
+
+  await page.getByRole('button', { name: 'Übungsstufe anlegen' }).click();
+  const createDialog = page.getByRole('dialog', { name: 'Übungsstufe anlegen' });
+  await createDialog.getByRole('combobox', { name: 'Programm', exact: true }).selectOption('1');
+  await expect(createDialog.getByRole('combobox', { name: 'Gerät' })).toHaveValue('7');
+  await createDialog.getByLabel('Übungsstufe').fill('P5');
+  await createDialog.getByLabel('Maximalpunktzahl (optional)').fill('10');
+  await createDialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+
+  const level = page.getByRole('dialog', { name: 'Übungsstufe bearbeiten' });
+  await expect(level).toBeVisible();
   expect(exercises[0]).toMatchObject({ disciplineId: 7, level: 'P5', maxScore: 10 });
-  await catalog.getByRole('button', { name: 'Übungsstufe bearbeiten P5' }).click();
-  await catalog.getByLabel('Maximalpunktzahl (optional)').fill('11');
-  await catalog.getByRole('button', { name: 'Übungsstufe speichern' }).click();
+  await level.getByLabel('Maximalpunktzahl (optional)').fill('11');
+  await level.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect.poll(() => exercises[0].maxScore).toBe(11);
-  await catalog.getByLabel('Programmname ändern').fill('P 2019 korrigiert');
-  await catalog.getByRole('button', { name: 'Programmname speichern' }).click();
-  await expect.poll(() => programs[0].name).toBe('P 2019 korrigiert');
-  await catalog.getByRole('button', { name: 'Übungsinformationen bearbeiten P5' }).click();
-  await catalog.getByLabel('Allgemeine Hinweise').fill('Eigener Hinweis');
-  page.once('dialog', dialog => dialog.dismiss());
-  await catalog.getByRole('button', { name: 'Schließen' }).click();
-  await expect(catalog.getByLabel('Allgemeine Hinweise')).toHaveValue('Eigener Hinweis');
-  await catalog.getByLabel('Fehlerkategorien').fill('Eigene Fehlerkategorien');
-  await catalog.getByLabel('Übungsbeschreibung').fill('Eigener Ablauf');
-  await catalog.getByRole('button', { name: 'Übungsinformationen speichern' }).click();
+  // Escape is ignored while a request is still running
+  const idle = level.getByRole('button', { name: 'Speichern', exact: true });
+  await expect(idle).toBeEnabled();
+
+  await level.getByLabel('Allgemeine Hinweise').fill('Eigener Hinweis');
+  await page.keyboard.press('Escape');
+  const discard = page.getByRole('dialog', { name: 'Änderungen verwerfen' });
+  await discard.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(level.getByLabel('Allgemeine Hinweise')).toHaveValue('Eigener Hinweis');
+  await level.getByLabel('Fehlerkategorien').fill('Eigene Fehlerkategorien');
+  await level.getByLabel('Übungsbeschreibung').fill('Eigener Ablauf');
+  await level.getByRole('button', { name: 'Übungsinformationen speichern' }).click();
   await expect.poll(() => material.description).toBe('Eigener Ablauf');
   const pdf = { name: 'kopf.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') };
-  await catalog.getByLabel('Wertungskopf hinzufügen', { exact: false }).setInputFiles(pdf);
-  await expect(catalog.getByRole('link', { name: 'kopf.pdf' })).toBeVisible();
-  await catalog.getByLabel('Übungsdokument hinzufügen', { exact: false }).setInputFiles({ ...pdf, name: 'ablauf.pdf' });
-  await expect(catalog.getByRole('link', { name: 'ablauf.pdf' })).toBeVisible();
-  page.once('dialog', dialog => dialog.accept());
-  await catalog.getByRole('button', { name: 'Anhang löschen ablauf.pdf' }).click();
-  await expect(catalog.getByRole('link', { name: 'ablauf.pdf' })).toHaveCount(0);
+  await level.getByLabel('Wertungskopf hinzufügen', { exact: false }).setInputFiles(pdf);
+  await expect(level.getByRole('link', { name: 'kopf.pdf' })).toBeVisible();
+  await level.getByLabel('Übungsdokument hinzufügen', { exact: false }).setInputFiles({ ...pdf, name: 'ablauf.pdf' });
+  await expect(level.getByRole('link', { name: 'ablauf.pdf' })).toBeVisible();
+  await level.getByRole('button', { name: 'Anhang löschen ablauf.pdf' }).click();
+  await page.getByRole('dialog').last().getByRole('button', { name: 'Löschen', exact: true }).click();
+  await expect(level.getByRole('link', { name: 'ablauf.pdf' })).toHaveCount(0);
+  await expect(idle).toBeEnabled();
+  await page.keyboard.press('Escape');
+  await expect(level).toBeHidden();
+
+  await page.getByRole('button', { name: 'Programme verwalten' }).click();
+  await programDialog.getByLabel('Programmname ändern P 2019').fill('P 2019 korrigiert');
+  await programDialog.getByRole('button', { name: 'Programmname speichern P 2019' }).click();
+  await expect.poll(() => programs[0].name).toBe('P 2019 korrigiert');
+
   await page.goto('/competitions?eventId=1');
   await page.getByRole('button', { name: 'Übungsprogramme zuordnen WK' }).click();
   const assignment = page.getByRole('dialog', { name: 'Übungsprogramme zuordnen: WK' });
   await assignment.getByRole('combobox', { name: 'Boden' }).selectOption('1');
   await assignment.getByRole('button', { name: 'Programm speichern für Boden' }).click();
   await expect.poll(() => assigned).toBe(1);
-  await page.goto('/disciplines');
-  await page.getByRole('button', { name: 'Übungskatalog Boden' }).click();
-  await catalog.getByRole('combobox', { name: 'Programm', exact: true }).selectOption('1');
-  await expect(catalog.getByText('Dieses Programm wurde bereits zugeordnet', { exact: false })).toBeVisible();
-  await expect(catalog.getByText('Diese Übungsstufe wurde bereits ausgewählt', { exact: false })).toBeVisible();
-  await catalog.getByRole('button', { name: 'Übungsinformationen bearbeiten P5' }).click();
-  await expect(catalog.getByLabel('Allgemeine Hinweise')).toHaveValue('Eigener Hinweis');
-  await catalog.getByLabel('Allgemeine Hinweise').fill('Hinweis nach Verwendung');
-  await catalog.getByRole('button', { name: 'Übungsinformationen speichern' }).click();
+
+  await page.goto('/exercise-catalog');
+  await expect(page.getByRole('button', { name: 'Übungsstufe löschen P5' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Programme verwalten' }).click();
+  await expect(programDialog.getByText('Dieses Programm wurde bereits zugeordnet', { exact: false })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Übungsstufe bearbeiten P5' }).click();
+  await expect(level.getByText('Diese Übungsstufe wurde bereits ausgewählt', { exact: false })).toBeVisible();
+  await expect(level.getByLabel('Allgemeine Hinweise')).toHaveValue('Eigener Hinweis');
+  await level.getByLabel('Allgemeine Hinweise').fill('Hinweis nach Verwendung');
+  await level.getByRole('button', { name: 'Übungsinformationen speichern' }).click();
   await expect.poll(() => material.notes).toBe('Hinweis nach Verwendung');
 });

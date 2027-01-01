@@ -203,6 +203,14 @@ describe('exercise catalog', () => {
     expect(updated.body).toMatchObject({ exerciseId: exercise, exerciseLevel: null });
   });
 
+  it('lists every level with program, apparatus and material state', async () => {
+    const response = await request(app).get('/exercise-catalog/exercises').expect(200);
+    expect(response.body).toContainEqual(expect.objectContaining({
+      id: exercise, programId: program, disciplineId: discipline, level: 'P5', used: true,
+      images: expect.any(Array), hasTexts: true, attachmentCount: expect.any(Number),
+    }));
+  });
+
   it('allows corrections only while programs and levels are unused', async () => {
     const created = await request(app).post('/exercise-catalog/programs').send({ name: 'Korrektur' }).expect(201);
     const tempProgram = created.body.id;
