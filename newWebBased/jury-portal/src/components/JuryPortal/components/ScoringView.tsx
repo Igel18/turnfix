@@ -46,6 +46,8 @@ const apparatusLabels: ApparatusMetadataLabels = {
   materialHeads: 'Wertungsköpfe', materialDocuments: 'Übungsdokumente',
   materialEmpty: 'Keine weiteren Übungsinformationen hinterlegt.', materialLoading: 'Übungsinformationen werden geladen …',
   materialLoadError: 'Übungsinformationen konnten nicht geladen werden.', materialFileError: 'Ein Bild konnte nicht geladen werden.',
+  elementNumber: 'Nr.', elementContent: 'Übungsinhalt', elementValue: 'Wert D', elementFaults: 'Fehlerhinweise',
+  elementDeduction: 'Abzug', elementSmall: 'k', elementMedium: 'm', elementLarge: 'g', elementSum: 'Summe D',
   save: 'Speichern', saving: 'Speichert …', close: 'Schließen', loading: 'Gerätedaten werden geladen …',
   loadError: 'Gerätedaten konnten nicht geladen werden.',
   saveError: 'Gerätedaten konnten nicht gespeichert werden.',

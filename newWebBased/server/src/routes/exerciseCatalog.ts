@@ -101,7 +101,8 @@ router.get('/exercises', async (_req, res) => {
       level: exercise.var_stufe, used: exercise.bol_verwendet,
       maxScore: exercise.rel_maximalpunktzahl === null ? null : Number(exercise.rel_maximalpunktzahl),
       images: exercise.tfx_uebungen_bilder.map(image => ({ id: image.int_uebungen_bilderid, name: image.var_dateiname })),
-      hasTexts: [exercise.txt_hinweise, exercise.txt_fehlerkategorien, exercise.txt_uebungsbeschreibung].some(text => !!text?.trim()),
+      hasTexts: [exercise.txt_hinweise, exercise.txt_fehlerkategorien, exercise.txt_uebungsbeschreibung]      .some(text => !!text?.trim())
+              || (Array.isArray(exercise.json_elemente) && exercise.json_elemente.length > 0),
       attachmentCount: exercise.tfx_uebungen_material_anlagen.length,
     })));
   } catch (error) { return handleError(res, error); }

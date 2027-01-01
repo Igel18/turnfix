@@ -116,6 +116,15 @@ unsaved draft before closing and reopening the editor. The jury portal can view
 this material but cannot change it; PDFs are downloaded. The material and
 error categories are informational and do not affect scoring or validation.
 
+The same dialog has an optional exercise table laid out like a printed exercise
+booklet: numbered elements with their content, D values, fault notes and marks
+for small, medium or large deductions. Select text and choose **Bold** to
+emphasize it. The D total is calculated from the entered values. The table is
+shown in the exercise view of the management interface and jury portal; values
+and deductions are display only and do not change scores. Only enter content you
+are allowed to reproduce. Applying the `uebung_elemente` database migration is
+required before using it.
+
 Existing free-text levels are preserved and are not matched automatically.
 When a competition changes program, existing participant selections remain
 visible with a warning until explicitly changed. If an apparatus is removed

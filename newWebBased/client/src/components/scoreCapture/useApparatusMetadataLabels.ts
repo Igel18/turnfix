@@ -1,9 +1,26 @@
 import { useTranslation } from 'react-i18next';
-import type { ApparatusMetadataLabels } from '@turnfix/shared';
+import type { ApparatusMetadataLabels, ExerciseElementTableLabels } from '@turnfix/shared';
+
+export function useExerciseElementLabels(): ExerciseElementTableLabels {
+  const { t } = useTranslation();
+  return {
+    elementNumber: t('exerciseElements.number'),
+    elementContent: t('exerciseElements.content'),
+    elementValue: t('exerciseElements.value'),
+    elementFaults: t('exerciseElements.faults'),
+    elementDeduction: t('exerciseElements.deduction'),
+    elementSmall: t('exerciseElements.small'),
+    elementMedium: t('exerciseElements.medium'),
+    elementLarge: t('exerciseElements.large'),
+    elementSum: t('exerciseElements.sum'),
+  };
+}
 
 export function useApparatusMetadataLabels(): ApparatusMetadataLabels {
   const { t } = useTranslation();
+  const elementLabels = useExerciseElementLabels();
   return {
+    ...elementLabels,
     open: t('apparatusMetadata.open'),
     title: t('apparatusMetadata.title'),
     status: t('apparatusMetadata.status'),

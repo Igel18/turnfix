@@ -105,6 +105,7 @@ async function openScoring(page: Page, mode: Mode, guided = false, navigate = tr
     }
     else if (url.pathname === '/api/exercise-catalog/exercises/101/material' && request.method() === 'GET') response = {
       version: 1, notes: 'Hinweis für P5', errors: 'Klein: 0,1 Punkte', description: 'Übungsablauf P5',
+            elements: [{ content: '**Aufschwung** vorlings', parts: [{ value: 0.5, faults: [{ text: 'Gebeugte Arme', small: true, medium: false, large: false }] }] }],
       attachments: [
         { id: 82, kind: 'head', name: 'Wertungskopf.png', contentType: 'image/png' },
         { id: 83, kind: 'description', name: 'Ablauf.pdf', contentType: 'application/pdf' },

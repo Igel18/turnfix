@@ -104,6 +104,7 @@ model tfx_uebungen {
   txt_hinweise         String?
   txt_fehlerkategorien String?
   txt_uebungsbeschreibung String?
+  json_elemente        Json?
   int_materialversion  Int                         @default(0)
   tfx_uebungsprogramme tfx_uebungsprogramme        @relation(fields: [int_uebungsprogrammid], references: [int_uebungsprogrammid], onDelete: Restrict, onUpdate: Restrict, map: "tfx_ueb_programm_fkey")
   tfx_disziplinen      tfx_disziplinen             @relation(fields: [int_disziplinenid], references: [int_disziplinenid], onDelete: Restrict, onUpdate: Restrict, map: "tfx_ueb_disziplin_fkey")

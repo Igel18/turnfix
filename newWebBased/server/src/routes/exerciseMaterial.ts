@@ -10,11 +10,19 @@ import { attachmentDirectories, attachmentOriginalName, createAttachmentUpload, 
 import { exerciseFileType } from '../utils/exerciseFileType';
 
 const router = Router();
+const faultSchema = z.object({
+  text: z.string().max(1000), small: z.boolean(), medium: z.boolean(), large: z.boolean(),
+}).strict();
+const partSchema = z.object({
+  value: z.number().min(0).max(99.999).nullable(), faults: z.array(faultSchema).max(20),
+}).strict();
+const elementSchema = z.object({ content: z.string().max(5000), parts: z.array(partSchema).max(20) }).strict();
 const materialSchema = z.object({
   version: z.number().int().nonnegative().max(2147483646),
   notes: z.string().max(100000).nullable(),
   errors: z.string().max(100000).nullable(),
   description: z.string().max(100000).nullable(),
+  elements: z.array(elementSchema).max(50).optional(),
 }).strict();
 const kindSchema = z.enum(['head', 'description']);
 const extensions: Record<string, string[]> = {
@@ -34,6 +42,7 @@ async function material(exerciseId: number) {
   return {
     version: exercise.int_materialversion, notes: exercise.txt_hinweise, errors: exercise.txt_fehlerkategorien,
     description: exercise.txt_uebungsbeschreibung,
+    elements: exercise.json_elemente ?? [],
     attachments: exercise.tfx_uebungen_material_anlagen.map(file => ({
       id: file.int_uebungen_material_anlagenid, kind: file.var_typ, name: file.var_dateiname,
       contentType: file.var_inhaltstyp,
@@ -69,7 +78,8 @@ router.put('/exercises/:exerciseId/material', async (req, res) => {
         where: { int_uebungenid: id.data },
         data: {
           txt_hinweise: body.data.notes, txt_fehlerkategorien: body.data.errors,
-          txt_uebungsbeschreibung: body.data.description, int_materialversion: { increment: 1 },
+          txt_uebungsbeschreibung: body.data.description, json_elemente: body.data.elements,
+          int_materialversion: { increment: 1 },
         },
       });
       return 'saved';

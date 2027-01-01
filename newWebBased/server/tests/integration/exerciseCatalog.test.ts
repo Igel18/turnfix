@@ -165,6 +165,28 @@ describe('exercise catalog', () => {
     await request(app).get(`/exercise-catalog/material-attachments/${uploaded.body.id}`).expect(404);
   });
 
+  it('stores the exercise table, keeps it for older clients and validates it', async () => {
+    const url = `/exercise-catalog/exercises/${exercise}/material`;
+    const current = (await request(app).get(url).expect(200)).body;
+    expect(current.elements).toEqual([]);
+    const elements = [{
+      content: 'Aus dem Stand: **Beispielelement**',
+      parts: [
+        { value: 0.5, faults: [{ text: 'Beispielfehler', small: true, medium: true, large: false }] },
+        { value: null, faults: [] },
+      ],
+    }];
+    const texts = { notes: current.notes, errors: current.errors, description: current.description };
+    const saved = await request(app).put(url).send({ version: current.version, ...texts, elements }).expect(200);
+    expect(saved.body.elements).toEqual(elements);
+    const list = await request(app).get('/exercise-catalog/exercises').expect(200);
+    expect(list.body.find((row: { id: number }) => row.id === exercise).hasTexts).toBe(true);
+    const untouched = await request(app).put(url).send({ version: current.version + 1, ...texts }).expect(200);
+    expect(untouched.body.elements).toEqual(elements);
+    const invalid = [{ content: 'x', parts: [{ value: -1, faults: [] }] }];
+    await request(app).put(url).send({ version: current.version + 2, ...texts, elements: invalid }).expect(400);
+  });
+
   it('rejects concurrent stale material changes and invalid attachments', async () => {
     const url = `/exercise-catalog/exercises/${exercise}/material`;
     const current = (await request(app).get(url).expect(200)).body;

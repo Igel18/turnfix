@@ -58,7 +58,7 @@ beforeEach(() => {
       return ok(undefined, 204);
     }
     if (url.endsWith('/images') && method === 'POST') return ok({ id: 81 }, 201);
-    if (url.endsWith('/material')) return ok({ version: 0, notes: null, errors: null, description: null, attachments: [] });
+    if (url.endsWith('/material')) return ok({ version: 0, notes: null, errors: null, description: null, elements: [], attachments: [] });
     throw new Error(`Unexpected request: ${method} ${url}`);
   }));
 });
