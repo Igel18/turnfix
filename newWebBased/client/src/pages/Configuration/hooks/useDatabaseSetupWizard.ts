@@ -19,6 +19,7 @@ type WizardCallbacks = Pick<
   | 'onImportSampleData'
   | 'onImportDisciplineGroups'
   | 'onImportStandardCountries'
+  | 'onImportStandardExercises'
   | 'onUpdateDatabaseName'
   | 'onSaveAndReconnect'
 >;
@@ -40,6 +41,7 @@ export function useDatabaseSetupWizard({
   onImportSampleData,
   onImportDisciplineGroups,
   onImportStandardCountries,
+  onImportStandardExercises,
   onUpdateDatabaseName,
   onSaveAndReconnect,
 }: UseDatabaseSetupWizardParams) {
@@ -112,6 +114,14 @@ export function useDatabaseSetupWizard({
       id: 'discipline-groups',
       title: t('configuration.wizard.disciplineGroups') || 'Disziplin-Gruppen anlegen',
       description: t('configuration.wizard.disciplineGroupsDesc') || 'Erstellt Standard-Gruppen (4-Kampf, 6-Kampf) für P-Wettkampf und Leistungsklassen (optional)',
+      status: 'pending',
+      optional: true,
+      output: [],
+    },
+    {
+      id: 'standard-exercises',
+      title: t('configuration.wizard.standardExercises'),
+      description: t('configuration.wizard.standardExercisesDesc'),
       status: 'pending',
       optional: true,
       output: [],
@@ -381,6 +391,23 @@ export function useDatabaseSetupWizard({
             break;
           }
 
+          case 'standard-exercises': {
+            addStepOutput(stepId, `⏳ ${t('configuration.wizard.standardExercisesRunning')}`);
+            result = await onImportStandardExercises(activeDbConfig);
+            if (!result.success) {
+              throw new Error(result.error || result.message || t('configuration.wizard.standardExercisesFailed'));
+            }
+            if (result.stats) {
+              addStepOutput(stepId, `✅ ${t('configuration.wizard.standardExercisesResult', {
+                apparatus: result.stats.apparatus,
+                created: result.stats.createdExercises,
+                skipped: result.stats.skippedExercises,
+              })}`);
+            }
+            updateStepStatus(stepId, 'success');
+            break;
+          }
+
           case 'sample-data': {
             addStepOutput(stepId, '⏳ Muster-Daten werden angelegt...');
             result = await onImportSampleData(activeDbConfig);
@@ -424,7 +451,7 @@ export function useDatabaseSetupWizard({
       steps, canExecuteStep, newDatabaseName, currentDbConfig, activeDbConfig,
       onCreateDatabase, onTestConnection, onCreateSchema,
       onApplyGymNetPreset, onImportProductionDisciplines, onImportProductionStatuses,
-      onImportSampleData, onImportDisciplineGroups, onImportStandardCountries, onUpdateDatabaseName, updateStepStatus, addStepOutput,
+      onImportSampleData, onImportDisciplineGroups, onImportStandardCountries, onImportStandardExercises, t, onUpdateDatabaseName, updateStepStatus, addStepOutput,
     ],
   );
 

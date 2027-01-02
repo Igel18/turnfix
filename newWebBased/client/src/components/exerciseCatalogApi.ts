@@ -24,3 +24,6 @@ export async function catalogRequest(path: string, method = 'GET', body?: object
 
 export const catalogErrorKey = (error: unknown) =>
   error instanceof CatalogError && error.status === 409 ? 'exerciseCatalog.inUse' : 'exerciseCatalog.saveError';
+
+export const duplicateErrorKey = (error: unknown) =>
+  error instanceof CatalogError && error.status === 409 ? 'exerciseCatalog.duplicateExists' : 'exerciseCatalog.saveError';

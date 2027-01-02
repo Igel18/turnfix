@@ -98,6 +98,10 @@ export const useConfigurationWizardActions = ({
     successMessage: 'Standard countries imported', resultKey: 'stats', failureMessage: 'Standard countries import failed',
   })
 
+  const importStandardExercises = (dbConfig?: any) => runImport('/configuration/standard-exercises', dbConfig, {
+    successMessage: 'Standard exercises imported', resultKey: 'stats', failureMessage: 'Standard exercises import failed',
+  })
+
   const saveAndReconnect = async (): Promise<{ success: boolean; error?: string }> => {
     try {
       const configData = buildConfigurationPayload(configSections)
@@ -137,7 +141,7 @@ export const useConfigurationWizardActions = ({
     importSampleData,
     importDisciplineGroups,
     importStandardCountries,
-    updateDatabaseName,
+    importStandardExercises,    updateDatabaseName,
     saveAndReconnect,
   }
 }

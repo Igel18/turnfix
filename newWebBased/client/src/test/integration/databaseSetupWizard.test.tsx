@@ -44,6 +44,7 @@ function createMockCallbacks() {
     onImportSampleData: vi.fn().mockResolvedValue({ success: true, stats: { created: 7, skipped: 0 } }),
     onImportDisciplineGroups: vi.fn().mockResolvedValue({ success: true, stats: { created: 2, skipped: 0 } }),
     onImportStandardCountries: vi.fn().mockResolvedValue({ success: true, stats: { created: 34, skipped: 0 } }),
+    onImportStandardExercises: vi.fn().mockResolvedValue({ success: true, stats: { apparatus: 10, createdExercises: 90, skippedExercises: 0 } }),
     onClose: vi.fn(),
   };
 }
@@ -77,27 +78,32 @@ describe('useDatabaseSetupWizard', () => {
     ...overrides,
   });
 
-  it('initialises 9 steps, all pending', () => {
+  it('initialises 10 steps, all pending', () => {
     const { result } = renderHook(() => useDatabaseSetupWizard(hookParams({ isOpen: false })), {
       wrapper: i18nWrapper,
     });
-    expect(result.current.steps).toHaveLength(9);
+    expect(result.current.steps).toHaveLength(10);
     expect(result.current.steps.every(s => s.status === 'pending')).toBe(true);
   });
 
-  it('marks first 3 steps as non-optional and last 6 as optional', () => {
+  it('runs the standard exercises step against the chosen database and reports the result', async () => {
+    const { result } = renderHook(() => useDatabaseSetupWizard(hookParams()), { wrapper: i18nWrapper });
+    act(() => { result.current.useExistingDatabase(); });
+    await act(async () => { await result.current.executeStep('standard-exercises'); });
+    const step = result.current.steps.find(s => s.id === 'standard-exercises');
+    expect(cbs.onImportStandardExercises).toHaveBeenCalledWith(null);
+    expect(step?.status).toBe('success');
+    expect(step?.output?.join('\n')).toContain('90');
+  });
+
+  it('marks first 3 steps as non-optional and the rest as optional', () => {
     const { result } = renderHook(() => useDatabaseSetupWizard(hookParams({ isOpen: false })), {
       wrapper: i18nWrapper,
     });
     expect(result.current.steps[0].optional).toBe(false);
     expect(result.current.steps[1].optional).toBe(false);
     expect(result.current.steps[2].optional).toBe(false);
-    expect(result.current.steps[3].optional).toBe(true);
-    expect(result.current.steps[4].optional).toBe(true);
-    expect(result.current.steps[5].optional).toBe(true);
-    expect(result.current.steps[6].optional).toBe(true);
-    expect(result.current.steps[7].optional).toBe(true);
-    expect(result.current.steps[8].optional).toBe(true);
+    expect(result.current.steps.slice(3).every(s => s.optional)).toBe(true);
   });
 
   it('canExecuteStep allows step 0 always', () => {
@@ -426,6 +432,7 @@ describe('DatabaseSetupWizard (integration)', () => {
     onImportSampleData: cbs.onImportSampleData,
     onImportDisciplineGroups: cbs.onImportDisciplineGroups,
     onImportStandardCountries: cbs.onImportStandardCountries,
+    onImportStandardExercises: cbs.onImportStandardExercises,
     onUpdateDatabaseName: cbs.onUpdateDatabaseName,
     onSaveAndReconnect: cbs.onSaveAndReconnect,
     currentDbConfig: defaultDbConfig,
@@ -640,7 +647,7 @@ describe('DatabaseSetupWizard (integration)', () => {
 
     await waitFor(() => {
       const optionalBadges = screen.getAllByText('Optional');
-      expect(optionalBadges.length).toBe(6);
+      expect(optionalBadges.length).toBe(7);
     });
   });
 
@@ -1115,8 +1122,8 @@ describe('useDatabaseSetupWizard — executeStep all steps', () => {
     const { result } = renderHook(() => useDatabaseSetupWizard(hookParams()), { wrapper: i18nWrapper });
     await completeRequiredSteps(result);
     await act(async () => { await result.current.executeStep('sample-data'); });
-    expect(result.current.steps[8].status).toBe('success');
-    const output = result.current.steps[8].output || [];
+    expect(result.current.steps[9].status).toBe('success');
+    const output = result.current.steps[9].output || [];
     expect(output.some(l => l.includes('Angelegt'))).toBe(true);
   });
 
@@ -1132,8 +1139,8 @@ describe('useDatabaseSetupWizard — executeStep all steps', () => {
     const { result } = renderHook(() => useDatabaseSetupWizard(hookParams()), { wrapper: i18nWrapper });
     await completeRequiredSteps(result);
     await act(async () => { await result.current.executeStep('sample-data'); });
-    expect(result.current.steps[8].status).toBe('success');
-    const output = result.current.steps[8].output || [];
+    expect(result.current.steps[9].status).toBe('success');
+    const output = result.current.steps[9].output || [];
     expect(output.some(l => l.includes('Übersprungen'))).toBe(true);
   });
 
@@ -1142,7 +1149,7 @@ describe('useDatabaseSetupWizard — executeStep all steps', () => {
     const { result } = renderHook(() => useDatabaseSetupWizard(hookParams()), { wrapper: i18nWrapper });
     await completeRequiredSteps(result);
     await act(async () => { await result.current.executeStep('sample-data'); });
-    expect(result.current.steps[8].status).toBe('error');
+    expect(result.current.steps[9].status).toBe('error');
   });
 });
 
@@ -1217,6 +1224,7 @@ describe('useDatabaseSetupWizard — canExecuteStep logic', () => {
     expect(result.current.canExecuteStep(5)).toBe(true);
     expect(result.current.canExecuteStep(6)).toBe(true);
     expect(result.current.canExecuteStep(8)).toBe(true);
+    expect(result.current.canExecuteStep(9)).toBe(true);
   });
 
   it('step 7 (discipline-groups) requires step 6 (production-disciplines) success', async () => {
@@ -1443,7 +1451,7 @@ describe('useDatabaseSetupWizard — Full happy path', () => {
     ...overrides,
   });
 
-  it('executes all 9 steps in order and reaches allRequiredStepsComplete', async () => {
+  it('executes all 10 steps in order and reaches allRequiredStepsComplete', async () => {
     const { result } = renderHook(() => useDatabaseSetupWizard(hookParams()), { wrapper: i18nWrapper });
 
     // Step 0: create-db
@@ -1481,9 +1489,13 @@ describe('useDatabaseSetupWizard — Full happy path', () => {
     await act(async () => { await result.current.executeStep('discipline-groups'); });
     expect(result.current.steps[7].status).toBe('success');
 
-    // Step 8: sample-data
-    await act(async () => { await result.current.executeStep('sample-data'); });
+    // Step 8: standard-exercises
+    await act(async () => { await result.current.executeStep('standard-exercises'); });
     expect(result.current.steps[8].status).toBe('success');
+
+    // Step 9: sample-data
+    await act(async () => { await result.current.executeStep('sample-data'); });
+    expect(result.current.steps[9].status).toBe('success');
 
     // All done
     expect(result.current.steps.every(s => s.status === 'success')).toBe(true);
@@ -1506,12 +1518,13 @@ describe('useDatabaseSetupWizard — Full happy path', () => {
       result.current.skipStep('gymnet-preset');
       result.current.skipStep('production-disciplines');
       result.current.skipStep('discipline-groups');
+      result.current.skipStep('standard-exercises');
       result.current.skipStep('sample-data');
     });
 
     expect(result.current.allRequiredStepsComplete).toBe(true);
     const skippedIds = result.current.steps.filter(s => s.status === 'skipped').map(s => s.id);
-    expect(skippedIds).toHaveLength(6);
+    expect(skippedIds).toHaveLength(7);
 
     // Critical skipped
     expect(result.current.skippedCriticalSteps.length).toBe(3);

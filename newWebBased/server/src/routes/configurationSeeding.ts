@@ -20,6 +20,7 @@ import { applyProductionStatuses } from '../utils/productionStatusesImport';
 import { importSampleData } from '../utils/sampleDataImport';
 import { importDisciplineGroups } from '../utils/disciplineGroupsImport';
 import { importStandardCountries } from '../utils/standardCountriesImport';
+import { importStandardExercises } from '../utils/standardExercisesImport';
 
 const router = express.Router();
 
@@ -86,5 +87,8 @@ router.post('/discipline-groups', withDynamicClient('discipline groups', importD
 
 // POST /api/configuration/standard-countries - Import standard countries (DACH + Europe + FIG)
 router.post('/standard-countries', withDynamicClient('standard countries', importStandardCountries));
+
+// POST /api/configuration/standard-exercises - Create DTB P level structure (no exercise texts)
+router.post('/standard-exercises', withDynamicClient('standard exercises', importStandardExercises));
 
 export default router;

@@ -8,6 +8,7 @@ import metadataRouter from '../../src/routes/apparatusMetadata';
 import exerciseRouter from '../../src/routes/exerciseCatalog';
 import materialRouter from '../../src/routes/exerciseMaterial';
 import { attachmentDirectories } from '../../src/utils/apparatusAttachments';
+import { importStandardExercises } from '../../src/utils/standardExercisesImport';
 
 const app = express();
 app.use(express.json());
@@ -292,5 +293,83 @@ describe('exercise catalog', () => {
     const current = await request(app).get(`/metadata/${evaluation}/${discipline}`).expect(200);
     expect(current.body.selectedExercise.level).toBe(edit.status === 204 ? 'P2' : 'P1');
     await request(app).put(`/exercise-catalog/exercises/${level.body.id}`).send({ level: 'P3', maxScore: null }).expect(409);
+  });
+
+  it('duplicates a used level with its texts, table and own copies of all files', async () => {
+    const target = (await request(app).post('/exercise-catalog/programs').send({ name: 'Eigene Übungen' }).expect(201)).body.id;
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/rN8AAAAASUVORK5CYII=', 'base64');
+    const pdf = Buffer.from('%PDF-1.4\n%%EOF\n');
+    await request(app).post(`/exercise-catalog/exercises/${exercise}/images`).attach('file', png, 'bild.png').expect(201);
+    await request(app).post(`/exercise-catalog/exercises/${exercise}/material-attachments`)
+      .field('kind', 'head').attach('file', pdf, 'kopf.pdf').expect(201);
+    const sourceUrl = `/exercise-catalog/exercises/${exercise}/material`;
+    const source = (await request(app).get(sourceUrl).expect(200)).body;
+
+    const url = `/exercise-catalog/exercises/${exercise}/duplicate`;
+    await request(app).post(url).send({ programId: target, level: ' ' }).expect(400);
+    await request(app).post(url).send({ programId: 2147483647, level: 'P5' }).expect(404);
+    await request(app).post('/exercise-catalog/exercises/2147483647/duplicate').send({ programId: target, level: 'P5' }).expect(404);
+    const copy = (await request(app).post(url).send({ programId: target, level: 'P5 niedrig' }).expect(201)).body.id;
+    await request(app).post(url).send({ programId: target, level: 'P5 niedrig' }).expect(409);
+
+    const copied = (await request(app).get(`/exercise-catalog/exercises/${copy}/material`).expect(200)).body;
+    const { version: _version, attachments: sourceFiles, ...texts } = source;
+    expect(copied).toMatchObject({ ...texts, version: 0 });
+    expect(copied.attachments).toHaveLength(sourceFiles.length);
+    const list = (await request(app).get('/exercise-catalog/exercises').expect(200)).body;
+    const row = list.find((item: { id: number }) => item.id === copy);
+    expect(row).toMatchObject({ programId: target, disciplineId: discipline, level: 'P5 niedrig', maxScore: 10, used: false });
+    expect(row.images).toHaveLength(list.find((item: { id: number }) => item.id === exercise).images.length);
+
+    // The copy stays complete when the files of the copy's source are removed and vice versa.
+    for (const file of copied.attachments) await request(app).delete(`/exercise-catalog/material-attachments/${file.id}`).expect(204);
+    for (const image of row.images) await request(app).get(`/exercise-catalog/images/${image.id}`).expect(200);
+    for (const file of sourceFiles) await request(app).get(`/exercise-catalog/material-attachments/${file.id}`).expect(200);
+    await request(app).delete(`/exercise-catalog/exercises/${copy}`).expect(204);
+    for (const file of sourceFiles) await request(app).get(`/exercise-catalog/material-attachments/${file.id}`).expect(200);
+  });
+
+  it('duplicates a whole program', async () => {
+    const url = `/exercise-catalog/programs/${program}/duplicate`;
+    const copy = (await request(app).post(url).send({ name: 'P-Übungen Verein' }).expect(201)).body;
+    expect(copy.name).toBe('P-Übungen Verein');
+    await request(app).post(url).send({ name: 'P-Übungen Verein' }).expect(409);
+    await request(app).post(url).send({ name: '' }).expect(400);
+    await request(app).post('/exercise-catalog/programs/2147483647/duplicate').send({ name: 'Nichts' }).expect(404);
+    const list = (await request(app).get('/exercise-catalog/exercises').expect(200)).body;
+    const levels = (programId: number) => list
+      .filter((item: { programId: number }) => item.programId === programId)
+      .map((item: { level: string; disciplineId: number; attachmentCount: number; images: unknown[] }) =>
+        [item.level, item.disciplineId, item.attachmentCount, item.images.length]);
+    expect(levels(copy.id)).toEqual(levels(program));
+    expect(levels(copy.id).length).toBeGreaterThan(0);
+  });
+
+  it('imports the P levels with their maximum scores once per P apparatus', async () => {
+    const existingSport = await prisma.tfx_sport.findFirst({ where: { var_name: 'Turnen DTB P' } });
+    const sport = existingSport ?? await prisma.tfx_sport.create({ data: { var_name: 'Turnen DTB P' } });
+    if (!existingSport) created.sportIds.push(sport.int_sportid);
+    const apparatus = (await prisma.tfx_disziplinen.create({ data: { int_sportid: sport.int_sportid, var_name: 'Boden m. P1-P9' } })).int_disziplinenid;
+    created.disciplineIds.push(apparatus);
+
+    const first = await importStandardExercises(prisma);
+    expect(first.success).toBe(true);
+    const levels = await prisma.tfx_uebungen.findMany({ where: { int_disziplinenid: apparatus }, orderBy: { var_stufe: 'asc' } });
+    expect(levels.map(level => [level.var_stufe, Number(level.rel_maximalpunktzahl)])).toEqual(
+      [1, 2, 3, 4, 5, 6, 7, 8, 9].map(stage => [`P${stage}`, 10 + stage]),
+    );
+    await prisma.tfx_uebungen.update({ where: { int_uebungenid: levels[0].int_uebungenid }, data: { rel_maximalpunktzahl: 7 } });
+
+    const second = await importStandardExercises(prisma);
+    expect(second.stats.createdExercises).toBe(0);
+    expect(await prisma.tfx_uebungen.count({ where: { int_disziplinenid: apparatus } })).toBe(9);
+    expect(await prisma.tfx_uebungsprogramme.count({ where: { var_name: 'DTB P-Stufen' } })).toBe(1);
+    expect(Number((await prisma.tfx_uebungen.findUniqueOrThrow({ where: { int_uebungenid: levels[0].int_uebungenid } })).rel_maximalpunktzahl)).toBe(7);
+    await prisma.tfx_uebungen.deleteMany({ where: { tfx_uebungsprogramme: { var_name: 'DTB P-Stufen' } } });
+  });
+
+  it('explains that the P apparatus must exist before the P levels can be imported', async () => {
+    const client = { tfx_disziplinen: { findMany: async () => [] } } as unknown as typeof prisma;
+    await expect(importStandardExercises(client)).rejects.toThrow('GymNet');
   });
 });

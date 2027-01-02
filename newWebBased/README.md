@@ -107,6 +107,18 @@ be edited or deleted only until it has ever been selected for a participant.
 Removing a later assignment or participant selection does not unlock it; create
 a new program or level instead. Images can be added or removed separately.
 
+**Duplicate** copies a single level (into any program, under a new level name) or
+a whole program (under a new name), including images, texts, the exercise table
+and attachments. Copies are independent and editable, also when the original is
+already locked.
+
+The optional **Create standard exercises** step of the database setup assistant
+creates the program "DTB P-Stufen" with levels P1–P9 (maximum 11–19 points) for
+the P apparatus of both genders. It requires these apparatus (GymNet presets),
+can be run again without creating duplicates, and contains the structure only:
+no exercise texts or images of the German Gymnastics Federation (DTB) are
+included.
+
 The level dialog contains the editable general notes,
 error categories and a text description, plus attachments for scoring headers
 and description documents. Upload your own or appropriately licensed PDF, PNG,
