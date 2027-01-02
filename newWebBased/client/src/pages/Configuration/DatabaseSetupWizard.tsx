@@ -81,6 +81,7 @@ export default function DatabaseSetupWizard(props: DatabaseSetupWizardProps) {
     onImportProductionDisciplines: props.onImportProductionDisciplines,
     onImportProductionStatuses: props.onImportProductionStatuses,
     onImportStandardCountries: props.onImportStandardCountries,
+    onImportStandardExercises: props.onImportStandardExercises,
     onImportSampleData: props.onImportSampleData,
     onImportDisciplineGroups: props.onImportDisciplineGroups,
     onUpdateDatabaseName: props.onUpdateDatabaseName,

@@ -60,6 +60,12 @@ export interface DisciplineGroupsStats {
   totalGroups: number;
 }
 
+export interface StandardExercisesStats {
+  apparatus: number;
+  createdExercises: number;
+  skippedExercises: number;
+}
+
 export interface StandardCountriesStats {
   totalCountries: number;
   createdCountries: number;
@@ -107,6 +113,12 @@ export interface DatabaseSetupWizardProps {
     success: boolean;
     message?: string;
     stats?: StandardCountriesStats;
+    error?: string;
+  }>;
+  onImportStandardExercises: (dbConfig?: any) => Promise<{
+    success: boolean;
+    message?: string;
+    stats?: StandardExercisesStats;
     error?: string;
   }>;
   onUpdateDatabaseName: (newDbName: string) => Promise<void>;

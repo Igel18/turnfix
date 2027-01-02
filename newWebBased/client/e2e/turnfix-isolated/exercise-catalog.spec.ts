@@ -63,6 +63,10 @@ test('creates a program and exercise for a discipline and assigns it to a compet
       exercises[0].used = true;
       return route.fulfill({ status: 204 });
     } else if (url.pathname === '/api/system/version') response = { build: { gitHash: 'test' } };
+    else if (url.pathname === '/api/exercise-catalog/exercises/11/duplicate' && request.method() === 'POST') {
+      exercises.push({ ...exercises[0], ...request.postDataJSON(), id: 12, used: false });
+      response = { id: 12 };
+    } else if (url.pathname === '/api/exercise-catalog/exercises/12/material') response = material;
     else if (url.pathname === '/api/areas') response = [];
     else return route.fulfill({ status: 404, json: { error: `Unexpected request ${request.method()} ${url.pathname}` } });
     return route.fulfill({ json: response });
@@ -152,4 +156,22 @@ test('creates a program and exercise for a discipline and assigns it to a compet
   await level.getByLabel('Allgemeine Hinweise').fill('Hinweis nach Verwendung');
   await level.getByRole('button', { name: 'Übungsinformationen speichern' }).click();
   await expect.poll(() => material.notes).toBe('Hinweis nach Verwendung');
+  // Escape is ignored until the save has finished
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(level).toBeHidden({ timeout: 500 });
+  }).toPass();
+
+  await page.getByRole('button', { name: 'Übungsstufe duplizieren P5' }).click();
+  const duplicate = page.getByRole('dialog', { name: 'Übungsstufe duplizieren' });
+  await expect(duplicate.getByLabel('Übungsstufe')).toHaveValue('P5 (Kopie)');
+  await page.screenshot({ path: test.info().outputPath('duplicate-level.png') });
+  await duplicate.getByRole('button', { name: 'Duplizieren' }).click();
+  await expect(level.getByLabel('Übungsstufe', { exact: true })).toHaveValue('P5 (Kopie)');
+  await expect(level.getByLabel('Übungsstufe', { exact: true })).toBeEnabled();
+  await page.keyboard.press('Escape');
+  await expect(level).toBeHidden();
+  await page.getByRole('button', { name: 'Programme verwalten' }).click();
+  await expect(programDialog.getByRole('button', { name: 'Programm duplizieren P 2019 korrigiert' })).toBeEnabled();
+  await page.screenshot({ path: test.info().outputPath('programs.png') });
 });

@@ -57,6 +57,15 @@ beforeEach(() => {
       levels = levels.filter(item => item.id !== 11);
       return ok(undefined, 204);
     }
+    if (url === '/api/exercise-catalog/exercises/12/duplicate' && method === 'POST') {
+      levels = [...levels, level({ id: 14, level: body.level, programId: body.programId, disciplineId: 8 })];
+      return ok({ id: 14 }, 201);
+    }
+    if (url === '/api/exercise-catalog/exercises/11/duplicate' && conflict) return { ok: false, status: 409, json: async () => ({}) };
+    if (url === '/api/exercise-catalog/programs/2/duplicate' && method === 'POST') {
+      programs = [...programs, { id: 4, name: body.name, used: false }];
+      return ok({ id: 4, name: body.name }, 201);
+    }
     if (url.endsWith('/images') && method === 'POST') return ok({ id: 81 }, 201);
     if (url.endsWith('/material')) return ok({ version: 0, notes: null, errors: null, description: null, elements: [], attachments: [] });
     throw new Error(`Unexpected request: ${method} ${url}`);
@@ -163,6 +172,46 @@ describe('exercise catalog page', () => {
     await user.click(within(dialog).getByRole('button', { name: 'exerciseCatalog.deleteProgram P 2019' }));
     await user.click(within(screen.getByRole('dialog', { name: 'exerciseCatalog.deleteProgram' })).getByRole('button', { name: 'common.delete' }));
     await waitFor(() => expect(requests.some(item => item.method === 'DELETE' && item.url === '/api/exercise-catalog/programs/1')).toBe(true));
+  });
+
+  it('duplicates a used level into a chosen program under a new name', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'exerciseCatalog.duplicateLevel K1' }));
+    const dialog = screen.getByRole('dialog', { name: 'exerciseCatalog.duplicateLevel' });
+    expect(within(dialog).getByLabelText('exerciseCatalog.program')).toHaveValue('2');
+    expect(within(dialog).getByLabelText('exerciseCatalog.level')).toHaveValue('K1 (exerciseCatalog.copySuffix)');
+    await user.selectOptions(within(dialog).getByLabelText('exerciseCatalog.program'), '1');
+    await user.clear(within(dialog).getByLabelText('exerciseCatalog.level'));
+    await user.type(within(dialog).getByLabelText('exerciseCatalog.level'), 'K1 Verein');
+    await user.click(within(dialog).getByRole('button', { name: 'exerciseCatalog.duplicate' }));
+    expect(await screen.findByRole('dialog', { name: 'exerciseCatalog.editLevel' })).toBeInTheDocument();
+    expect(requests).toContainEqual({
+      method: 'POST', url: '/api/exercise-catalog/exercises/12/duplicate', body: { programId: 1, level: 'K1 Verein' },
+    });
+  });
+
+  it('keeps the duplicate dialog open when the name is taken', async () => {
+    conflict = true;
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'exerciseCatalog.duplicateLevel P5' }));
+    const dialog = screen.getByRole('dialog', { name: 'exerciseCatalog.duplicateLevel' });
+    await user.click(within(dialog).getByRole('button', { name: 'exerciseCatalog.duplicate' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('exerciseCatalog.duplicateExists');
+  });
+
+  it('duplicates a whole program, even a used one', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'exerciseCatalog.managePrograms' }));
+    const dialog = screen.getByRole('dialog', { name: 'exerciseCatalog.managePrograms' });
+    await user.click(within(dialog).getByRole('button', { name: 'exerciseCatalog.duplicateProgram Kür' }));
+    expect(await within(dialog).findByDisplayValue('Kür (exerciseCatalog.copySuffix)')).toBeInTheDocument();
+    expect(requests).toContainEqual({
+      method: 'POST', url: '/api/exercise-catalog/programs/2/duplicate', body: { name: 'Kür (exerciseCatalog.copySuffix)' },
+    });
   });
 
   it('shows a load error instead of an empty catalog', async () => {

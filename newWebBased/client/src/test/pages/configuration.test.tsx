@@ -54,6 +54,7 @@ vi.mock('@/pages/Configuration/DatabaseSetupWizard', () => ({
         <button onClick={run(() => props.onImportSampleData({ db_name: 'next' }))}>wizard-sample-data</button>
         <button onClick={run(() => props.onImportDisciplineGroups({ db_name: 'next' }))}>wizard-discipline-groups</button>
         <button onClick={run(() => props.onImportStandardCountries({ db_name: 'next' }))}>wizard-standard-countries</button>
+        <button onClick={run(() => props.onImportStandardExercises({ db_name: 'next' }))}>wizard-standard-exercises</button>
         <button onClick={() => props.onUpdateDatabaseName('wizard_database')}>wizard-update-database-name</button>
         <button onClick={run(() => props.onSaveAndReconnect())}>wizard-save-reconnect</button>
       </div>
@@ -263,6 +264,7 @@ describe('Configuration page', () => {
       ['wizard-sample-data', '/configuration/sample-data', { dbConfig: { db_name: 'next' } }],
       ['wizard-discipline-groups', '/configuration/discipline-groups', { dbConfig: { db_name: 'next' } }],
       ['wizard-standard-countries', '/configuration/standard-countries', { dbConfig: { db_name: 'next' } }],
+      ['wizard-standard-exercises', '/configuration/standard-exercises', { dbConfig: { db_name: 'next' } }],
     ] as const
 
     for (const [buttonName, endpoint, payload] of actions) {

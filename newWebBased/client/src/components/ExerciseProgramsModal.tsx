@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UnifiedConfirmModal, UnifiedModal } from './UnifiedModal';
-import { catalogErrorKey, catalogRequest, type ExerciseProgram } from './exerciseCatalogApi';
+import { catalogErrorKey, catalogRequest, duplicateErrorKey, type ExerciseProgram } from './exerciseCatalogApi';
 
 const field = 'block w-full rounded-md border border-gray-300 px-3 py-2 disabled:bg-gray-100';
 const button = 'rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium hover:bg-gray-50 disabled:opacity-50';
@@ -18,7 +18,7 @@ export default function ExerciseProgramsModal({ programs, onChanged, onClose }: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const run = async (operation: () => Promise<unknown>) => {
+  const run = async (operation: () => Promise<unknown>, errorKey: (err: unknown) => string = catalogErrorKey) => {
     setBusy(true);
     setError('');
     try {
@@ -26,7 +26,7 @@ export default function ExerciseProgramsModal({ programs, onChanged, onClose }: 
       await onChanged();
     } catch (err) {
       console.error(err);
-      setError(t(catalogErrorKey(err)));
+      setError(t(errorKey(err)));
     } finally { setBusy(false); }
   };
 
@@ -64,6 +64,11 @@ export default function ExerciseProgramsModal({ programs, onChanged, onClose }: 
                   aria-label={`${t('exerciseCatalog.deleteProgram')} ${program.name}`}
                   onClick={() => setToDelete(program)}>{t('common.delete')}</button>
               </>}
+              <button type="button" className={button} disabled={busy}
+                aria-label={`${t('exerciseCatalog.duplicateProgram')} ${program.name}`}
+                onClick={() => void run(() => catalogRequest(`/programs/${program.id}/duplicate`, 'POST', {
+                  name: `${program.name} (${t('exerciseCatalog.copySuffix')})`.slice(0, 150),
+                }), duplicateErrorKey)}>{t('exerciseCatalog.duplicate')}</button>
             </div>
             {program.used && <p className="mt-1 text-sm text-amber-700">{t('exerciseCatalog.programUsed')}</p>}
           </li>;

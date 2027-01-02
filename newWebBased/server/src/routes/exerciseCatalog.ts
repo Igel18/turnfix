@@ -10,6 +10,7 @@ import { authenticateToken } from '../middleware/authBypass';
 import { apparatusId } from '../utils/apparatusTarget';
 import { attachmentDirectories, attachmentOriginalName, createAttachmentUpload, isAttachmentStorageName, lockAttachmentStorage, markAttachmentForCleanup, maxAttachmentSize, processAttachmentDeletion } from '../utils/apparatusAttachments';
 import { exerciseFileType } from '../utils/exerciseFileType';
+import { duplicateExercises, exerciseFiles } from '../utils/exerciseDuplicate';
 
 const router = Router();
 const programSchema = z.object({ name: z.string().trim().min(1).max(150) }).strict();
@@ -20,6 +21,10 @@ const exerciseSchema = z.object({
 }).strict();
 const assignmentSchema = z.object({ programId: z.number().int().positive().max(2147483647).nullable() }).strict();
 const editExerciseSchema = exerciseSchema.omit({ disciplineId: true });
+const duplicateExerciseSchema = z.object({
+  programId: z.number().int().positive().max(2147483647),
+  level: exerciseSchema.shape.level,
+}).strict();
 
 router.use(authenticateToken);
 
@@ -84,6 +89,40 @@ router.delete('/programs/:programId', async (req, res) => {
     if (outcome === 'missing') return res.status(404).json({ error: 'Program not found' });
     if (outcome === 'used') return res.status(409).json({ error: 'Program has been used or contains exercises' });
     return res.sendStatus(204);
+  } catch (error) { return handleError(res, error); }
+});
+
+router.post('/programs/:programId/duplicate', async (req, res) => {
+  const programId = apparatusId.safeParse(req.params.programId);
+  const body = programSchema.safeParse(req.body);
+  if (!programId.success || !body.success) return res.status(400).json({ error: 'Invalid program' });
+  try {
+    const program = await duplicateExercises(getPrismaTarget(), { int_uebungsprogrammid: programId.data }, async (tx, copy) => {
+      const source = await tx.tfx_uebungsprogramme.findUnique({ where: { int_uebungsprogrammid: programId.data } });
+      if (!source) return null;
+      const created = await tx.tfx_uebungsprogramme.create({ data: { var_name: body.data.name } });
+      const exercises = await tx.tfx_uebungen.findMany({
+        where: { int_uebungsprogrammid: programId.data }, include: exerciseFiles, orderBy: { int_uebungenid: 'asc' },
+      });
+      for (const exercise of exercises) await copy(exercise, created.int_uebungsprogrammid, exercise.var_stufe);
+      return { id: created.int_uebungsprogrammid, name: created.var_name };
+    });
+    return program ? res.status(201).json(program) : res.status(404).json({ error: 'Program not found' });
+  } catch (error) { return handleError(res, error); }
+});
+
+router.post('/exercises/:exerciseId/duplicate', async (req, res) => {
+  const exerciseId = apparatusId.safeParse(req.params.exerciseId);
+  const body = duplicateExerciseSchema.safeParse(req.body);
+  if (!exerciseId.success || !body.success) return res.status(400).json({ error: 'Invalid exercise' });
+  try {
+    const id = await duplicateExercises(getPrismaTarget(), { int_uebungenid: exerciseId.data }, async (tx, copy) => {
+      const source = await tx.tfx_uebungen.findUnique({ where: { int_uebungenid: exerciseId.data }, include: exerciseFiles });
+      const program = await tx.tfx_uebungsprogramme.findUnique({ where: { int_uebungsprogrammid: body.data.programId } });
+      if (!source || !program) return null;
+      return copy(source, body.data.programId, body.data.level);
+    });
+    return id === null ? res.status(404).json({ error: 'Exercise or program not found' }) : res.status(201).json({ id });
   } catch (error) { return handleError(res, error); }
 });
 

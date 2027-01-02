@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
-import { BookOpenIcon, PencilIcon, QueueListIcon, TrashIcon } from '@heroicons/react/24/outline';
+import { BookOpenIcon, DocumentDuplicateIcon, PencilIcon, QueueListIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { DatabaseManagementTemplate } from '../components/DatabaseManagementTemplate';
 import { SortableTableHeader, useTableSort } from '../components/SortableTableHeader';
 import { UnifiedConfirmModal } from '../components/UnifiedModal';
 import ExerciseLevelModal from '../components/ExerciseLevelModal';
 import ExerciseProgramsModal from '../components/ExerciseProgramsModal';
+import ExerciseDuplicateModal from '../components/ExerciseDuplicateModal';
 import {
   catalogErrorKey, catalogRequest, type CatalogDiscipline, type CatalogExercise, type ExerciseProgram,
 } from '../components/exerciseCatalogApi';
@@ -33,6 +34,7 @@ export default function ExerciseCatalogUnified() {
   const [editing, setEditing] = useState<number | 'new' | null>(null);
   const [managingPrograms, setManagingPrograms] = useState(false);
   const [toDelete, setToDelete] = useState<Row | null>(null);
+  const [toDuplicate, setToDuplicate] = useState<Row | null>(null);
   const { sortKey, sortDirection, handleSort, sortData } = useTableSort<Row>();
 
   const reload = useCallback(async () => {
@@ -106,6 +108,10 @@ export default function ExerciseCatalogUnified() {
       <button type="button" onClick={() => setEditing(row.id)} className="text-blue-600 hover:text-blue-800"
         title={t('exerciseCatalog.editLevel')} aria-label={`${t('exerciseCatalog.editLevel')} ${row.level}`}>
         <PencilIcon className="h-4 w-4" />
+      </button>
+      <button type="button" onClick={() => setToDuplicate(row)} className="text-gray-600 hover:text-gray-800"
+        title={t('exerciseCatalog.duplicateLevel')} aria-label={`${t('exerciseCatalog.duplicateLevel')} ${row.level}`}>
+        <DocumentDuplicateIcon className="h-4 w-4" />
       </button>
       <button type="button" onClick={() => setToDelete(row)} disabled={row.used} className="text-red-600 hover:text-red-800 disabled:text-gray-300"
         title={t(row.used ? 'exerciseCatalog.levelUsed' : 'exerciseCatalog.deleteLevel')} aria-label={`${t('exerciseCatalog.deleteLevel')} ${row.level}`}>
@@ -217,6 +223,18 @@ export default function ExerciseCatalogUnified() {
           onChanged={reload}
           onCreated={setEditing}
           onClose={() => setEditing(null)}
+        />
+      )}
+      {toDuplicate && (
+        <ExerciseDuplicateModal
+          exercise={toDuplicate}
+          programs={programs}
+          onDuplicated={async id => {
+            await reload();
+            setToDuplicate(null);
+            setEditing(id);
+          }}
+          onClose={() => setToDuplicate(null)}
         />
       )}
       {managingPrograms && <ExerciseProgramsModal programs={programs} onChanged={reload} onClose={() => setManagingPrograms(false)} />}

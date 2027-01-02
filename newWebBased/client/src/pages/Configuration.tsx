@@ -138,6 +138,7 @@ const Configuration: React.FC = () => {
         onImportSampleData={wizardActions.importSampleData}
         onImportDisciplineGroups={wizardActions.importDisciplineGroups}
         onImportStandardCountries={wizardActions.importStandardCountries}
+        onImportStandardExercises={wizardActions.importStandardExercises}
         onUpdateDatabaseName={wizardActions.updateDatabaseName}
         onSaveAndReconnect={wizardActions.saveAndReconnect}
         currentDbConfig={configSections.find(s => s.id === 'database')?.settings.reduce((acc, setting) => {
